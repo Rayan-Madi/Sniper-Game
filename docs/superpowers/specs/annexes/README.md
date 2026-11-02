@@ -410,4 +410,49 @@ Retouches après le second tour (2 novembre 2026) : fumée refaite sur un build 
 
 **Profil obligatoire, vérifié sur le vrai Electron 42.5.0** (relecture de E1, même jour) : `electron . --fumee` sans `--profil` sort en 1 au bout de 1,8 s, avec « profil jetable manquant ». Avec `--profil=profil-relatif`, il sort en 1 avec « profil jetable refusé par Electron : profil-relatif (Path must be absolute) ». Dans les deux cas : aucun dossier `sniper-fumee-*` dans `%TEMP%`, aucun dossier `sniper-game` dans `%APPDATA%`, rien dans le dossier de travail, aucun processus Electron restant. La fumée complète, refaite ensuite, reste verte (4,1 s, mêmes chiffres que ci-dessus). Depuis la relecture finale, `electron/main.js` lit le dossier avant de le confier à Electron : un chemin qui n'existe pas sort sur « profil jetable introuvable » (c'est le cas d'un `profil-relatif` absent du dossier de travail), un dossier non vide sur « profil jetable non vide ». Ces deux refus ne sont vérifiés qu'au faux module : sur la machine partagée, le vrai Electron ne se lance que par `node scripts/fumee.mjs`, qui crée toujours un dossier vide.
 
-La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2.
+La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2 (section suivante).
+
+## Lot 5 : paquet Electron (tâche E2)
+
+Le jeu n'avait jamais été empaqueté (spec du lot 5, §0.4). Réglages de `package.json`, gardés par `tests/paquet.test.js` :
+
+- **`three` en `devDependencies`** : Vite l'embarque dans `dist/` ; en `dependencies`, electron-builder le copiait en plus dans `app.asar` (`node_modules/three`). Seule dépendance de production permise : `ws` (relais du lot 6, tâche R2), permise sans être exigée. `package-lock.json` suit (`three` marqué `dev`), mis à jour par `npm install --package-lock-only --offline` (aucun accès réseau) ;
+- **`build.files`** : chaque motif nomme son dossier de tête (`dist/`, `electron/`, demain `server/` au lot 6), jamais `node_modules` ni `modeles` (sources des GLB de la tâche G1), jamais un joker de tête ; `asar` actif, `asarUnpack` vide ;
+- **`build.win.target`** : `nsis` et `zip` (décision 5 de la spec, T5 de `decisions-rayan.md` : l'installeur pour jouer, le dossier portable zippé pour tester et prêter), sans signature (payante) : `Sniper.exe` et l'installeur sont « NotSigned » (`Get-AuthenticodeSignature`), SmartScreen avertira au premier lancement ;
+- **`build.electronDist`** : `node_modules/electron/dist`. L'Electron du paquet est celui de `node_modules` (42.5.0, celui de la fumée E1, contrôlé à son installation par les sommes du paquet npm `electron`). Sans ce réglage, electron-builder 26.15.3 passe par `@electron/get`, qui retélécharge `SHASUMS256.txt` à chaque construction pour contrôler le zip d'Electron, même quand ce zip est déjà dans son cache : un téléchargement hors de la liste acceptée par Rayan le 28 octobre. Prérequis : le binaire installé (`node node_modules/electron/install.js`, comme pour la fumée) ; sinon electron-builder s'arrête sur « The specified electronDist does not exist ». Effet de bord : electron-builder ne retire `resources/default_app.asar` (111 073 o) et le fichier `version` (6 o) que du zip qu'il dépaquette lui-même ; ils restent ici, sans effet sur le jeu (Electron charge `resources/app.asar` avant `default_app.asar`).
+
+**7-Zip** : electron-builder 26.15.3 télécharge son propre 7-Zip (`7zip-win-x64.tar.gz`, version `7zip@1.0.0` de `electron-userland/electron-builder-binaries`) pour décompresser NSIS et construire le zip et l'archive de l'installeur ; ce téléchargement n'est pas dans la liste acceptée par Rayan. La variable `ELECTRON_BUILDER_7ZIP_PATH`, lue par electron-builder, désigne à la place le 7-Zip 24.09 déjà installé avec Chocolatey sur son PC (`C:\ProgramData\chocolatey\tools\7z.exe`). Elle se pose dans la commande, pas dans `package.json` (chemin propre à ce PC) : **`npm run dist` seul téléchargerait ce 7-Zip**, à ne pas lancer sans l'accord de Rayan. Un chemin faux arrête electron-builder (« ELECTRON_BUILDER_7ZIP_PATH path does not exist »), sans repli sur le téléchargement.
+
+Commandes exactes sur la machine partagée (construction par le verrou des tests, fumée par le verrou Chrome) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> paquet" -- env ELECTRON_BUILDER_7ZIP_PATH='C:\ProgramData\chocolatey\tools\7z.exe' npm run dist
+node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> fumée" -- node scripts/fumee.mjs --exe=release/win-unpacked/Sniper.exe
+```
+
+`@electron/asar` 3.4.1 vient avec electron-builder : rien à installer. Ne jamais lancer `asar extract-file` à la racine du dépôt : il écrit le fichier extrait dans le dossier courant (le 2 novembre 2026, le `package.json` du paquet, 79 o, a ainsi remplacé celui du dépôt ; remis aussitôt, paquet reconstruit). L'installeur construit n'est **jamais lancé** sur le PC de Rayan (il installerait le jeu) : seul `release/win-unpacked/Sniper.exe` l'est, en fumée cachée.
+
+### Résultat du 2 novembre 2026
+
+Electron 42.5.0, electron-builder 26.15.3, build de `6caa4c8` plus cette tâche ; `npm run dist` en 2 min environ.
+
+| Critère 13 de la spec | Mesure |
+|---|---|
+| Téléchargements | `nsis-3.0.4.1.7z` (1 287 512 o) et `nsis-resources-3.4.1.7z` (730 800 o), une fois, rangés dans `%LOCALAPPDATA%\electron-builder\Cache` ; ni winCodeSign (electron-builder 26 modifie lui-même les ressources de l'exécutable et ne signe rien sans certificat, malgré ses lignes « signing with signtool.exe »), ni Electron, ni 7-Zip. La seconde construction n'a rien téléchargé |
+| Liens symboliques | aucun refus : winCodeSign, la seule archive qui en contient, n'a pas été téléchargé ; `signAndEditExecutable` laissé par défaut |
+| `app.asar` | 27 199 490 o, 41 entrées : `dist/` (38), `electron/main.js`, `package.json` (79 o : nom, version, `main`) ; aucun `node_modules`, ni `three`, ni `modeles` |
+| dont modèles | 24 865 329 o (`dist/models`, les 7 GLB d'avant le lot 5) : le plafond de 12 Mo (spec §5) se joue à Z1, après G1 à G3 |
+| `release/win-unpacked` | 398 612 596 o, dont `Sniper.exe` 232 351 744 o |
+| Installeur `Sniper Setup 1.0.0.exe` | 115 682 503 o (NSIS en un clic, par utilisateur) ; jamais lancé |
+| Dossier zippé `Sniper-1.0.0-win.zip` | 159 838 404 o, 78 fichiers, 398 505 076 o décompressés ; posés à la racine de l'archive : l'extraire dans un dossier |
+
+Fumée sur le jeu empaqueté, verte : « build vérifié : release/win-unpacked/resources/app.asar du 02/11/2026 20:02:23 ; commit 6caa4c8, 3 lignes dans git status --porcelain » (les trois fichiers de cette tâche, pas encore commités). Mêmes chiffres que sur `dist/` en E1 : origine `file://` (l'asar ne la change pas), 0 échec, 0 requête bloquée, 7 modèles chargés et 0 en échec, 4 images sur 4 décodées, HUD `Niveau 3 : Port  ·  3/6`, sauvegarde relue après rechargement ; scénario en 3,6 s (4 s avec le lancement). Fumée sur `dist/` refaite ensuite, sur un `npx vite build` frais : verte, mêmes chiffres, scénario en 3,7 s. Après chacune : aucun processus `Sniper.exe` ni Electron, aucun profil `sniper-fumee-*` dans `%TEMP%`, aucun dossier `Sniper` ni `sniper-game` dans `%APPDATA%`.
+
+Garde : `tests/paquet.test.js`, 5 tests, 3 rouges sur le `package.json` d'avant (`three` en `dependencies`, cible `nsis` seule, `electronDist` absent), les 2 autres vus rouges par mutation ; 11 mutations, toutes rouges ; la forme attendue du lot 6 (`ws` en `dependencies`, `server/*.cjs` dans `build.files`) reste verte.
+
+Remarques :
+
+- l'installeur n'est vérifié que par sa construction : NSIS empaquette le `win-unpacked` que vérifie la fumée ;
+- ressources de `Sniper.exe` : `ProductName` et `FileDescription` « Sniper », version 1.0.0, mais `CompanyName` « GitHub, Inc. » (celui d'Electron) : `package.json` n'a pas de champ `author` (electron-builder le signale, comme l'absence de `description`). Hors de cette tâche, à régler avant une version publiée ;
+- **reste** : le plein écran du jeu empaqueté, à essayer à la main par Rayan (REPRISE.md, « Plein écran jamais essayé sous Electron ») ; pas fait ici, jamais de fenêtre visible pendant les chantiers.
