@@ -2,13 +2,18 @@
 // ?memtest=1, attend la fin de la partie scriptée, lit le JSON du <pre id="memtest"> dans la sortie de --dump-dom,
 // l'écrit dans shots/memtest-<horodatage>.json et, sur demande, l'inscrit dans les annexes ou applique les seuils.
 // Prérequis : npm run dev (port 5173, réutilisé tel quel).
-// Usage : node scripts/memtest.mjs [--reference] [--annexe=<nom>.json] [--check] [--comparer=<nom>.json] [--images=3]
-//                                  [--qualite=bas] [--temps-reel] [--gpu] [--sans-precompilation]
+// Usage : node scripts/memtest.mjs [--reference] [--annexe=<nom>.json] [--check] [--comparer=<nom>.json]
+//                                  [--menu=<nom>.json] [--images=3] [--qualite=bas] [--temps-reel] [--gpu]
+//                                  [--sans-precompilation]
 //   --reference   copie le résultat dans docs/superpowers/specs/annexes/2026-10-07-memtest-reference.json
 //   --annexe=nom  copie le résultat dans docs/superpowers/specs/annexes/<nom>
-//   --check       applique les seuils du §6 ; code de sortie 1 si l'un d'eux est dépassé
+//   --check       applique les seuils du §6, puis les budgets des missions du lot 3 à la vue de départ (BUDGETS_MISSIONS :
+//                 appels de dessin de M1, M2 et M6 ; aucun en Haut) ; code de sortie 1 si l'un d'eux est dépassé
 //   --comparer=nom  triangles et appels de M6 à ±3 % de ceux de l'annexe <nom> (critère du lot 2, spec §5) ; code de
 //                 sortie 1 sinon
+//   --menu=nom    le menu figé : ses quatre étapes (menu, menu-campagne, menu-m6, menu-final) à l'unité près de celles
+//                 de l'annexe <nom>, les programmes des retours au menu mis à part (spec du lot 3, §2 « 3b ») ; code de
+//                 sortie 1 si une étape du menu diffère
 //   --temps-reel  sans temps virtuel, page pilotée par le protocole DevTools : seule façon d'avoir les durées de
 //                 l'étape premiere-image (sous le temps virtuel de --dump-dom, performance.now ne bouge pas pendant
 //                 une tâche : elles y valent 0)
@@ -125,6 +130,60 @@ export function compareM6(entries, reference, { tolerance = 0.03 } = {}) {
         (ecart === null ? '' : `, écart ${(ecart * 100).toFixed(2).replace('.', ',')} % (±${tolerance * 100} % au plus)`),
     }
   })
+}
+
+// Le menu figé (spec du lot 3, §2 « 3b », tests : « le menu garde ses compteurs », et son écart 2) : le décor du menu
+// (src/maps/menu.js) ne change pas quand les cartes des missions changent. Étape menu : les cinq compteurs ; retours au
+// menu : géométries, textures, appels et triangles. Les programmes d'un retour ne sont pas comparés : ils comptent aussi
+// les shaders des matériaux partagés des modèles, compilés pendant les missions sous l'éclairage de chaque carte, que le
+// sous-lot 3b change exprès. Seules ces quatre étapes : une étape neuve d'un autre chantier n'est jamais comparée ici.
+// Chaque critère : { critere, ok, detail } ; une étape absente ou en erreur d'un côté ou de l'autre, ou un compteur
+// absent, est un échec, jamais un succès par défaut.
+export const ETAPES_MENU = ['menu', 'menu-campagne', 'menu-m6', 'menu-final']
+const COLONNES_MENU = ['geometries', 'textures', 'appels', 'triangles']
+export function compareMenu(entries, reference) {
+  const get = (list, n) => list.find(e => e.etape === n && !e.erreur)
+  const lu = (e, k) => Number.isFinite(e[k]) ? e[k] : 'absent'
+  return ETAPES_MENU.map(n => {
+    const now = get(entries, n), ref = get(reference, n)
+    const cols = n === 'menu' ? [...COLONNES_MENU, 'programmes'] : COLONNES_MENU
+    const ecarts = now && ref ? cols.filter(k => !Number.isFinite(now[k]) || now[k] !== ref[k]) : cols
+    return {
+      critere: `menu figé (${n})`,
+      ok: !!now && !!ref && ecarts.length === 0,
+      detail: !now || !ref ? 'étape absente ou en erreur'
+        : ecarts.length ? ecarts.map(k => `${k} ${lu(now, k)} contre ${lu(ref, k)}`).join(', ')
+          : cols.map(k => `${k} ${now[k]}`).join(', '),
+    }
+  })
+}
+
+// Budgets des missions à la vue de départ (spec du lot 3, critères de fin de 3b, 3c et 3d), en Moyen ; appliqués aussi
+// en Bas et en Auto (qui rendent moins), aucun en Haut. À part de checkMemtest : ses cinq critères gardent les annexes
+// des lots 1 et 2. Par étape de mission : appels, et triangles s'il est donné ; une clé dont la valeur est un objet
+// { appels, triangles? } est une étape de plus, `${m}-${clé}` : 3c y ajoute M3 et M4 avec leur decor (étapes M3-decor,
+// M4-decor), 3d M5 avec virage et ligne (M5-virage, M5-ligne), par affectation (BUDGETS_MISSIONS.M3 = …), jamais par
+// une nouvelle déclaration. Les triangles de M6 restent dans checkMemtest.
+export const BUDGETS_MISSIONS = { M1: { appels: 650 }, M2: { appels: 450 }, M6: { appels: 330 } }
+// budgets : une partie de la table, pour une annexe d'avant un ajout (ses étapes neuves y manqueraient). Chaque critère :
+// { critere, ok, detail } ; une étape absente, en erreur ou sans compteur est un échec.
+export function checkBudgets(entries, { qualite } = {}, budgets = BUDGETS_MISSIONS) {
+  if (qualite === 'haut') return []
+  const get = name => entries.find(e => e.etape === name && !e.erreur)
+  const out = []
+  for (const [m, b] of Object.entries(budgets)) {
+    const sous = Object.entries(b).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => [`${m}-${k}`, v])
+    for (const [etape, s] of [[m, b], ...sous]) {
+      const e = get(etape)
+      out.push({
+        critere: `budget de ${etape}`,
+        ok: !!e && e.appels <= s.appels && (s.triangles === undefined || e.triangles <= s.triangles),
+        detail: !e ? 'absente' : `${e.appels} appels (${s.appels} au plus)` +
+          (s.triangles === undefined ? '' : `, ${e.triangles} triangles (${s.triangles} au plus)`),
+      })
+    }
+  }
+  return out
 }
 
 // Mesure arrêtée avant toute étape, la page attendant encore les modèles (titre « memtest:modeles ») : sur un serveur
@@ -302,11 +361,13 @@ async function main(argv) {
   }
 
   let ko = 0
+  // --check : les seuils du §6 du lot 1 (checkMemtest), puis les budgets des missions du lot 3 (checkBudgets)
   if (opt('check')) {
-    const crit = checkMemtest(dump.etapes, { qualite: result.qualite })
+    const crit = [...checkMemtest(dump.etapes, { qualite: result.qualite }),
+      ...checkBudgets(dump.etapes, { qualite: result.qualite })]
     for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}`)
     const n = crit.filter(c => !c.ok).length
-    console.log(n ? `${n} seuil(s) dépassé(s) sur ${crit.length}` : `${crit.length} seuils tenus`)
+    console.log(n ? `${n} seuil(s) ou budget(s) dépassé(s) sur ${crit.length}` : `${crit.length} seuils et budgets tenus`)
     ko += n
   }
   // --comparer=<annexe>.json : M6 (triangles, appels) à ±3 % de cette mesure des annexes (critère du lot 2, §5)
@@ -315,6 +376,14 @@ async function main(argv) {
     if (ref.qualite !== result.qualite) console.log(`attention : référence en ${ref.qualite}, mesure en ${result.qualite}`)
     const crit = compareM6(dump.etapes, ref.etapes)
     for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}, contre ${opt('comparer')}`)
+    ko += crit.filter(c => !c.ok).length
+  }
+  // --menu=<annexe>.json : le menu, à l'unité près, celui de cette mesure des annexes (compareMenu ; lot 3, sous-lot 3b)
+  if (typeof opt('menu') === 'string') {
+    const ref = JSON.parse(readFileSync(join(repo, 'docs', 'superpowers', 'specs', 'annexes', opt('menu')), 'utf8'))
+    if (ref.qualite !== result.qualite) console.log(`attention : référence en ${ref.qualite}, mesure en ${result.qualite}`)
+    const crit = compareMenu(dump.etapes, ref.etapes)
+    for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}, contre ${opt('menu')}`)
     ko += crit.filter(c => !c.ok).length
   }
   return ko ? 1 : 0

@@ -746,3 +746,63 @@ Mesure de la limite relevée à la relecture de A7 : `#target-dossier` (`index.h
 - **En 16:9, « aucune » ne vaut que dans la série** (de 400 à 1 600 px de haut). Par le calcul : à 176 px de large, le bord droit de la fiche est à 200 px du bord gauche (24 + 176), et elle couvre la hauteur du centre de l'écran ; le bord de la lentille est à W / 2 - 0,3876 × H, soit 0,501 × H en 16:9. À 711 × 400, il reste 0,46 px de marge ; sous 400 px de haut (709 × 399 : -0,15 px), la fiche toucherait aussi en 16:9.
 - **Lignes coupées** : à 176 px de large (fenêtres de moins de 1 100 px) et jusqu'à 200 px environ, des lignes passent sur deux, dans tous les formats : les signes de M4 (« TAILLEUR BLEU NUIT », « CHEMISE BLANCHE ») jusqu'à 1 248 px de large, les noms des frères de M2 (« LUC SANCTECHAIR », « MARC SANCTECHAIR ») jusqu'à 1 216 px, « CHEVEUX PLAQUÉS » de M3 jusqu'à 1 120 px. Dès 1 280 px de large (205 px de fiche), aucune.
 - Non bloquant (les fenêtres de jeu courantes, 1 280 × 720 et au-delà, n'ont ni contact ni ligne coupée) ; reste connu de `docs/superpowers/REPRISE.md`.
+
+## Lot 3 : sous-lot 3b, mesure de départ (tâche 3b.1)
+
+Mesures du 24 novembre 2026 sur la base de la branche `lot3-proches`, avant toute carte refaite : `main` à `a2e3fca` (socle du lot 3, fumée Electron, socle des cinématiques v2), plus le commit du plan (`d5daded`) et les changements de la tâche 3b.1, limités à `scripts/memtest.mjs` et à son test. Les annexes disent donc « d5daded (modifié) » ; aucun fichier de `src/` n'est touché, le jeu mesuré est celui de `main`. Elles répondent à la tâche 3b.1 du plan du sous-lot (`docs/superpowers/plans/2026-11-24-lot3b-proches.md`) et servent de **référence du menu pour tout le sous-lot 3b** (spec du lot 3, §2 « 3b », « Précisions et écarts de l'exécution », écart 2).
+
+### Mémoire, budgets et menu (`2026-11-24-memtest-depart-3b.json`, `2026-11-24-memtest-depart-3b-bas.json`)
+
+```bash
+node scripts/memtest.mjs --check --qualite=moyen --menu=2026-10-09-memtest-apres-lot2.json --annexe=2026-11-24-memtest-depart-3b.json
+node scripts/memtest.mjs --check --qualite=bas --menu=2026-10-09-memtest-apres-lot2-bas.json --annexe=2026-11-24-memtest-depart-3b-bas.json
+```
+
+SwiftShader, une mesure de chaque, finie du premier essai (258 s et 274 s), code de sortie 0. Deux nouveautés de `scripts/memtest.mjs`, livrées par la tâche :
+
+- **`--check` applique aussi les budgets des missions du lot 3**, après les cinq seuils du lot 1 : les appels de dessin à la vue de départ de M1 (650 au plus), de M2 (450) et de M6 (330), les critères de fin de 3b (`checkBudgets`, table `BUDGETS_MISSIONS`). Ils valent en Moyen, en Bas et en Auto ; aucun en Haut. Les sous-lots 3c et 3d ajouteront à la table M3, M4 et M5 ; les triangles de M6 restent un seuil du lot 1.
+- **`--menu=<annexe>.json` compare le menu à celui d'une annexe**, à l'unité près, sur ses quatre étapes (`compareMenu`) : à l'étape `menu`, géométries, textures, appels, triangles et programmes ; aux retours `menu-campagne`, `menu-m6` et `menu-final`, géométries, textures, appels et triangles. Les programmes d'un retour ne sont pas comparés : ils comptent aussi les shaders des modèles, compilés pendant les missions sous l'éclairage de chaque carte, que 3b change exprès. Code de sortie 1 si une étape diffère, manque ou est en erreur.
+
+| | Moyen | Bas |
+|---|---|---|
+| Cinq seuils du lot 1 | tenus | tenus |
+| Budget de M1, 650 appels au plus | 607 | 596 |
+| Budget de M2, 450 appels au plus | 361 | 357 |
+| Budget de M6, 330 appels au plus | 289 | 285 |
+| Triangles de M6 (seuil du lot 1 : 1,5 M en Moyen, 1,4 M en Bas) | 1 390 854 | 1 298 260 |
+| Menu de départ : géométries, textures, programmes, appels, triangles | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 |
+| Retours au menu : géométries, textures, appels, triangles | 447, 32, 540, 10 506 | 447, 32, 540, 10 506 |
+| Menu contre l'annexe du lot 2 (`--menu`) | quatre étapes identiques | quatre étapes identiques |
+| Relances de M6, arènes PvP | Δ = 0 | Δ = 0 |
+
+- **Mêmes nombres que le socle** : les 26 étapes ont, à l'unité près, les cinq compteurs des annexes `2026-11-24-memtest-socle-lot3.json` et `-bas.json`. Rien de ce que `main` a reçu depuis la mesure du socle (fumée Electron, socle des cinématiques v2, portraits en WebP) ne touche le rendu du menu ni des missions.
+- **Règle du sous-lot** : à partir d'ici, le menu se compare à la mesure de départ du sous-lot en cours, `--menu=2026-11-24-memtest-depart-3b.json` en Moyen et `--menu=2026-11-24-memtest-depart-3b-bas.json` en Bas. Si une autre branche fusionnée dans `main` change les compteurs du menu (les modèles compressés du lot 5, par exemple), une nouvelle mesure de départ est prise sur `main` avant de comparer (plan de 3b, « Critères de fin »).
+- Garde : `tests/gfx/memtest.test.js`, « compareMenu : le menu garde ses compteurs », « checkBudgets : budgets des missions du lot 3 », « ligne de commande : --check applique les budgets, --menu compare le menu » et « annexes : mesure de départ du sous-lot 3b » (le menu du lot 2 à l'unité près et les trois budgets tenus, en Moyen et en Bas ; témoin : la référence d'avant le lot 1, dont le menu diffère aux quatre étapes et dont M6 fait 448 appels).
+
+### Captures de départ
+
+`scripts/capture-mission.mjs`, SwiftShader, `QUALITE=moyen` puis `QUALITE=bas`, `VISER=cible` pour les tirs ; dossiers locaux `shots/3b-depart/` et `shots/3b-depart-bas/`, non versionnés. Ce sont les images d'avant le sous-lot ; empreintes SHA-256 (16 premiers caractères) :
+
+| Vue | Moyen | Bas |
+|---|---|---|
+| menu | `8002ed31843e8eba` | `f9e95f437fb645cc` |
+| M1 | `59ee4df5085929cc` | `d6f66c811e8b6099` |
+| M2 | `c7572d074a163f26` | `64767b0648d719a1` |
+| M3 | `98e1134dd5acf35b` | `9abd437b580c2f48` |
+| M4 | `ffc450eb1d9a041b` | `5ddba46d65e80e7b` |
+| M5 | `b96a66748d6aec3b` | `d03622a2f9de1c1b` |
+| M6 | `a5da478f4de9fa85` | `fb3241f0509a91a6` |
+| lunette ouverte en M1 | `62f21427f3cdd164` | `71e2ba337c5bb91f` |
+| lunette ouverte en M2 | `8d9f34267e89cf76` | `f2da6ec5b334b54b` |
+| lunette ouverte en M6 | `495c2429423ea4fe` | `6e4033cdc03719c6` |
+| tir sur la cible en M1 | `8f5ad6d97c84e9eb` | `4f2036b012d48273` |
+| tir sur une cible en M2 | `99e7685dff418064` | `67502b38114ece5f` |
+| tir sur la cible en M6 | `c1ee564cde5a5c09` | `7f6d4e895c824ff6` |
+| retour au menu après M1 | `9b48ab5ad6e08465` | `700840c6dd666ce5` |
+| retour au menu après M2 | `2d4b6364b9de7e1b` | `2e1bc58d56bdf340` |
+| retour au menu après M6 | `05bd35be67b3d79b` | `809137268a182b8d` |
+
+- **Déterminisme** : une seconde passe du `menu` rend les mêmes octets, en Moyen comme en Bas.
+- **Menu identique à l'octet près à celui du socle** (`8002ed31843e8eba`, « Lot 3 : socle vérifié », capturé le même jour). M3, M5, M6 et les retours après M1 et M6 aussi. M1, M2 et M4 diffèrent des captures du socle (`shots/a9-final/`) par les seuls portraits de leur fiche, passés en WebP à la fusion du socle des cinématiques : comparées pixel à pixel, les images ne diffèrent que dans le cadre des portraits (x de 39 à 78 px, de 1 013 à 2 905 pixels, 5 niveaux d'écart au plus) ; le décor et les personnages sont identiques au pixel.
+- **Retours au menu** (`retour1`, `retour2`, `retour6`) : aucun objet hors de la carte au menu, dans les deux préréglages (`{"fond":"87a0b0","horsCarte":[]}`).
+- **Ce que montrent ces images, et que le sous-lot refait** : M1 de jour, à 8 m au-dessus de la rue, la lunette ouverte sur une façade (aucun point regardé) ; M2 de nuit sur un parking quadrillé où les silhouettes se lisent à peine, la lunette ouverte sur le parasol ; M6 devant une façade très sombre, la lunette ouverte sur le globe d'un lampadaire. Planches locales pour Rayan : `shots/3b/3b.1/depart-moyen.png` et `depart-bas.png`.

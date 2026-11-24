@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { memtestSteps, withSeed, seedOf, measure, runMemtest } from '../../src/gfx/memtest.js'
-import { checkMemtest, parseDump, memtestUrl, measureWithRetry, compareM6 } from '../../scripts/memtest.mjs'
+import { checkMemtest, parseDump, memtestUrl, measureWithRetry, compareM6, compareMenu, ETAPES_MENU, checkBudgets,
+  BUDGETS_MISSIONS } from '../../scripts/memtest.mjs'
+import { readSource, analyse } from './mainSource.js'
 
 describe('memtestSteps : la partie scriptée de la spec du lot 1 §4.1', () => {
   const steps = memtestSteps()
@@ -302,6 +304,266 @@ describe('compareM6 : M6 à ±3 % d\'une mesure de référence', () => {
   })
 })
 
+// Le menu figé (spec du lot 3, §2 « 3b », tests : « Le menu garde ses compteurs du memtest », et son écart 2 ; plan du
+// sous-lot 3b, tâche 3b.1) : le décor du menu (src/maps/menu.js) ne change pas quand les cartes des missions changent.
+// compareMenu compare les quatre étapes du menu à celles d'une mesure de référence, à l'unité près : les cinq compteurs
+// à l'étape menu, et, aux retours au menu, géométries, textures, appels et triangles (leurs programmes comptent aussi
+// les shaders des modèles, compilés pendant les missions sous l'éclairage de chaque carte, que 3b change exprès).
+// Témoins : le menu qui emprunterait la carte de M1 (l'entrée M1 à la place de l'entrée menu), et un menu redessiné que
+// le critère « partie complète » de checkMemtest, qui ne regarde que géométries et textures, laisse passer.
+describe('compareMenu : le menu garde ses compteurs', () => {
+  const annexe = nom => JSON.parse(readFileSync(resolve(__dirname, '../../docs/superpowers/specs/annexes', nom), 'utf8'))
+  const failed = r => r.filter(c => !c.ok).map(c => c.critere)
+  const set = (entries, etape, patch) => entries.map(e => e.etape === etape ? { ...e, ...patch } : e)
+  const LOT1 = '2026-10-07-memtest-apres-lot1.json', LOT2 = '2026-10-09-memtest-apres-lot2.json'
+  const lot2 = () => annexe(LOT2).etapes
+  const CRITERES = ['menu figé (menu)', 'menu figé (menu-campagne)', 'menu figé (menu-m6)', 'menu figé (menu-final)']
+
+  it('quatre étapes, celles où la partie scriptée monte le menu', () => {
+    expect(ETAPES_MENU).toEqual(['menu', 'menu-campagne', 'menu-m6', 'menu-final'])
+    const menus = memtestSteps().filter(s => s.type === 'menu').map(s => s.etape)
+    for (const n of ETAPES_MENU) expect(menus, n).toContain(n)
+  })
+
+  it('une mesure comparée à elle-même : quatre critères tenus, un par étape du menu', () => {
+    const r = compareMenu(lot2(), lot2())
+    expect(r.map(c => c.critere)).toEqual(CRITERES)
+    expect(failed(r)).toEqual([])
+    expect(r[0].detail).toBe('geometries 409, textures 3, appels 540, triangles 10506, programmes 5')
+    expect(r[1].detail).toBe('geometries 447, textures 32, appels 540, triangles 10506')
+  })
+
+  it('les annexes du lot 2 contre celles du lot 1 : le même menu, en Moyen et en Bas', () => {
+    for (const bas of ['', '-bas']) {
+      const a = annexe(LOT2.replace('.json', bas + '.json')).etapes, b = annexe(LOT1.replace('.json', bas + '.json')).etapes
+      expect([bas, failed(compareMenu(a, b))]).toEqual([bas, []])
+      const de = n => a.find(e => e.etape === n)
+      expect([de('menu').geometries, de('menu').textures, de('menu').programmes, de('menu').appels, de('menu').triangles])
+        .toEqual([409, 3, 5, 540, 10506])
+      for (const n of ['menu-campagne', 'menu-m6', 'menu-final']) {
+        expect([n, de(n).geometries, de(n).textures, de(n).appels, de(n).triangles]).toEqual([n, 447, 32, 540, 10506])
+      }
+    }
+  })
+
+  // Le socle du lot 3 a 8 programmes de plus aux retours au menu (les modèles que dessinent ses missions) : même menu.
+  it('les annexes du socle du lot 3 contre celles du lot 2 : le même menu, les programmes des retours mis à part', () => {
+    for (const bas of ['', '-bas']) {
+      const socle = annexe(`2026-11-24-memtest-socle-lot3${bas}.json`).etapes, l2 = annexe(LOT2.replace('.json', bas + '.json')).etapes
+      expect(socle.find(e => e.etape === 'menu-campagne').programmes - l2.find(e => e.etape === 'menu-campagne').programmes).toBe(8)
+      expect([bas, failed(compareMenu(socle, l2))]).toEqual([bas, []])
+    }
+  })
+
+  it('un compteur qui bouge d\'une unité, à n\'importe quelle étape du menu : échec de cette étape seule', () => {
+    for (const etape of ETAPES_MENU) {
+      for (const k of ['geometries', 'textures', 'appels', 'triangles']) {
+        const avant = lot2().find(e => e.etape === etape)[k]
+        const r = compareMenu(set(lot2(), etape, { [k]: avant + 1 }), lot2())
+        expect([etape, k, failed(r)]).toEqual([etape, k, [`menu figé (${etape})`]])
+        expect(r.find(c => !c.ok).detail).toBe(`${k} ${avant + 1} contre ${avant}`)
+      }
+    }
+  })
+
+  it('les programmes d\'un retour au menu ne sont pas comparés ; ceux du menu de départ le sont', () => {
+    expect(lot2().find(e => e.etape === 'menu-campagne').programmes).toBe(31)
+    expect(failed(compareMenu(set(lot2(), 'menu-campagne', { programmes: 33 }), lot2()))).toEqual([])
+    expect(failed(compareMenu(set(lot2(), 'menu-final', { programmes: 99 }), lot2()))).toEqual([])
+    const r = compareMenu(set(lot2(), 'menu', { programmes: 6 }), lot2())
+    expect(failed(r)).toEqual(['menu figé (menu)'])
+    expect(r[0].detail).toBe('programmes 6 contre 5')
+  })
+
+  it('une étape absente ou en erreur, d\'un côté ou de l\'autre : échec, jamais un succès par défaut', () => {
+    const sans = lot2().filter(e => e.etape !== 'menu-m6')
+    expect(failed(compareMenu(sans, lot2()))).toEqual(['menu figé (menu-m6)'])
+    expect(failed(compareMenu(lot2(), sans))).toEqual(['menu figé (menu-m6)'])
+    const erreur = lot2().map(e => e.etape === 'menu-final' ? { etape: 'menu-final', erreur: 'x' } : e)
+    const r = compareMenu(erreur, lot2())
+    expect(failed(r)).toEqual(['menu figé (menu-final)'])
+    expect(r[3].detail).toBe('étape absente ou en erreur')
+    // en erreur, même avec ses compteurs d'avant l'erreur, d'un côté ou de l'autre
+    expect(failed(compareMenu(set(lot2(), 'menu', { erreur: 'x' }), lot2()))).toEqual(['menu figé (menu)'])
+    expect(failed(compareMenu(lot2(), set(lot2(), 'menu', { erreur: 'x' })))).toEqual(['menu figé (menu)'])
+    expect(failed(compareMenu([], lot2()))).toEqual(CRITERES)
+    expect(failed(compareMenu(lot2(), []))).toEqual(CRITERES)
+  })
+
+  // Un relevé sans un compteur, des deux côtés : undefined === undefined ne doit pas passer pour « identique ».
+  it('un compteur absent des deux côtés : échec', () => {
+    const sansAppels = list => list.map(({ appels, ...e }) => e)
+    const r = compareMenu(sansAppels(lot2()), sansAppels(lot2()))
+    expect(failed(r)).toEqual(CRITERES)
+    expect(r[1].detail).toBe('appels absent contre absent')
+  })
+
+  it('une étape neuve d\'un autre chantier (menu-bar, M6-x4) n\'est jamais comparée : toujours quatre critères', () => {
+    const neuves = [...lot2(), { etape: 'menu-bar', geometries: 900, textures: 80, programmes: 50, appels: 700, triangles: 99000 },
+      { etape: 'M6-x4', geometries: 127, textures: 184, programmes: 31, appels: 294, triangles: 1422955 }]
+    const r = compareMenu(neuves, lot2())
+    expect(r.map(c => c.critere)).toEqual(CRITERES)
+    expect(failed(r)).toEqual([])
+    expect(failed(compareMenu(lot2(), neuves))).toEqual([])
+  })
+
+  it('témoin : le menu qui emprunterait la carte de M1 (l\'entrée M1 à la place de l\'entrée menu) est relevé', () => {
+    const m1 = lot2().find(e => e.etape === 'M1')
+    expect([m1.geometries, m1.appels, m1.triangles]).toEqual([460, 608, 386303])
+    const r = compareMenu(lot2().map(e => e.etape === 'menu' ? { ...m1, etape: 'menu' } : e), lot2())
+    expect(failed(r)).toEqual(['menu figé (menu)'])
+    expect(r[0].detail).toContain('geometries 460 contre 409')
+    expect(r[0].detail).toBe('geometries 460 contre 409, textures 52 contre 3, appels 608 contre 540, triangles 386303 contre 10506, programmes 11 contre 5')
+  })
+
+  // Ce que checkMemtest ne voit pas : son critère « partie complète » ne compare que géométries et textures. Un menu
+  // redessiné aux mêmes géométries et textures (600 appels au lieu de 540) y passe ; compareMenu le relève.
+  it('témoin : un menu redessiné à 600 appels passe « partie complète » de checkMemtest, pas compareMenu', () => {
+    const redessine = ETAPES_MENU.reduce((list, etape) => set(list, etape, { appels: 600 }), lot2())
+    expect(checkMemtest(redessine, { qualite: 'moyen' }).filter(c => !c.ok)).toEqual([])
+    const r = compareMenu(redessine, lot2())
+    expect(failed(r)).toEqual(CRITERES)
+    expect(r.map(c => c.detail)).toEqual(Array(4).fill('appels 600 contre 540'))
+  })
+})
+
+// Budgets des missions à la vue de départ (spec du lot 3, critères de fin de 3b : M1 ≤ 650 appels, M2 ≤ 450, M6 ≤ 330 ;
+// plan du sous-lot 3b, tâche 3b.1). À part de checkMemtest, dont les cinq critères gardent les annexes des lots 1 et 2.
+// La table grandit : 3c y ajoute M3 et M4 avec leur décor, 3d M5 avec son virage et sa ligne. Les cas qui lisent une
+// annexe passent donc en troisième paramètre la table réduite aux missions de cette annexe (tableDe) : sans elle, les
+// entrées ajoutées plus tard, sans étape dans ces annexes, y échoueraient.
+describe('checkBudgets : budgets des missions du lot 3', () => {
+  const annexe = nom => JSON.parse(readFileSync(resolve(__dirname, '../../docs/superpowers/specs/annexes', nom), 'utf8'))
+  const failed = r => r.filter(c => !c.ok).map(c => c.critere)
+  const set = (entries, etape, patch) => entries.map(e => e.etape === etape ? { ...e, ...patch } : e)
+  const tableDe = cles => Object.fromEntries(cles.filter(k => k in BUDGETS_MISSIONS).map(k => [k, BUDGETS_MISSIONS[k]]))
+  const TABLE_3B = tableDe(['M1', 'M2', 'M6'])
+  const lot2 = () => annexe('2026-10-09-memtest-apres-lot2.json').etapes
+  const lot2Bas = () => annexe('2026-10-09-memtest-apres-lot2-bas.json').etapes
+
+  it('la table de 3b : M1 650 appels, M2 450, M6 330', () => {
+    expect(BUDGETS_MISSIONS).toMatchObject({ M1: { appels: 650 }, M2: { appels: 450 }, M6: { appels: 330 } })
+    expect(Object.keys(TABLE_3B)).toEqual(['M1', 'M2', 'M6'])
+  })
+
+  it('l\'annexe du lot 2 en Moyen (M1 608 appels, M2 382, M6 294) : trois budgets tenus', () => {
+    const r = checkBudgets(lot2(), { qualite: 'moyen' }, TABLE_3B)
+    expect(r.map(c => c.critere)).toEqual(['budget de M1', 'budget de M2', 'budget de M6'])
+    expect(failed(r)).toEqual([])
+    expect(r.map(c => c.detail)).toEqual(['608 appels (650 au plus)', '382 appels (450 au plus)', '294 appels (330 au plus)'])
+  })
+
+  it('en Bas (M6 290 appels) et en Auto : les mêmes budgets, tenus ; sans qualité donnée aussi', () => {
+    const r = checkBudgets(lot2Bas(), { qualite: 'bas' }, TABLE_3B)
+    expect(r.map(c => c.critere)).toEqual(['budget de M1', 'budget de M2', 'budget de M6'])
+    expect(failed(r)).toEqual([])
+    expect(r[2].detail).toBe('290 appels (330 au plus)')
+    expect(checkBudgets(lot2(), { qualite: 'auto' }, TABLE_3B)).toHaveLength(3)
+    expect(checkBudgets(lot2(), undefined, TABLE_3B)).toHaveLength(3)
+  })
+
+  it.each([['M1', 650], ['M2', 450], ['M6', 330]])('%s à %i appels : tenu ; un appel de plus : son budget échoue, lui seul', (m, limite) => {
+    expect(failed(checkBudgets(set(lot2(), m, { appels: limite }), { qualite: 'moyen' }, TABLE_3B))).toEqual([])
+    const r = checkBudgets(set(lot2(), m, { appels: limite + 1 }), { qualite: 'moyen' }, TABLE_3B)
+    expect(failed(r)).toEqual([`budget de ${m}`])
+    expect(r.find(c => !c.ok).detail).toBe(`${limite + 1} appels (${limite} au plus)`)
+  })
+
+  it('étape absente, en erreur ou sans compteur : échec, jamais un succès par défaut', () => {
+    const r = checkBudgets(lot2().filter(e => e.etape !== 'M2'), { qualite: 'moyen' }, TABLE_3B)
+    expect(failed(r)).toEqual(['budget de M2'])
+    expect(r[1].detail).toBe('absente')
+    expect(failed(checkBudgets(lot2().map(e => e.etape === 'M2' ? { etape: 'M2', erreur: 'x' } : e), { qualite: 'moyen' }, TABLE_3B)))
+      .toEqual(['budget de M2'])
+    // en erreur, même avec ses compteurs d'avant l'erreur
+    expect(failed(checkBudgets(set(lot2(), 'M2', { erreur: 'x' }), { qualite: 'moyen' }, TABLE_3B))).toEqual(['budget de M2'])
+    expect(failed(checkBudgets(lot2().map(({ appels, ...e }) => e.etape === 'M6' ? e : { ...e, appels }), { qualite: 'moyen' }, TABLE_3B)))
+      .toEqual(['budget de M6'])
+    expect(failed(checkBudgets([], { qualite: 'moyen' }, TABLE_3B))).toEqual(['budget de M1', 'budget de M2', 'budget de M6'])
+  })
+
+  it('aucun budget en Haut', () => {
+    expect(checkBudgets(set(lot2(), 'M1', { appels: 9999 }), { qualite: 'haut' }, TABLE_3B)).toEqual([])
+  })
+
+  it('sans table donnée, celle du jeu : les budgets de 3b y sont, et tenus par l\'annexe du lot 2', () => {
+    const r = checkBudgets(lot2(), { qualite: 'moyen' })
+    expect(r.map(c => c.critere)).toEqual(expect.arrayContaining(['budget de M1', 'budget de M2', 'budget de M6']))
+    expect(r.filter(c => /^budget de M[126]$/.test(c.critere)).map(c => c.ok)).toEqual([true, true, true])
+    const trop = checkBudgets(set(lot2(), 'M1', { appels: 651 }), { qualite: 'moyen' })
+    expect(trop.find(c => c.critere === 'budget de M1').ok).toBe(false)
+  })
+
+  it('une table réduite ne rend que ses missions (la garde d\'une annexe d\'avant un ajout)', () => {
+    const r = checkBudgets(lot2(), { qualite: 'moyen' }, { M1: BUDGETS_MISSIONS.M1 })
+    expect(r.map(c => c.critere)).toEqual(['budget de M1'])
+    expect(failed(r)).toEqual([])
+  })
+
+  it('un budget de triangles, s\'il est donné, compte aussi', () => {
+    const table = { M6: { appels: 330, triangles: 1.5e6 } }
+    const r = checkBudgets(lot2(), { qualite: 'moyen' }, table)
+    expect(failed(r)).toEqual([])
+    expect(r[0].detail).toBe('294 appels (330 au plus), 1422955 triangles (1500000 au plus)')
+    expect(failed(checkBudgets(set(lot2(), 'M6', { triangles: 1.5e6 + 1 }), { qualite: 'moyen' }, table))).toEqual(['budget de M6'])
+    expect(failed(checkBudgets(lot2().map(({ triangles, ...e }) => e), { qualite: 'moyen' }, table))).toEqual(['budget de M6'])
+    // Sans budget de triangles, ils ne comptent pas
+    expect(failed(checkBudgets(set(lot2(), 'M6', { triangles: 9e9 }), { qualite: 'moyen' }, TABLE_3B))).toEqual([])
+  })
+
+  // Une clé dont la valeur est un objet est une étape de plus, `${mission}-${clé}` : le décor de M3 et de M4 (3c), le
+  // virage et la ligne de M5 (3d).
+  it('une clé à objet est une étape de plus : decor (la forme que 3c étend)', () => {
+    const table = { M9: { appels: 10, decor: { appels: 5, triangles: 100 } } }
+    const mesure = [{ etape: 'M9', appels: 10, triangles: 5000 }, { etape: 'M9-decor', appels: 5, triangles: 100 }]
+    const r = checkBudgets(mesure, { qualite: 'moyen' }, table)
+    expect(r.map(c => c.critere)).toEqual(['budget de M9', 'budget de M9-decor'])
+    expect(failed(r)).toEqual([])
+    expect(r.map(c => c.detail)).toEqual(['10 appels (10 au plus)', '5 appels (5 au plus), 100 triangles (100 au plus)'])
+    expect(failed(checkBudgets(set(mesure, 'M9-decor', { triangles: 101 }), { qualite: 'moyen' }, table))).toEqual(['budget de M9-decor'])
+    expect(failed(checkBudgets(set(mesure, 'M9-decor', { appels: 6 }), { qualite: 'moyen' }, table))).toEqual(['budget de M9-decor'])
+    expect(failed(checkBudgets(mesure.slice(0, 1), { qualite: 'moyen' }, table))).toEqual(['budget de M9-decor'])
+  })
+
+  it('une clé à objet est une étape de plus : virage et ligne (la forme que 3d étend)', () => {
+    const table = { M8: { appels: 10, virage: { appels: 5 }, ligne: { appels: 5 } } }
+    const mesure = [{ etape: 'M8', appels: 9, triangles: 1 }, { etape: 'M8-virage', appels: 5, triangles: 1 }, { etape: 'M8-ligne', appels: 4, triangles: 1 }]
+    const r = checkBudgets(mesure, { qualite: 'moyen' }, table)
+    expect(r.map(c => c.critere)).toEqual(['budget de M8', 'budget de M8-virage', 'budget de M8-ligne'])
+    expect(failed(r)).toEqual([])
+    expect(failed(checkBudgets(set(mesure, 'M8-ligne', { appels: 6 }), { qualite: 'moyen' }, table))).toEqual(['budget de M8-ligne'])
+  })
+})
+
+// Câblage de la ligne de commande (scripts/memtest.mjs, main) : --check applique les budgets des missions avec les
+// seuils de checkMemtest, à la qualité de la mesure, et --menu=<annexe> compare le menu à cette annexe ; un échec de
+// l'un ou de l'autre compte dans le code de sortie. Lu dans le source : main lance Chrome.
+describe('ligne de commande : --check applique les budgets, --menu compare le menu', () => {
+  const SRC = readSource(resolve(__dirname, '../../scripts/memtest.mjs'))
+  const fn = analyse(SRC).fns.get('main')
+  const corps = SRC.slice(fn.start, fn.end)
+  // Le bloc d'une option de main : de son « if (…opt('nom')…) { » à l'accolade fermante de même retrait.
+  const bloc = nom => (corps.match(new RegExp(`\\n  if \\([^\\n]*opt\\('${nom}'\\)[^\\n]*\\{\\n([\\s\\S]*?)\\n  \\}`)) || [])[1] || ''
+
+  it('--check : checkMemtest puis checkBudgets, sur les étapes et à la qualité de la mesure, les échecs comptés', () => {
+    const check = bloc('check')
+    expect(check).toContain('...checkMemtest(dump.etapes, { qualite: result.qualite })')
+    expect(check).toContain('...checkBudgets(dump.etapes, { qualite: result.qualite })')
+    expect(check).toMatch(/ko \+= /)
+  })
+
+  it('--menu=<annexe> : compareMenu sur les étapes de la mesure et celles de l\'annexe, les échecs comptés', () => {
+    const menu = bloc('menu')
+    expect(menu).toContain("join(repo, 'docs', 'superpowers', 'specs', 'annexes', opt('menu'))")
+    expect(menu).toContain('compareMenu(dump.etapes, ref.etapes)')
+    expect(menu).toMatch(/ko \+= crit\.filter\(c => !c\.ok\)\.length/)
+  })
+
+  it('le code de sortie vaut 1 dès qu\'un critère échoue', () => {
+    expect(corps).toMatch(/return ko \? 1 : 0\n\}$/)
+  })
+})
+
 // Serveur Vite fraîchement lancé (plan du lot 2, tâche T8) : la première mesure peut s'arrêter à « memtest:modeles »
 // sans aucune étape, les modules se compilant à la première visite pendant que le temps virtuel de Chrome s'écoule ;
 // une seconde mesure trouve les modules prêts. measureWithRetry la relance alors une fois, et le dit.
@@ -460,5 +722,52 @@ describe('annexes : mesures versionnées du socle du lot 3', () => {
     const garde = socle.map(e => e.etape === 'pvp-3' ? { ...e, textures: e.textures + 1 } : e)
     expect(ecarts(garde, lot2, HORS_MISSION, ['textures'])).toEqual(['pvp-3 textures 357 → 358'])
     expect(ecarts(socle.filter(e => e.etape !== 'menu-m6'), lot2, HORS_MISSION, ['textures'])).toEqual(['menu-m6 absente'])
+  })
+})
+
+// Mesure de départ du sous-lot 3b (plan du sous-lot 3b, tâche 3b.1 ; spec du lot 3, §2 « 3b », écart 2 ; README des
+// annexes, « Lot 3 : sous-lot 3b, mesure de départ »). Prise sur la base de la branche, avant toute carte refaite, elle
+// est la référence du menu pour tout le sous-lot (--menu=2026-11-24-memtest-depart-3b.json, et -bas) : son menu est
+// celui du lot 2 à l'unité près, et les budgets de 3b y sont tenus, en Moyen et en Bas. Les seuils de checkMemtest n'y
+// sont pas rejoués : ils sont ceux du lot 1 le jour de la mesure, et le lot 5 les resserrera (N2).
+// Témoin : la référence d'avant le lot 1 (une rue de menu au hasard libre, M6 à 448 appels) y est relevée.
+describe('annexes : mesure de départ du sous-lot 3b', () => {
+  const annexe = nom => JSON.parse(readFileSync(resolve(__dirname, '../../docs/superpowers/specs/annexes', nom), 'utf8'))
+  const failed = r => r.filter(c => !c.ok).map(c => c.critere)
+  const DEPART = [['2026-11-24-memtest-depart-3b.json', '2026-10-09-memtest-apres-lot2.json', 'moyen'],
+    ['2026-11-24-memtest-depart-3b-bas.json', '2026-10-09-memtest-apres-lot2-bas.json', 'bas']]
+  const TABLE_3B = { M1: BUDGETS_MISSIONS.M1, M2: BUDGETS_MISSIONS.M2, M6: BUDGETS_MISSIONS.M6 }
+
+  it('mesure finie, en Moyen et en Bas', () => {
+    for (const [nom, , qualite] of DEPART) {
+      const r = annexe(nom)
+      expect([nom, r.etat, r.qualite]).toEqual([nom, 'memtest:fini', qualite])
+    }
+  })
+
+  it('le menu du lot 2 à l\'unité près, dans le même préréglage', () => {
+    for (const [nom, lot2] of DEPART) {
+      const r = compareMenu(annexe(nom).etapes, annexe(lot2).etapes)
+      expect(r).toHaveLength(4)
+      expect([nom, failed(r)]).toEqual([nom, []])
+    }
+  })
+
+  it('les trois budgets de 3b tenus avant toute carte refaite', () => {
+    for (const [nom, , qualite] of DEPART) {
+      const r = checkBudgets(annexe(nom).etapes, { qualite }, TABLE_3B)
+      expect(r.map(c => c.critere)).toEqual(['budget de M1', 'budget de M2', 'budget de M6'])
+      expect([nom, failed(r)]).toEqual([nom, []])
+    }
+  })
+
+  it('témoin : la référence d\'avant le lot 1, comparée à la mesure de départ, est relevée (menu et budget de M6)', () => {
+    const avant = annexe('2026-10-07-memtest-reference.json').etapes
+    const r = compareMenu(avant, annexe(DEPART[0][0]).etapes)
+    expect(failed(r)).toEqual(['menu figé (menu)', 'menu figé (menu-campagne)', 'menu figé (menu-m6)', 'menu figé (menu-final)'])
+    expect(r[0].detail).toBe('geometries 416 contre 409, appels 549 contre 540, triangles 10944 contre 10506')
+    const budgets = checkBudgets(avant, { qualite: 'moyen' }, TABLE_3B)
+    expect(failed(budgets)).toEqual(['budget de M6'])
+    expect(budgets[2].detail).toBe('448 appels (330 au plus)')
   })
 })
