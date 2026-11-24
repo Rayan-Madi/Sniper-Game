@@ -410,7 +410,136 @@ Retouches après le second tour (2 novembre 2026) : fumée refaite sur un build 
 
 **Profil obligatoire, vérifié sur le vrai Electron 42.5.0** (relecture de E1, même jour) : `electron . --fumee` sans `--profil` sort en 1 au bout de 1,8 s, avec « profil jetable manquant ». Avec `--profil=profil-relatif`, il sort en 1 avec « profil jetable refusé par Electron : profil-relatif (Path must be absolute) ». Dans les deux cas : aucun dossier `sniper-fumee-*` dans `%TEMP%`, aucun dossier `sniper-game` dans `%APPDATA%`, rien dans le dossier de travail, aucun processus Electron restant. La fumée complète, refaite ensuite, reste verte (4,1 s, mêmes chiffres que ci-dessus). Depuis la relecture finale, `electron/main.js` lit le dossier avant de le confier à Electron : un chemin qui n'existe pas sort sur « profil jetable introuvable » (c'est le cas d'un `profil-relatif` absent du dossier de travail), un dossier non vide sur « profil jetable non vide ». Ces deux refus ne sont vérifiés qu'au faux module : sur la machine partagée, le vrai Electron ne se lance que par `node scripts/fumee.mjs`, qui crée toujours un dossier vide.
 
-La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2 (section suivante).
+La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2 (section « Lot 5 : paquet Electron (tâche E2) », plus bas).
+
+## Cinématiques v2 : coût de rendu (`scripts/cine-perf.mjs`, `2026-10-28-cine-*.json`)
+
+### Ce que c'est
+
+`scripts/cine-perf.mjs` (tâche C3 du plan `docs/superpowers/plans/2026-10-28-cinematiques-v2.md`) joue une cinématique dans le jeu par la route de développement `?cine=<id>`, dans Chrome sans interface en temps réel, rendu sur la carte graphique, page de 1280 × 720. Une sonde injectée avant les scripts de la page relève, du montage de la scène (`#st`) à son démontage :
+
+- la durée de chaque image, l'écart entre deux rappels de `requestAnimationFrame`, comme le panneau de performances du jeu : p50 et p95 au rang le plus proche (comme `frameStats`, `src/gfx/stats.js`), la plus longue et l'instant où elle finit, les images lentes (au-delà de 22 ms, le `BUDGET_MS` du panneau), les images par seconde en moyenne ;
+- toutes les 250 ms, les animations en cours : `document.getAnimations()` dans l'état `running` (animations et transitions CSS ; une transition dès sa création, son délai compris) ; le maximum sur la scène et son instant, et le maximum de toutes les animations rendues (finies et en pause comprises).
+
+Plafonds de la spec des cinématiques v2 (§3.6), à processeur ralenti 4 fois : au plus 40 animations en cours, p95 au plus 22 ms et au plus 1,15 fois celle de la v1 de la même scène. Lecture de ces plafonds d'après la référence ci-dessous : spec, §3.6, « Mesuré en C3 », et décision D8 (§4), à trancher par Rayan.
+
+Conditions de mesure, toujours les mêmes (en-tête du script) :
+
+- **modèles des personnages bloqués** (`Network.setBlockedURLs`, `*.glb`) : sur la route `?cine=`, le jeu lance au démarrage le chargement de ses sept modèles, en même temps que la scène, alors qu'en partie un briefing se joue modèles chargés. Leur lecture chargerait les premières secondes de la mesure ; bloqués, ils échouent aussitôt (sept avertissements « [characters] échec » dans la console, attendus) ;
+- **page de 1280 × 720** posée par `Emulation.setDeviceMetricsOverride` : sans interface, `--window-size=1280,720` seul donne une page de 1264 × 625 (la fenêtre compte son cadre) ;
+- **cadence de l'écran de la machine** : sans écran, Chrome cale ses images sur la synchro de l'écran principal. Sur la machine de Rayan (écran à 180 Hz), les durées d'image sont des multiples de 5,56 ms : une image à l'heure dure 5,6 ms, une image en retard d'une synchro 11,1 ms. La p95 ne bouge donc que par pas de 5,56 ms, et une mesure ne se compare qu'à une mesure de la même machine ;
+- **étalon** : la sonde chronomètre une boucle de calcul fixe avant tout script de la page ; sous `--ralenti=4`, elle dure environ quatre fois plus (preuve que le ralenti s'applique à la page) ;
+- relevés bruts (chaque durée d'image, chaque relevé d'animations) dans `shots/cine-perf-<cas>-x<ralenti>-<horodatage>.json`, non versionné ; l'annexe ne garde que la synthèse.
+
+### Relancer la mesure
+
+Le serveur de développement du jeu doit tourner (`npm run dev`, port 5173 ; une autre copie : `BASE_URL=http://localhost:<port>/`). Un seul Chrome sans interface à la fois sur la machine, et rien de lourd pendant la mesure (tests, build, partie) : tout ce qui occupe le processeur se lit dans les durées d'image.
+
+```bash
+node scripts/cine-perf.mjs m3                         # une mesure : résumé à l'écran, relevés bruts dans shots/
+node scripts/cine-perf.mjs m3 --ralenti=4             # processeur de la page ralenti 4 fois (PC de milieu de gamme, spec §3.6)
+node scripts/cine-perf.mjs epilogue --params=port=libres --ralenti=4 --annexe=2026-10-28-cine-v2.json   # ajoutée à une annexe (créée au besoin)
+node scripts/cine-perf.mjs prologue-b --params=attenue=1   # version atténuée (route ?cine=…&attenue=1)
+```
+
+`--annexe=<nom>.json` ajoute la mesure à `docs/superpowers/specs/annexes/<nom>` (créée au besoin) sans retirer les précédentes ; `passe` numérote les mesures d'un même cas au même ralenti. L'annexe de la v1 (`2026-10-28-cine-v1.json`) est close : une autre version, ou la v1 remesurée pour une comparaison, s'écrit dans une autre annexe (celle de la v2 en C17 : `2026-10-28-cine-v2.json`), où le champ `commit` dit la version de chaque mesure. Une mesure en échec (scène jamais montée ou jamais finie, aucune image, erreur dans la console de la page) n'y est pas ajoutée et sort en code 1 ; une option fausse (faute de frappe, scène inconnue, `freeze` dans `--params`) sort en code 2 sans rien lancer. Variables : `CHROME`, `BASE_URL`, `SWIFTSHADER=1` (rendu logiciel, durées sans valeur pour ces plafonds).
+
+Sans `SWIFTSHADER`, la carte graphique est demandée, mais Chrome se replie en silence sur un rendu logiciel quand elle n'est pas disponible. La mesure se fait quand même et le signale : « attention : mesure faite hors de la carte graphique… » à l'écran, champ `avertissement` dans l'annexe et dans les relevés bruts (absent quand tout s'est fait sur la carte), d'après le moteur WebGL (SwiftShader, ou WARP, le « Microsoft Basic Render Driver » de Windows) et la composition (`gpu_compositing` autre que `enabled`). C'est le moteur qui trahit SwiftShader : essayé le 29 octobre sur prologue A (drapeaux de la carte remplacés par ceux de SwiftShader le temps d'une mesure), la composition y restait `enabled`, et la p95 passait de 11,1 à 211 ms.
+
+### Référence de la v1 (`2026-10-28-cine-v1.json`)
+
+Mesures du 28 octobre 2026, de 21 h 18 à 21 h 50, sur `aa121c9` (scènes de la v1, kit d'après la tâche C2), servies par le Vite de la copie `Sniper-Game-cine` : les 10 cas (les neuf scènes, l'épilogue dans ses deux variantes), à processeur normal puis ralenti 4 fois, deux passes de chaque, dans l'ordre ×1, ×4, ×1, ×4 (`--annexe=2026-10-28-cine-v1.json`). 40 mesures, toutes finies sans erreur, toutes dans les mêmes conditions (page de 1280 × 720 visible, composition sur la carte graphique, sept modèles bloqués). Machine de Rayan (Intel Core i7-10700K, 16 fils ; RTX 3080 ; écran à 180 Hz), partagée avec trois autres chantiers : charge du processeur relevée avant chaque cas de 29 à 99 %, et une suite de tests d'une autre copie déjà en cours au départ de 9 des 40 mesures (les trois premiers cas de chaque passe à ×4, les trois derniers de la seconde passe à ×1).
+
+Durées en ms, « passe 1 / passe 2 » ; max : l'image la plus longue et l'instant où elle finit, en s depuis le montage de la scène ; images lentes : au-delà de 22 ms.
+
+Processeur à sa vitesse :
+
+| Cas | p50 | p95 | max (à s) | images lentes | images par seconde | animations en cours au plus (à s) |
+|---|---|---|---|---|---|---|
+| m1 | 5,6 | 5,7 / 5,6 | 139 (0,2) / 139 (0,2) | 6 / 6 | 178 / 178 | 62 (1,0) / 63 (4,6) |
+| m2 | 5,6 | 5,7 / 5,6 | 172 (0,2) / 183 (0,3) | 18 / 18 | 176 / 175 | 28 (16,1) / 28 (16,1) |
+| m3 | 5,6 | 5,6 / 5,7 | 189 (0,3) / 150 (0,2) | 14 / 13 | 176 / 176 | 45 (32,2) / 43 (33,0) |
+| m4 | 5,6 | 5,7 / 5,7 | 222 (18,0) / 228 (18,0) | 18 / 28 | 174 / 172 | 22 (9,7) / 23 (10,7) |
+| m5 | 5,6 | 5,7 / 5,7 | 217 (0,2) / 300 (0,3) | 11 / 14 | 177 / 175 | 40 (17,6) / 40 (17,7) |
+| m6 | 5,6 | 5,7 / 5,7 | 139 (0,2) / 145 (0,2) | 13 / 11 | 177 / 177 | 69 (1,1) / 69 (1,1) |
+| épilogue, libres | 5,6 | 5,7 / 5,7 | 683 (1,2) / 617 (1,1) | 42 / 38 | 169 / 170 | 45 (25,7) / 45 (25,6) |
+| épilogue, enfermés | 5,6 | 5,7 / 5,7 | 733 (1,3) / 778 (1,4) | 42 / 51 | 168 / 166 | 46 (26,1) / 46 (26,2) |
+| prologue A | 5,6 | 11,2 / 11,2 | 350 (0,4) / 472 (0,5) | 18 / 30 | 143 / 133 | 13 (13,0) / 13 (13,3) |
+| prologue B | 5,6 | 11,2 / 16,1 | 439 (0,5) / 461 (38,6) | 59 / 122 | 140 / 126 | 20 (14,6) / 22 (45,4) |
+
+Processeur ralenti 4 fois (`--ralenti=4`, l'approximation d'un PC de milieu de gamme) :
+
+| Cas | p50 | p95 | max (à s) | images lentes | images par seconde | animations en cours au plus (à s) |
+|---|---|---|---|---|---|---|
+| m1 | 5,6 | 11,1 / 11,1 | 200 (0,2) / 172 (0,2) | 15 / 15 | 165 / 164 | 62 (1,1) / 62 (1,1) |
+| m2 | 5,6 | 11,1 / 11,2 | 356 (0,4) / 400 (0,4) | 22 / 51 | 164 / 148 | 28 (16,1) / 26 (16,4) |
+| m3 | 5,6 | 16,6 / 11,3 | 478 (0,5) / 545 (0,5) | 84 / 57 | 116 / 121 | 47 (32,3) / 45 (32,4) |
+| m4 | 5,6 | 11,0 / 5,7 | 333 (0,3) / 306 (0,3) | 28 / 30 | 164 / 167 | 21 (9,8) / 21 (13,6) |
+| m5 | 5,6 | 11,2 / 11,1 | 994 (1,0) / 1 011 (1,0) | 28 / 14 | 148 / 154 | 40 (18,4) / 40 (18,4) |
+| m6 | 5,6 | 11,1 / 11,2 | 311 (0,3) / 300 (0,3) | 26 / 54 | 158 / 143 | 70 (5,0) / 70 (4,9) |
+| épilogue, libres | 5,6 | 11,1 / 11,2 | 561 (1,6) / 622 (1,7) | 42 / 70 | 158 / 132 | 45 (26,0) / 45 (26,2) |
+| épilogue, enfermés | 5,6 | 11,1 / 11,1 | 578 (1,6) / 678 (1,7) | 56 / 73 | 152 / 143 | 46 (26,5) / 46 (26,5) |
+| prologue A | 5,6 | 16,6 / 11,2 | 356 (3,1) / 345 (0,5) | 47 / 32 | 127 / 131 | 13 (13,3) / 13 (13,2) |
+| prologue B | 5,6 | 11,2 / 11,2 | 400 (38,6) / 433 (38,7) | 90 / 80 | 129 / 130 | 23 (45,5) / 23 (45,5) |
+
+Ce qu'on y lit :
+
+- **Plafond de 22 ms : tenu partout, avec de la marge.** p50 de 5,6 ms dans les 40 mesures (une image par synchro de l'écran) ; à ×4, p95 de 5,7 à 16,6 ms, soit une à trois synchros. m3 est la scène la plus lourde (116 à 121 images par seconde à ×4, 57 à 84 images lentes), puis les prologues (127 à 131) et l'épilogue (132 à 158).
+- **Bruit d'une passe à l'autre** : la p95 saute d'une synchro entre deux passes du même code dans 3 cas sur 10 à ×4 (m3 16,6 puis 11,3 ; m4 11,0 puis 5,7 ; prologue A 16,6 puis 11,2) et dans 1 cas sur 10 à ×1 (prologue B, 11,2 puis 16,1, la seconde fois avec une suite de tests d'une autre copie en cours) ; images lentes et images par seconde varient jusqu'à du simple au double (m2 à ×4 : 22 puis 51 images lentes). « p95 au plus 1,15 fois la v1 » ne se lit donc pas sur une seule passe : 1,15 × 11,1 = 12,8 ms, sous la synchro suivante (16,7 ms), et un saut d'une synchro, que le bruit seul produit, le ferait échouer. Pour comparer une version à cette référence : même machine, passes des deux versions alternées dans la même séance, un écart retenu seulement s'il se répète.
+- **L'image la plus longue est celle du montage de la scène** dans 34 mesures sur 40 (0,2 à 1,7 s après l'apparition de `#st` : toute la scène posée dans la page, ses images décodées) : 139 à 778 ms à ×1, 172 à 1 011 ms à ×4 (m5 : une seconde à ×4 ; épilogue : 0,56 à 0,78 s). Ailleurs : m4 à 18,0 s à ×1 (222 et 228 ms, juste après le repère de 17 692 ms qui fait apparaître `#print` et ses tickets), prologue B à 38,6 s (400 à 461 ms) et prologue A une fois à 3,1 s.
+- **Animations en cours : au-delà de 40 dès la v1 dans quatre scènes**, les mêmes d'une passe à l'autre à 2 près (rien d'aléatoire n'en décide) : m6 (69 et 70), m1 (62 et 63), m3 (43 à 47), l'épilogue (45 et 46) ; m5 est à 40 tout juste. Une transition compte dès sa création, son délai compris : des fondus échelonnés par `transition-delay` comptent tous ensemble dès que la classe qui les lance est posée. Un relevé toutes les 250 ms peut manquer de quelques unités le sommet d'une pointe brève (m3 : 43 vers 15,8 s au relevé de 100 ms du diagnostic, 41 dans les quatre passes). Détail relevé par deux passes de diagnostic (une sonde non versionnée qui groupe les animations en cours par sorte, nom et élément ; la seconde, le 29 octobre, toutes les 100 ms, sur les pointes de m6 et de m3), puis dans les relevés bruts :
+  - m1 et m6 : 55 à 56 transitions `height` des barres de l'onde du kit (`.st .wave i`, `transition: height .09s` dans `kit.css`, hauteurs tirées à nouveau toutes les 90 ms par `K.wave`), pendant l'écoute du téléphone (de 1,0 à 4,6 s en m1, de 1,1 à 7,8 s en m6). Ce sont des transitions de mise en page, pas de composition. Sans elles, m1 ne dépasse pas 19 ;
+  - m6 garde, hors de l'écoute, deux pointes au-delà de 40 : 57 à 60 à 24,7 s, au début de la fête, quand les 24 invités apparaissent en fondu (`#guests.on .gst`, `transition: opacity .2s` et 28 ms de délai de plus par invité : 24 transitions en cours ensemble) pendant que 10 danseurs dansent (`m6-dance`) et que la radio parle (5 `k-eq`) ; puis 42 et 43 à 26,2 s, quand les 10 danseurs s'éteignent (`#guests.dim .dn`, 10 transitions `opacity`, la danse continue). Sans l'onde, m6 reste donc au-delà de 40 ;
+  - m3 : un fond de 21 animations en continu (pluie, grain, voile, balayage, voyants qui clignotent, ondes `.pulse`, barres qui défilent sur les caméras), 26 quand la radio parle, et trois pointes brèves où plusieurs transitions partent ensemble : 41 vers 16,0 s et 37 à 42 vers 20,8 s, quand les caméras A puis B se réduisent en vignette (`#camA.mini`, `#camB.mini` : `top`, `left`, `width` et `height` en transition, de la mise en page elles aussi, avec les fondus de leurs repères ; vers 16 s, le cadre « ZOOM ×8 » de la caméra B se resserre aussi, `inset` en transition) ; 41 à 47 de 32,2 à 33,4 s, quand tracés (`.draw`), fondus et déplacements du plan et des caméras partent ensemble. Hors de ces pointes : 21 à 36, de 26 à 30 deux relevés sur trois ;
+  - épilogue : les 26 grains de poussière (`#dust i`, `epi-dust`) le tiennent entre 34 et 46 tout du long.
+  Avec les animations finies et en pause (`getAnimations()` entier) : 14 à 71.
+- **Étalon** : 10,8 à 12,3 ms à ×1, 33,9 à 50,3 ms à ×4, sauf une fois 14,8 ms (m2, première passe à ×4) : le ralenti de Chrome suspend le fil principal par tranches, et une boucle de 11 ms peut tomber presque entière dans une tranche active. Cette mesure-là est bien ralentie : image du montage de 356 ms, contre 172 ms à ×1.
+- **Durée réelle** : chaque scène dure un peu plus que la formule du séquenceur (tableau « Durée » du §1 de la spec, gardé par G1) : de 27 à 165 ms de plus à ×1, de 77 à 615 ms à ×4, sauf m5 (341 et 396 ms à ×1, 1,1 et 1,2 s à ×4). Les repères partent sur des minuteurs, que les images longues retardent (celle du montage de m5 surtout).
+
+### Hygiène de rendu, tâche C5 (`2026-10-28-cine-c5-avant.json`, `2026-10-28-cine-c5-apres.json`)
+
+C5 a passé en `transform` ce qui défilait en repeignant l'image, sans changer l'image : la pluie des prologues et de M3 (`background-position`), la bande du signal du kit (`.track`, `top`), la bande qui défile et le trait du scanner des caméras de M3 (`.roll`, `.sb`, `top`) ; et la respiration des rayons de l'épilogue, qui jouait sur le `g` d'un svg flouté, joue sur l'opacité de leur conteneur (`.souffle`). Gardes : `tests/briefing/rendu.test.js` (même trajet que la v1, respiration des rayons).
+
+Mesures du 2 novembre 2026, de 19 h 52 à 20 h 06, les quatre scènes touchées (l'épilogue en variante libres), à processeur ralenti 4 fois, servies par le Vite de la copie `Sniper-Game-cine`, en passes alternées dans la même séance : v1, v2, v1, v2. La v1 est servie en remettant à leur état de `7fa375d` les cinq fichiers que le jeu lit pour ces scènes (`src/briefing/kit.css` et les quatre scènes générées), la v2 en les reposant : le champ `commit` vaut donc « 7fa375d (modifié) » dans les deux annexes, et c'est l'annexe qui dit la version (`avant` : v1, `apres` : v2). Machine partagée : deux suites de tests d'autres copies tournaient pendant la première passe de la v1.
+
+Durées en ms, « passe 1 / passe 2 », colonnes comme pour la référence de la v1 :
+
+| Cas | Version | p50 | p95 | max (à s) | images lentes | images par seconde | animations en cours au plus (à s) |
+|---|---|---|---|---|---|---|---|
+| prologue A | v1 | 11 / 5,6 | 16,7 / 11,2 | 528 (0,8) / 239 (0,5) | 58 / 29 | 98 / 141 | 13 (13,2) / 13 (13,3) |
+| prologue A | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 517 (0,7) / 317 (0,5) | 18 / 18 | 163 / 165 | 13 (13,3) / 13 (13,2) |
+| prologue B | v1 | 11,1 / 5,6 | 22,2 / 11,3 | 567 (39) / 333 (0,7) | 310 / 134 | 85 / 122 | 23 (45,6) / 23 (45,5) |
+| prologue B | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 383 (1,1) / 428 (0,8) | 40 / 88 | 169 / 162 | 21 (45,4) / 23 (45,5) |
+| m3 | v1 | 11,1 / 11 | 22,3 / 16,7 | 500 (0,5) / 489 (0,5) | 259 / 156 | 78 / 103 | 45 (32,4) / 45 (32,4) |
+| m3 | v2 | 5,6 / 5,6 | 11,1 / 11,1 | 378 (0,4) / 445 (0,4) | 24 / 28 | 163 / 156 | 44 (32,9) / 44 (32,9) |
+| épilogue, libres | v1 | 5,8 / 5,6 | 11,3 / 11,1 | 922 (1,9) / 589 (1,6) | 98 / 50 | 106 / 158 | 45 (26,2) / 45 (26) |
+| épilogue, libres | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 617 (1,4) / 700 (1,6) | 51 / 48 | 163 / 165 | 45 (25,9) / 45 (26,2) |
+
+Ce qu'on y lit :
+
+- **La v2 gagne dans les quatre cas et dans les deux passes**, bien au-delà du bruit (qui se lit d'une passe de la v1 à l'autre) : p95 de 5,7 ms (une image par synchro de l'écran) en prologue A, prologue B et épilogue, 11,1 ms en m3, contre 11,1 à 22,3 ms pour la v1 dans la même séance ; 156 à 169 images par seconde contre 78 à 158 ; moins d'images lentes (m3 : 24 et 28 contre 259 et 156 ; prologue B : 40 et 88 contre 310 et 134). La v1 de cette séance est plus lente que la référence du 28 octobre (m3 : 78 et 103 images par seconde, contre 116 et 121) : la machine était plus chargée, et la comparaison ne vaut qu'entre passes alternées de la même séance.
+- **Animations en cours : inchangées** (13, 21 à 23, 44 et 45, 45), comme attendu : une animation de `transform` compte autant qu'une de `top` dans `getAnimations()`. m3 et l'épilogue restent à leur maximum de la v1 (spec, décision D8, lecture A).
+- **L'image la plus longue** reste presque toujours celle du montage de la scène (0,4 à 1,9 s après ; une fois à 39 s, prologue B, v1) : de 317 à 700 ms pour la v2, de 239 à 922 ms pour la v1.
+
+Captures gelées du jeu, v1 contre v2 (`scripts/shots.mjs`, `BASE_URL=http://localhost:5186/`, deux à cinq captures de chaque version au même instant, comparées pixel à pixel ; écart : la plus grande différence d'un canal, sur 255) :
+
+| Capture | v1 contre v1 (bruit) | v2 contre v2 (bruit) | v1 contre v2 |
+|---|---|---|---|
+| prologue A, 6 000 ms | 1 pixel, écart 1 | identiques à l'octet | identiques à l'octet ; 1 pixel d'écart 1 avec l'autre capture de la v1 |
+| prologue B, 4 000 ms | 2 pixels, écart 1 | identiques à l'octet | 2 et 4 pixels, écart 1 |
+| m3, 2 000 ms | 113 204 pixels, écart 87 | 143 932 pixels, écart 81 | 118 069 et 136 257 pixels, écart 83 et 85 |
+| m3, 23 000 ms | 105 870 pixels, écart 44 | 149 908 pixels, écart 40 | 130 378 et 130 785 pixels, écart 66 et 73 |
+| m3 atténué (`attenue=1`), 2 000 ms | identiques à l'octet | identiques à l'octet | 61 pixels, écart 1 |
+| m3 atténué, 23 000 ms | identiques à l'octet | identiques à l'octet | 52 pixels, écart 1 |
+| épilogue, 40 000 ms | identiques à l'octet (deux fois), 78 pixels d'écart 1 (une fois) | identiques à l'octet (trois fois), 497 pixels d'écart 1 (une fois) | 285 pixels, écart 1 |
+
+- **m3** : le bruit de la v1 (spec §1, « Gel des captures ») vient tout entier de la pluie, posée sur `::before` et `::after` de `#rain` : la règle du gel (`.st.k-frozen *`) ne désigne pas les pseudo-éléments, dont les animations continuent sous le gel, et la capture les prend où elles en sont. En effets atténués, où la jumelle arrête la pluie, deux captures d'une version sont identiques à l'octet, et v1 contre v2 ne diffère que d'un niveau sur une soixantaine de pixels : même image.
+- **Prologues** : v1 et v2 identiques à l'octet, au bruit de la v1 près.
+- **Épilogue** : 285 pixels d'écart 1, en haut de l'image, dans la lumière des rayons : l'opacité qui respire s'applique maintenant au conteneur, après le flou, au lieu du `g`, avant (mathématiquement la même image ; l'arrondi sur 8 bits diffère d'un niveau). L'épilogue a son propre bruit, de loin en loin, d'un niveau sur quelques centaines de pixels, dans la v1 comme dans la v2.
+- **Premier essai écarté** : la pluie, agrandie vers le haut (son coin haut gauche remonté d'une tuile, soit 115,2 px à 1 280 px de large, pas un nombre entier), tombait à une fraction de pixel de sa place : 104 000 pixels d'écart 9 à 11 sur les prologues (le plan de la vitre, en perspective, entier rééchantillonné), 57 000 pixels d'écart 22 sur m3 atténué. Le calque garde donc son coin haut gauche, où le motif s'ancre, grandit en bas et à droite, et chaque tour part d'une tuile plus haut (même motif).
+- **Bouts du tour** : animations arrêtées par une feuille ajoutée (page temporaire autour de la maquette, `animation-play-state: paused` et délai négatif), au début et à la fin du tour : la pluie couvre toute la vitre du prologue A et tout le panorama de m3, sans bande découverte ; à mi-tour, la bande du signal passe au milieu de l'image. Captures dans `shots/c5/` (non versionné).
+
+**Relecture de C5 (24 novembre 2026)** : v1 et v2 recapturées par le relecteur (`shots/c5-revue/`, non versionné, même script), prologue A à 6 000 ms et épilogue (libres) à 40 000 ms. Entre elles, le même jour : 5 pixels d'écart 1 au prologue A, identiques à l'octet à l'épilogue. Contre les captures du 2 novembre, v1 comme v2 : 98 184 pixels, écart 34, au prologue A ; 78 126 à 78 338 pixels, écart 23, à l'épilogue ; sur toute l'image, des contours décalés d'une fraction de pixel. L'écart vient de l'environnement, pas de C5 : Chrome a été mis à jour entre les deux dates (dossier de la version 158.0.8127.38 installé le 23 novembre). Les captures de `shots/c5/` ne servent donc de référence à aucune comparaison ultérieure : C6 et les suivantes capturent la v1 et la v2 dans la même séance (spec §1, « Gel des captures »).
 
 ## Lot 5 : paquet Electron (tâche E2)
 
