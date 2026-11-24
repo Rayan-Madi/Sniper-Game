@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
 import { playCinematic } from '../../src/briefing/index.js'
-import { lireScene, lireCss, contraste, sur } from './analyse-scenes.js'
+import { lireScene, lireCss, contraste, sur, KITS } from './analyse-scenes.js'
 
 // Prologue A, cinématiques v2 (spec §3.4, « Prologue A » ; plan, tâche C6) : la photo sous le pouce (★), l'horodatage
 // de caméscope qui roule de trois semaines, les rigoles sur la vitre, la porte entrebâillée du 14 mars, le tube qui
@@ -16,10 +16,11 @@ afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ''; document.hea
 
 // Débuts des temps de la v1 (champ temps de la chronologie) ; APPEL TERMINÉ : repère de 520 ms d'A3 (9 596 ms).
 const A2 = 2600, A3 = 9076, A4 = 13002, A5 = 19672, FIN = 21272, APPEL_TERMINE = A3 + 520
-// Choix de la maquette, lus ici comme dans la scène : le roulement de l'horodatage dure 600 ms dès le glitch d'A4 ;
-// la porte s'ouvre en 4 s à partir de 1 500 ms d'A4 (après le carton tapé) ; le tube s'éteint en 350 ms au noir
-// du kit (800 ms d'A5), la date reste 600 ms à partir de 900 ms.
-const ROULEMENT = 600, PORTE = A4 + 1500, OUVERTURE = 4000, TUBE = A5 + 800, EXTINCTION = 350, REMANENCE = A5 + 900
+// Choix de la maquette, lus ici comme dans la scène : le roulement de l'horodatage dure 180 ms dès le glitch d'A4, fini
+// avant que le carton ne se tape (relecture de C6 : une seule chose à regarder) ; la porte s'ouvre en 4 s à partir de
+// 1 500 ms d'A4 (après le carton tapé) ; le tube s'éteint en 350 ms au noir du kit (800 ms d'A5), la date reste 600 ms
+// à partir de 900 ms.
+const ROULEMENT = 180, PORTE = A4 + 1500, OUVERTURE = 4000, TUBE = A5 + 800, EXTINCTION = 350, REMANENCE = A5 + 900
 
 async function monter(options = {}) {
   const handle = await playCinematic('prologue-a', options)
@@ -95,6 +96,28 @@ describe('horodatage de caméscope (A1 à A5)', () => {
     expect(part).toBeGreaterThan(0.11)
     expect(part).toBeLessThan(0.2)
     expect((await gele(A4 + 1 + ROULEMENT + 20)).texte).toBe('14 03 26 21:47')
+  })
+
+  it('une seule chose à regarder : il a fini de rouler, sous le glitch, avant que le carton du 14 mars ne se tape', async () => {
+    // relecture de C6 : roulement (0 à 600 ms) et frappe du carton (dès 200 ms) bougeaient ensemble
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(A4 - 50)
+    // le carton garde « 21 FÉVR. · 23:12 » d'A1 jusqu'au glitch d'A4, qui le vide ; la frappe commence à sa première lettre
+    const vu = { roule: null, vide: false, frappe: null }
+    let avant = m.$('#pro-ts').textContent
+    for (let t = A4 - 50; t <= A4 + 1000; t += 2) {
+      await vi.advanceTimersByTimeAsync(2)
+      const ts = m.$('#pro-ts').textContent, cd = m.$('#cd').textContent
+      if (ts !== avant) { vu.roule = t + 2; avant = ts }
+      if (!cd) vu.vide = true
+      else if (vu.vide && vu.frappe === null) vu.frappe = t + 2
+    }
+    expect(m.handle.kit.errors).toEqual([])
+    expect(avant).toBe('14 03 26 21:47')
+    expect(vu.frappe, 'carton jamais tapé').not.toBeNull()
+    expect(vu.roule, `dernier chiffre posé à ${vu.roule - A4} ms d'A4, première lettre du carton à ${vu.frappe - A4} ms`)
+      .toBeLessThan(vu.frappe)
+    m.handle.cancel()
   })
 
   it('effets atténués : bascule directe au glitch d\'A4, sans roulement', async () => {
@@ -223,16 +246,99 @@ describe('A5 : le tube s\'éteint, la date reste', () => {
   })
 })
 
+// Feuille de la scène (et celle du kit du jeu), lues en règles et @keyframes par l'outil commun : dernière valeur
+// déclarée d'une propriété pour un sélecteur.
+const scene = lireScene('prologue-a')
+const { regles, keyframes } = lireCss(scene.css)
+const declaree = (selecteur, propriete, feuille = regles) => {
+  const r = feuille.filter(x => x.selecteurs.includes(selecteur)).flatMap(x => x.declarations).filter(([p]) => p === propriete)
+  expect(r.length, `${selecteur} { ${propriete} } absente`).toBeGreaterThan(0)
+  return r.at(-1)[1]
+}
+// valeur numérique d'une longueur écrite dans l'unité attendue (« 8cqw », « .14em », « 50% »…)
+const nombre = (valeur, unite) => {
+  const m = String(valeur).match(new RegExp(`^(-?(?:\\d+\\.?\\d*|\\.\\d+))${unite}$`))
+  expect(m, `« ${valeur} » : longueur en ${unite} attendue`).toBeTruthy()
+  return +m[1]
+}
+
+// L'horodatage pendant les plans de la fenêtre (relecture de C6). À 10 cqw du bas, la moitié haute de ses chiffres
+// passait sur la bande de ville, dont les fenêtres ambre ont sa teinte, et il coupait l'arête de l'appui ; le contraste
+// plus bas, compté sur l'appui (FONDS_HORODATAGE), ne voyait ni l'une ni l'autre. Il repose donc tout entier sur l'appui,
+// sous son arête, et reste au-dessus des sous-titres sur deux lignes. Géométrie lue dans la scène et dans la feuille du
+// kit, en cqw (scène de 100 sur 56,25) :
+//  - l'arête : le trait du haut de l'appui, dans le svg .wf (viewBox 0 0 1000 562.5, étiré sur le plan de la vitre
+//    .wplane, qui couvre la scène), passé par la transformation de .wplane (perspective, rotateY, scale, autour de son
+//    origine), puis par chaque pas de la caméra d'épaule (pro-hh sur .hh, autour du centre de la scène : entre deux pas,
+//    une courbe ease-in-out reste entre leurs valeurs) ; on en garde le point le plus bas sous l'horodatage ;
+//  - l'horodatage : sa boîte de ligne, line-height normal de Courier New (1,133 em, police de .st dans le jeu comme dans
+//    les maquettes, et rien ne règle line-height au-dessus), 0,6 em d'avance par caractère plus l'espacement des lettres.
+describe('horodatage : sur l\'appui de fenêtre, au-dessus des sous-titres', () => {
+  const W = 100, H = 56.25, LIGNE = 1.133, AVANCE = 0.6
+  const ts = {
+    droite: nombre(declaree('.pro .ts', 'right'), 'cqw'), bas: nombre(declaree('.pro .ts', 'bottom'), 'cqw'),
+    taille: nombre(declaree('.pro .ts', 'font-size'), 'cqw'), espacement: nombre(declaree('.pro .ts', 'letter-spacing'), 'em'),
+  }
+  const texte = scene.html.match(/<div class="ts" id="pro-ts">([^<]*)<\/div>/)
+  const largeur = texte ? texte[1].length * (AVANCE + ts.espacement) * ts.taille : NaN
+  const boite = { gauche: W - ts.droite - largeur, droite: W - ts.droite, haut: H - ts.bas - LIGNE * ts.taille }
+
+  // l'arête, en unités du svg .wf : <path d="M30 432 H970" stroke="…" stroke-width="2.5"> (dernier tracé du svg, que le
+  // port referme en </path>) ; on prend le bas du trait
+  const wf = scene.html.match(/<svg class="wf" viewBox="0 0 ([\d.]+) ([\d.]+)" preserveAspectRatio="none">/)
+  const trait = scene.html.match(/<path d="M([\d.]+) ([\d.]+) H([\d.]+)" stroke="[^"]+" stroke-width="([\d.]+)"\s*(?:\/>|><\/path>)\s*<\/svg>\s*<div class="sillph">/)
+  // .wplane : perspective(p) rotateY(a) scale(s), origine en pour-cent de la scène ; appliquées de droite à gauche
+  const plan = declaree('.pro .wplane', 'transform').match(/^perspective\(([\d.]+)cqw\) rotateY\((-?[\d.]+)deg\) scale\(([\d.]+)\)$/)
+  const origine = declaree('.pro .wplane', 'transform-origin').split(/\s+/).map(v => nombre(v, '%'))
+  const projeter = (x, y) => {
+    const [p, a, s] = [+plan[1], +plan[2] * Math.PI / 180, +plan[3]], [ox, oy] = [W * origine[0] / 100, H * origine[1] / 100]
+    const dx = (x - ox) * s, dy = (y - oy) * s, z = -dx * Math.sin(a), w = 1 - z / p   // rotateY : z' = −x sin a
+    return [ox + dx * Math.cos(a) / w, oy + dy / w]
+  }
+  // pas de pro-hh : translate(x, y) rotate(r), appliqués à un point autour du centre de .hh (la scène)
+  const pas = (keyframes.find(k => k.nom === 'pro-hh')?.etapes ?? []).map(e => {
+    const t = e.declarations.find(([p]) => p === 'transform')[1]
+    const m = t.match(/^translate\(\s*(-?[\d.]+)(?:cqw)?\s*,\s*(-?[\d.]+)(?:cqw)?\s*\) rotate\((-?[\d.]+)(?:deg)?\)$/)
+    expect(m, `pas de pro-hh illisible : ${t}`).toBeTruthy()
+    return [+m[1], +m[2], +m[3] * Math.PI / 180]
+  })
+  const secouer = ([x, y], [tx, ty, r]) => [
+    W / 2 + (x - W / 2) * Math.cos(r) - (y - H / 2) * Math.sin(r) + tx, H / 2 + (x - W / 2) * Math.sin(r) + (y - H / 2) * Math.cos(r) + ty]
+
+  it('la date rémanente d\'A5 est au même endroit que l\'horodatage (même bord, même taille)', () => {
+    for (const p of ['right', 'bottom', 'font-size', 'letter-spacing']) {
+      expect(declaree('.pro .tube .rem', p), p).toBe(declaree('.pro .ts', p))
+    }
+  })
+
+  it('il repose tout entier sur l\'appui : sa boîte sous l\'arête, sur toute sa largeur, caméra d\'épaule comprise', () => {
+    expect(texte && wf && trait && plan && origine.length === 2, 'géométrie de la fenêtre introuvable dans la scène').toBe(true)
+    expect(pas.length, 'pas de pro-hh').toBeGreaterThan(1)
+    const [u, v] = [W / +wf[1], H / +wf[2]], y = (+trait[2] + +trait[4] / 2) * v
+    let arete = -Infinity
+    for (let x = +trait[1]; x <= +trait[3]; x += 0.5) {
+      for (const p of pas) {
+        const [X, Y] = secouer(projeter(x * u, y), p)
+        if (X >= boite.gauche && X <= boite.droite) arete = Math.max(arete, Y)
+      }
+    }
+    expect(arete, 'arête de l\'appui jamais sous l\'horodatage').toBeGreaterThan(0)
+    expect(boite.haut, `haut de l'horodatage à ${boite.haut.toFixed(2)} cqw, arête de l'appui jusqu'à ${arete.toFixed(2)} cqw`)
+      .toBeGreaterThanOrEqual(arete)
+  })
+
+  it('il reste au-dessus des sous-titres sur deux lignes (feuille du kit du jeu)', () => {
+    const kit = lireCss(KITS[0].css).regles
+    const sub = { bas: nombre(declaree('.st .sub', 'bottom', kit), 'cqw'), taille: nombre(declaree('.st .sub', 'font-size', kit), 'cqw'),
+      ligne: +declaree('.st .sub', 'line-height', kit) }
+    const hautDesSousTitres = sub.bas + 2 * sub.taille * sub.ligne
+    expect(ts.bas, `sous-titres sur deux lignes jusqu'à ${hautDesSousTitres.toFixed(2)} cqw du bas`).toBeGreaterThanOrEqual(hautDesSousTitres)
+  })
+})
+
 // Étiquettes neuves (audit de design, CIN-6 ; spec §3.3) : 4,5:1 au moins sur leur fond, qu'elles servent à jouer ou
 // non. Couleurs lues dans la feuille de la scène (variables de .pro résolues) ; fonds nommés, opaques.
 describe('contraste des étiquettes neuves', () => {
-  const scene = lireScene('prologue-a')
-  const { regles } = lireCss(scene.css)
-  const declaree = (selecteur, propriete) => {
-    const r = regles.filter(x => x.selecteurs.includes(selecteur)).flatMap(x => x.declarations).filter(([p]) => p === propriete)
-    expect(r.length, `${selecteur} { ${propriete} } absente`).toBeGreaterThan(0)
-    return r.at(-1)[1]
-  }
   const couleur = valeur => {
     const v = valeur.match(/^var\((--[\w-]+)\)$/)
     if (v) return couleur(declaree('.pro', v[1]))
@@ -244,7 +350,8 @@ describe('contraste des étiquettes neuves', () => {
   }
   const FOND = [6, 7, 11]   // fond de .st (feuille du kit)
   // le carton daté (#sCard, rgba(3,4,7,.9) sur le fond) ; le haut de l'appui de fenêtre (#262a33, le plus clair de son
-  // dégradé), sous l'horodatage pendant les plans de la fenêtre
+  // dégradé), sous l'horodatage pendant les plans de la fenêtre : il y repose tout entier, sous l'arête et loin de la
+  // ville (garde de géométrie ci-dessus), sinon ce fond ne serait pas le sien
   const FONDS_HORODATAGE = { 'carton daté': sur(couleur(declaree('.pro #sCard', 'background')), FOND), 'appui de fenêtre': [38, 42, 51] }
   // l'écran de veille : le ciel le plus clair de la photo de famille (premier arrêt de #pro-sky), sous son voile
   const ciel = scene.html.match(/<linearGradient id="pro-sky"[^>]*><stop offset="0" stop-color="(#[0-9a-f]{6})"/i)

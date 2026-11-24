@@ -115,9 +115,10 @@
   .pro .sub .spk { background: rgba(0,0,0,.55); padding: .15cqw .5cqw; }
 
   /* ══ v2 (cinématiques v2, spec §3.4 « Prologue A », tâche C6) ══ */
-  /* horodatage de caméscope : la bande du souvenir, à la ville ambre (lumière nommée), au-dessus des sous-titres ; il
-     roule de trois semaines au glitch d'A4 (K.anim), puis la date reste un instant sur le noir (.tube .rem) */
-  .pro .ts { position: absolute; right: 6cqw; bottom: 10cqw; z-index: 9; font-size: 1.6cqw; font-weight: bold; letter-spacing: .14em;
+  /* horodatage de caméscope : la bande du souvenir, à la ville ambre (lumière nommée), au-dessus des sous-titres et, dans
+     les plans de la fenêtre, tout entier sur l'appui, sous son arête (pas sur les fenêtres ambre de la ville) ; il roule
+     de trois semaines au glitch d'A4 (K.anim), puis la date reste un instant sur le noir, au même endroit (.tube .rem) */
+  .pro .ts { position: absolute; right: 6cqw; bottom: 8.2cqw; z-index: 9; font-size: 1.6cqw; font-weight: bold; letter-spacing: .14em;
       color: var(--amb); opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
   .pro .ts.on { opacity: 1; }
 
@@ -190,7 +191,7 @@
   .pro .tube .vb { bottom: 0; transform-origin: 50% 100%; }
   .pro .tube .tl { position: absolute; left: 0; right: 0; top: 50%; height: .3cqw; margin-top: -.15cqw; background: #e8efe0; opacity: 0;
       box-shadow: 0 0 1cqw .25cqw rgba(232,239,224,.35); }
-  .pro .tube .rem { position: absolute; right: 6cqw; bottom: 10cqw; font-size: 1.6cqw; font-weight: bold; letter-spacing: .14em; white-space: nowrap;
+  .pro .tube .rem { position: absolute; right: 6cqw; bottom: 8.2cqw; font-size: 1.6cqw; font-weight: bold; letter-spacing: .14em; white-space: nowrap;
       color: var(--amb); opacity: 0; text-shadow: 0 0 .6cqw rgba(242,179,107,.55); }
 </style>
 </head>
@@ -462,9 +463,10 @@
           [0, K => { K.$('sub').textContent = ''; K.glitch(520, 1); K.shake(); K.on('sWin', 'out'); K.off('sCard', 'out'); K.off('cl'); K.$('cd').textContent = ''; K.$('cs').textContent = '' }],
           [200, K => K.type('cd', '14 MARS · 21:47', 650, true)], [950, K => K.on('cl')], [1050, K => K.type('cs', 'LE SILENCE', 400, true)],
           ...hearts(2000, 6200, 950),
-          // v2 : l'horodatage roule de trois semaines sous le glitch (bascule directe en atténué), vignette froide ; la
-          // porte s'ouvre en 4 s pendant « je suis rentré », une fois le carton tapé (un fondu sans ouverture en atténué)
-          [0, K => { K.on('pro-froid'); K.anim(roule, 600, { attenue: 'fin', courbe: 'douce' }) }],
+          // v2 : l'horodatage roule de trois semaines sous le glitch, en 180 ms, fini avant que le carton ne se tape (une
+          // seule chose à regarder ; bascule directe en atténué), vignette froide ; la porte s'ouvre en 4 s pendant « je
+          // suis rentré », une fois le carton tapé (un fondu sans ouverture en atténué)
+          [0, K => { K.on('pro-froid'); K.anim(roule, 180, { attenue: 'fin', courbe: 'douce' }) }],
           [1500, K => { K.on('pro-porte'); K.anim(porte, 4000, { attenue: 'fondu', courbe: 'douce' }) }]] },
       // 5 · le noir
       { label: 'le noir', min: 1600, cues: [
