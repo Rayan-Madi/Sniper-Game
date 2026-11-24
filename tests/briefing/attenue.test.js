@@ -53,7 +53,7 @@ const FAMILLES = {
   'ondes et anneaux': ['k-pulse', 'pro-ringc', 'epi-ringc'],
   'téléphone qui vibre, avatar qui saute': ['epi-buzz', 'pro-vib', 'pro-avj'],
   'balayages du signal': ['k-track', 'm3-roll'],
-  'radio qui parle': ['k-eq'],
+  'radio qui parle': ['k-eq', 'pro-osc'],
   'lumière du matin': ['epi-breathe', 'epi-dust'],
   'M6 : tremblés, parasites, danse, cœur': ['m6-jit', 'm6-txj', 'm6-tl', 'm6-ta', 'm6-tb', 'm6-tc', 'k-grain', 'm6-dance', 'm6-hb'],
 }
