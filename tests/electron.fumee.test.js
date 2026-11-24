@@ -618,9 +618,15 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   }
 })
 
+// Depuis la tâche G2 du lot 5, le fichier des clips communs (public/models/animations/clips_mixamo.glb) est chargé avec
+// les modèles, par un chargeur importé à la demande (src/gfx/gltf.js : les fichiers sont demandés quelques tâches après
+// l'appel, d'où demandes()). Il n'est pas un modèle : data-modeles ne compte que les modèles ; son échec ne rend aucun PNJ
+// procédural (clips réduits écartés, Idle partout), mais il est écrit dans la console (« [characters] échec »), que la
+// fumée compte comme un échec de chargement.
 describe('page : fin du chargement des modèles publiée sur <html> (data-modeles)', () => {
-  let C, urls
+  let C, urls, clips
   const flush = () => new Promise(r => setTimeout(r, 0))
+  const demandes = async () => { for (let k = 0; k < 500 && gltf.pending.size < urls.length + 1; k++) await flush() }
   beforeEach(async () => {
     gltf.pending = new Map()
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -628,11 +634,14 @@ describe('page : fin du chargement des modèles publiée sur <html> (data-modele
     vi.resetModules()
     C = await import('../src/characters.js')
     urls = Object.values(C.MODELS).flatMap(cfg => cfg.variants ? cfg.variants.map(v => v.url) : [cfg.url])
+    clips = urls[0].replace(/[^/]+$/, 'animations/clips_mixamo.glb')
   })
 
   it('posée à la fin du chargement seulement : nombre de modèles chargés et URL en échec', async () => {
     const html = document.documentElement
     C.preloadCharacters()
+    await demandes()
+    gltf.pending.get(clips).ok()
     for (let i = 0; i < urls.length - 1; i++) (i === 2 ? gltf.pending.get(urls[i]).fail() : gltf.pending.get(urls[i]).ok())
     await flush()
     expect(html.dataset.modeles).toBeUndefined()   // un fichier encore en route : rien n'est publié
@@ -644,10 +653,22 @@ describe('page : fin du chargement des modèles publiée sur <html> (data-modele
 
   it('tout chargé : chaque modèle compté, aucune URL en échec', async () => {
     C.preloadCharacters()
+    await demandes()
+    for (const u of [clips, ...urls]) gltf.pending.get(u).ok()
+    await flush()
+    expect(document.documentElement.dataset.modeles).toBe(String(urls.length))
+    expect(document.documentElement.dataset.modelesEchecs).toBe('')
+  })
+
+  it('clips communs en échec : chaque modèle compté (aucun PNJ procédural), l\'échec écrit dans la console pour la fumée', async () => {
+    C.preloadCharacters()
+    await demandes()
+    gltf.pending.get(clips).fail()
     for (const u of urls) gltf.pending.get(u).ok()
     await flush()
     expect(document.documentElement.dataset.modeles).toBe(String(urls.length))
     expect(document.documentElement.dataset.modelesEchecs).toBe('')
+    expect(console.warn.mock.calls.filter(([m]) => m === '[characters] échec').map(([, url]) => url)).toEqual([clips])
   })
 })
 

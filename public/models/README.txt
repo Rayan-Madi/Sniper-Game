@@ -1,55 +1,52 @@
 ═══════════════════════════════════════════════════════════════
-  AJOUTER DE VRAIS PERSONNAGES 3D (MIXAMO) AU JEU
+  PERSONNAGES 3D DU JEU : CE DOSSIER EST ÉCRIT PAR UN SCRIPT
 ═══════════════════════════════════════════════════════════════
 
-Par défaut, le jeu utilise des personnages procéduraux (capsules
-articulées). Tu peux les remplacer par de vrais modèles Mixamo.
+Ce dossier (public/models/) ne contient que des fichiers produits
+par le pipeline des modèles, scripts/modeles.mjs (gratuit, sur
+gltf-transform) : ne pas les éditer à la main.
 
-ÉTAPES :
+  - les 7 modèles .glb, compressés (EXT_meshopt_compression) ;
+  - animations/clips_mixamo.glb : les rotations des 18 clips
+    communs aux 7 modèles, une seule fois (chaque modèle ne garde
+    que Idle, Walk et la translation de ses hanches) ;
+  - modeles.json : le manifeste (empreintes des sources et des
+    sorties, options, versions des outils).
 
-1) Va sur https://www.mixamo.com  (compte Adobe gratuit)
+Les modèles d'origine sont dans modeles/sources/ (jamais livrés
+avec le jeu). Le jeu les lit par src/gfx/gltf.js (chargeur et
+décodeur meshopt chargés à la demande) et recompose leurs clips
+par src/gfx/clips.js.
 
-2) Choisis un personnage (onglet "Characters").
+AJOUTER OU REMPLACER UN PERSONNAGE (MIXAMO) :
 
-3) Dans "Animations", récupère AU MOINS :
-      - une animation "Idle"      (immobile)
-      - une animation "Walking"   (marche)
-   Coche "In Place" pour la marche (sinon le perso dérive).
+1) Récupère le personnage sur https://www.mixamo.com (compte
+   Adobe gratuit, à créer toi-même), avec les mêmes 20 clips que
+   les modèles du jeu (Idle, Walk, puis Run, Talk, Taunt, Point,
+   Sit, Aim, React, Death, Look, Crouch, Wave, Punch, Kick, Dance,
+   Jump, InjuredWalk, Death2, Threaten), dans cet ordre, en un
+   seul .glb (Blender : actions renommées, export glTF Binary).
 
-4) Télécharge chaque animation en FBX (Binary), AVEC skin la
-   première fois (pour avoir le maillage).
+2) Dépose ce .glb dans  modeles/sources/  (pas ici).
 
-5) Regroupe tout dans UN SEUL .glb contenant le perso + les 2 clips.
-   Le plus simple :
-      - importe les FBX dans Blender,
-      - renomme les actions "Idle" et "Walking" (NLA),
-      - exporte en glTF Binary (.glb) avec "Animations" coché.
-   Alternative rapide (1 anim/fichier) : convertis chaque FBX en
-   .glb via https://anyconv.com/fbx-to-glb (tu auras alors un
-   fichier par animation — dans ce cas indique l'url de l'idle
-   comme modèle principal, le système jouera ce qui est dispo).
+3) Déclare-le dans  src/characters.js  (MODELS), son url sous la
+   forme  MODEL_DIR + 'nom.glb'  (le pipeline relit cette forme
+   pour connaître l'ordre des modèles). Jamais un chemin qui
+   commence par /models/ : il casse le jeu ouvert en file://
+   (Electron).
 
-6) Dépose le(s) .glb ICI, dans  public/models/
-   ex :  public/models/civilian.glb
+4) Lance, à la racine du dépôt :
+      node scripts/modeles.mjs --etape=a --a-blanc   (essai, rien d'écrit)
+      node scripts/modeles.mjs --etape=a             (écrit ce dossier)
+   Le pipeline vérifie que les rotations des 18 clips communs du
+   nouveau modèle sont identiques au bit près à celles des
+   autres ; sinon il s'arrête en nommant le modèle, le clip et
+   l'os (le modèle doit alors être reciblé sur le même squelette
+   Mixamo).
 
-7) Ouvre  src/characters.js  et renseigne MODELS, par exemple :
+5) Recharge le jeu. Sans fichier, ou si un fichier manque, les
+   PNJ restent procéduraux : tout fonctionne quand même.
 
-      export const MODELS = {
-        civilian: { url: MODEL_DIR + 'civilian.glb', scale: 1.0,
-                    anims: { idle: 'Idle', walk: 'Walking' } },
-        target:   { url: MODEL_DIR + 'target.glb',   scale: 1.0,
-                    anims: { idle: 'Idle', walk: 'Walking' } },
-        guard:    { url: MODEL_DIR + 'guard.glb',     scale: 1.0,
-                    anims: { idle: 'Idle', walk: 'Walking' } },
-      }
-
-   - "scale" ajuste la taille (vise ~1.8 m de haut).
-   - "anims" mappe idle/walk aux NOMS EXACTS des clips dans le .glb.
-   - Toujours MODEL_DIR + 'fichier.glb', jamais un chemin qui commence
-     par /models/ : il casse le jeu ouvert en file:// (Electron).
-
-8) Recharge le jeu. Les types configurés utilisent le modèle 3D ;
-   les autres restent procéduraux. Tout fonctionne sans fichier.
-
-NOTE : garde des modèles légers (peu de polygones) — plusieurs
-PNJ s'affichent en même temps (jusqu'à ~18 au niveau de la fête).
+NOTE : garde des modèles légers (peu de polygones) : jusqu'à une
+cinquantaine de personnages s'affichent en même temps (foule de
+M6, arène du multijoueur).

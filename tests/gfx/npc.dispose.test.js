@@ -11,12 +11,14 @@ vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
   return { scene: new THREE.Scene(), setLighting: () => {} }
 })
+// gltf.loaded : les modèles seuls ; le fichier des clips communs (animations/clips_mixamo.glb, chargé avec eux depuis la
+// tâche G2 du lot 5) n'est pas un modèle, ses objets ne sont ni gardés ni dessinés.
 const gltf = vi.hoisted(() => ({ loaded: [] }))
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   const { fakeCharacter } = await import('./fakeGltf.js')
   return {
     GLTFLoader: class {
-      async loadAsync(url) { const g = fakeCharacter(); gltf.loaded.push({ url, ...g }); return g }
+      async loadAsync(url) { const g = fakeCharacter(); if (!url.includes('/animations/')) gltf.loaded.push({ url, ...g }); return g }
     },
   }
 })

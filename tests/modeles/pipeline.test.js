@@ -35,9 +35,9 @@ import {
 // nœuds et canaux : 0) ; index par le codec des triangles (la moitié des triangles tournés) ; etc.
 
 const RACINE = resolve(__dirname, '../..')
-// Sources de l'étape A : public/models/ jusqu'à la tâche G2, qui les déplace dans modeles/sources/ (git mv) et change
-// ce chemin.
-const SOURCES = join(RACINE, 'public', 'models')
+// Sources de l'étape A : modeles/sources/, où la tâche G2 les a déplacées de public/models/ (git mv) ; public/models/
+// reçoit les sorties du pipeline.
+const SOURCES = join(RACINE, 'modeles', 'sources')
 const NOMS = Object.values(MODELS).flatMap(c => (c.variants || [c]).map(v => v.url.split('/').pop()))
 const LONG = 180000
 

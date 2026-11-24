@@ -1,0 +1,152 @@
+{
+  "etape": "a",
+  "outils": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0"
+  },
+  "options": {
+    "prune": {
+      "keepLeaves": true,
+      "keepAttributes": true,
+      "keepSolidTextures": true
+    },
+    "meshopt": {
+      "methode": "QUANTIZE (aucun filtre, aucune quantification)",
+      "index": "INDICES"
+    }
+  },
+  "reference": "gangster_man_01.glb",
+  "communs": [
+    "Run",
+    "Talk",
+    "Taunt",
+    "Point",
+    "Sit",
+    "Aim",
+    "React",
+    "Death",
+    "Look",
+    "Crouch",
+    "Wave",
+    "Punch",
+    "Kick",
+    "Dance",
+    "Jump",
+    "InjuredWalk",
+    "Death2",
+    "Threaten"
+  ],
+  "fichiers": {
+    "gangster_man_01.glb": {
+      "source": {
+        "nom": "gangster_man_01.glb",
+        "octets": 3809476,
+        "sha256": "6e0ea4e4d04c8d0538f83009c480ee9bbd32679f56fc88b2a4841894cd14a905"
+      },
+      "sortie": {
+        "octets": 1592960,
+        "sha256": "057445b3b516984a6753db31cf9eadcc6f19e352643a5a5095c21e19e31f74a9"
+      },
+      "triangles": [
+        54933
+      ]
+    },
+    "mafia_boss.glb": {
+      "source": {
+        "nom": "mafia_boss.glb",
+        "octets": 3484920,
+        "sha256": "38067191dc837f3390dde70f67221615ee60ffaf32b509636c02446a7bf6482e"
+      },
+      "sortie": {
+        "octets": 1383028,
+        "sha256": "74413010e89f0a70051d79866c7785520bf7264d268384b54576d002650d5738"
+      },
+      "triangles": [
+        11376
+      ]
+    },
+    "mafia_woman_01.glb": {
+      "source": {
+        "nom": "mafia_woman_01.glb",
+        "octets": 3533288,
+        "sha256": "4376368d241bd5a747efd4dc1359b40f69480b0173803df31c0fabdc3f90c1a7"
+      },
+      "sortie": {
+        "octets": 1381228,
+        "sha256": "d4f166cb80af52153817cc1d7b65c10c7cc28d71c99f261a16125467359d6299"
+      },
+      "triangles": [
+        50757
+      ]
+    },
+    "mafia_henchman.glb": {
+      "source": {
+        "nom": "mafia_henchman.glb",
+        "octets": 3629116,
+        "sha256": "a390e5ba83028d05d72d9c70bcfae941337d00a6c4fea83c021c3f2c4547aa57"
+      },
+      "sortie": {
+        "octets": 1482980,
+        "sha256": "6943dc621396b869a6842f4179374ef6211064f2d4cf921fe87999f9c774a22b"
+      },
+      "triangles": [
+        46297
+      ]
+    },
+    "gangster_man_02.glb": {
+      "source": {
+        "nom": "gangster_man_02.glb",
+        "octets": 2970860,
+        "sha256": "1e643ca3456ffb9da5b4d43c46ce7da804fe7fe0152cc772696dedf93c3e55f2"
+      },
+      "sortie": {
+        "octets": 1160904,
+        "sha256": "5083bcc55561163b41deee9b79246d2bce931a572030283dc64022e3169a1acd"
+      },
+      "triangles": [
+        42812
+      ]
+    },
+    "mafia_woman_02.glb": {
+      "source": {
+        "nom": "mafia_woman_02.glb",
+        "octets": 3574204,
+        "sha256": "3d2fc841df8bba2781f4a9fda62e4fef47a9fd42d9811541d82faaa7129d9274"
+      },
+      "sortie": {
+        "octets": 1425464,
+        "sha256": "f470f263f742cacb71458c88513eeea17d15c7a7aaad5c4078ca101adfca2ac7"
+      },
+      "triangles": [
+        52833
+      ]
+    },
+    "mafia_woman_03.glb": {
+      "source": {
+        "nom": "mafia_woman_03.glb",
+        "octets": 3860812,
+        "sha256": "07ad5d0d72f0678057e4775f86e9447166885720f17a5955ae9b090f7716ce9d"
+      },
+      "sortie": {
+        "octets": 1647628,
+        "sha256": "55ac9ef09e53d019ebeb9753bbb5c1c3f7386b4244546846439f39ebaddf1970"
+      },
+      "triangles": [
+        54871
+      ]
+    },
+    "animations/clips_mixamo.glb": {
+      "source": {
+        "nom": "gangster_man_01.glb",
+        "octets": 3809476,
+        "sha256": "6e0ea4e4d04c8d0538f83009c480ee9bbd32679f56fc88b2a4841894cd14a905"
+      },
+      "sortie": {
+        "octets": 977460,
+        "sha256": "b43d34871de9d3bd1ff520bc3102eea773761e95c115ff66a59dafe54e49c84f"
+      }
+    }
+  }
+}

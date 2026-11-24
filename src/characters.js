@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { chargeurGltf, outilsSquelette } from './gfx/gltf.js'
+import { prefixeDe, composerClips } from './gfx/clips.js'
 import { markShared, sharedResources } from './gfx/dispose.js'
 import { progressOf } from './campaign/loading.js'
 
@@ -11,8 +11,9 @@ import { progressOf } from './campaign/loading.js'
 // rotY      : corrige l'orientation si le modèle ne regarde pas vers +Z.
 // anims     : mappe idle/walk aux noms des clips (si le modèle est animé).
 //
-// Pour ajouter les tiens : dépose le .glb dans public/models/ puis édite ici.
-// (Voir public/models/README.txt)
+// Pour ajouter les tiens : dépose le .glb d'origine dans modeles/sources/, déclare-le ici (son url : MODEL_DIR suivi du
+// nom du fichier entre apostrophes, forme que relit scripts/modeles.mjs), puis lance « node scripts/modeles.mjs », qui
+// écrit le modèle compressé dans public/models/. (Voir public/models/README.txt)
 // Modèles 3D réalistes AVEC animations Idle/Walk intégrées (s'animent tout seuls).
 // Cibles = criminels mafia (hommes + femmes), gardes = homme de main.
 // IMPORTANT : aucun modèle n'est partagé entre les rôles.
@@ -55,8 +56,14 @@ export const MODELS = {
   },
 }
 
-const loader = new GLTFLoader()
+// Rotations des 18 clips communs, une seule copie pour les sept modèles (pipeline des modèles, scripts/modeles.mjs ;
+// spec du lot 5 §3.3) : chargées avec les modèles et composées avec les clips de chacun (src/gfx/clips.js).
+export const CLIPS_COMMUNS = MODEL_DIR + 'animations/clips_mixamo.glb'
+
 const cache = {}   // type -> [ {scene, animations, cfg} ]
+// SkeletonUtils.clone, importé à la demande avec le chargeur (src/gfx/gltf.js) : posé avant qu'un modèle entre dans
+// cache, donc avant tout spawnCharacter qui trouve un modèle à cloner.
+let cloneSkinned = null
 
 // URL des modèles chargés pour un type, dans l'ordre du pool (relecture, tests).
 export function poolUrls(type) { return (cache[type] || []).map(p => p.cfg.url) }
@@ -93,24 +100,42 @@ export function charactersSettled() { return settled }
 // seulement quand tout est fini ; 1 aussi sans chargement lancé.
 export function charactersProgress() { return settled ? 1 : progressOf(files) }
 
+// Les modèles et le fichier des clips communs, par le chargeur importé à la demande (src/gfx/gltf.js : GLTFLoader et
+// décodeur meshopt hors du JS de démarrage). Chaque modèle est composé avec les clips communs (src/gfx/clips.js) avant
+// d'entrer dans son pool et d'être annoncé chargé (« [characters] chargé », que scripts/capture-mission.mjs compte avant
+// de cliquer). Échecs, tous écrits « [characters] échec » (que la fumée du livrable compte) :
+// - un modèle (fichier, ou import du chargeur ou de SkeletonUtils) : écarté de son pool, PNJ procéduraux s'il est seul ;
+// - le fichier des clips communs : les modèles restent, leurs clips réduits aux hanches écartés (Idle partout, chute
+//   procédurale à la mort) ; ce n'est pas un modèle en échec (data-modeles, publishLoaded).
 export function preloadCharacters() {
   const entries = Object.entries(MODELS)
   if (entries.length === 0) return Promise.resolve()
   settled = false
   files = []
+  // Un fichier suivi pour l'avancement. Avancement du FileLoader de three : total vaut 0 quand la réponse ne donne pas
+  // sa taille.
+  const fichier = () => { const f = { loaded: 0, total: 0, done: false }; files.push(f); return f }
+  const suivre = f => e => { f.loaded = e.loaded; f.total = e.lengthComputable ? e.total : 0 }
+  const chargeur = chargeurGltf()
+  const outils = outilsSquelette()
+  outils.catch(() => {})   // un échec est dit par chaque modèle qui l'attend, jamais en rejet non traité
+  const fc = fichier()
+  const communs = chargeur.then(c => c.loadAsync(CLIPS_COMMUNS, suivre(fc)))
+    .then(gltf => gltf.animations, e => { console.warn('[characters] échec', CLIPS_COMMUNS, e); return [] })
+    .finally(() => { fc.done = true })
   loading = Promise.all(entries.map(async ([type, cfg]) => {
     // Promise.all garde l'ordre des variantes, pas celui d'arrivée des fichiers :
     // en PvP, les deux machines tirent leurs modèles avec la même graine et
     // doivent donc avoir des pools rangés pareil.
     const variants = variantsFor(type, cfg)
     const loaded = await Promise.all(variants.map(async (vcfg) => {
-      const f = { loaded: 0, total: 0, done: false }
-      files.push(f)
+      const f = fichier()
       try {
-        // Avancement du FileLoader de three : total vaut 0 quand la réponse ne donne pas sa taille
-        const gltf = await loader.loadAsync(vcfg.url, e => { f.loaded = e.loaded; f.total = e.lengthComputable ? e.total : 0 })
+        const gltf = await (await chargeur).loadAsync(vcfg.url, suivre(f))
+        const animations = composerClips(gltf.animations, await communs, prefixeDe(gltf.scene))
+        cloneSkinned = (await outils).clone
         console.log('[characters] chargé:', type, vcfg.url)
-        return { scene: prepareModel(gltf.scene), animations: gltf.animations, cfg: vcfg }
+        return { scene: prepareModel(gltf.scene), animations, cfg: vcfg }
       } catch (e) {
         console.warn('[characters] échec', vcfg.url, e)
         return null
