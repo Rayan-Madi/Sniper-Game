@@ -445,11 +445,13 @@ Electron 42.5.0, electron-builder 26.15.3, build de `6caa4c8` plus cette tâche 
 | dont modèles | 24 865 329 o (`dist/models`, les 7 GLB d'avant le lot 5) : le plafond de 12 Mo (spec §5) se joue à Z1, après G1 à G3 |
 | `release/win-unpacked` | 398 612 596 o, dont `Sniper.exe` 232 351 744 o |
 | Installeur `Sniper Setup 1.0.0.exe` | 115 682 503 o (NSIS en un clic, par utilisateur) ; jamais lancé |
-| Dossier zippé `Sniper-1.0.0-win.zip` | 159 838 404 o, 78 fichiers, 398 505 076 o décompressés ; posés à la racine de l'archive : l'extraire dans un dossier |
+| Dossier zippé `Sniper-1.0.0-win.zip` | 159 838 404 o, 78 entrées (76 fichiers, 2 dossiers), 398 505 076 o décompressés : `win-unpacked` sans `resources/elevate.exe` (107 520 o, absent du zip, ajouté à `win-unpacked` par la cible NSIS une fois le zip fait) ; posés à la racine de l'archive : l'extraire dans un dossier |
 
 Fumée sur le jeu empaqueté, verte : « build vérifié : release/win-unpacked/resources/app.asar du 02/11/2026 20:02:23 ; commit 6caa4c8, 3 lignes dans git status --porcelain » (les trois fichiers de cette tâche, pas encore commités). Mêmes chiffres que sur `dist/` en E1 : origine `file://` (l'asar ne la change pas), 0 échec, 0 requête bloquée, 7 modèles chargés et 0 en échec, 4 images sur 4 décodées, HUD `Niveau 3 : Port  ·  3/6`, sauvegarde relue après rechargement ; scénario en 3,6 s (4 s avec le lancement). Fumée sur `dist/` refaite ensuite, sur un `npx vite build` frais : verte, mêmes chiffres, scénario en 3,7 s. Après chacune : aucun processus `Sniper.exe` ni Electron, aucun profil `sniper-fumee-*` dans `%TEMP%`, aucun dossier `Sniper` ni `sniper-game` dans `%APPDATA%`.
 
 Garde : `tests/paquet.test.js`, 5 tests, 3 rouges sur le `package.json` d'avant (`three` en `dependencies`, cible `nsis` seule, `electronDist` absent), les 2 autres vus rouges par mutation ; 11 mutations, toutes rouges ; la forme attendue du lot 6 (`ws` en `dependencies`, `server/*.cjs` dans `build.files`) reste verte.
+
+**Revérifié le 24 novembre 2026** (reprise de E2 sur `c5e112a`, paquet non reconstruit) : témoins refaits par mutation de `package.json`, octets et date restaurés à l'identique ; le `package.json` de `6caa4c8` rend les mêmes 3 rouges sur 5 ; chacune des 11 mutations rend rouge le seul test qu'elle vise ; la forme du lot 6 reste verte. `asar list` : 41 entrées, aucun `node_modules`, ni `three`, ni `modeles` ; `electron/main.js` du paquet identique à celui du dépôt ; tailles inchangées. Suite complète verte (80 fichiers, 1 401 tests), `npx vite build` sans erreur, fumée verte sur `win-unpacked` (« commit c5e112a, 0 ligne dans git status --porcelain », scénario en 4,0 s) puis sur `dist/` (4,9 s). Installeur jamais lancé : ni `%LOCALAPPDATA%\Programs\Sniper`, ni raccourci `Sniper.lnk` (menu Démarrer, bureau), ni clé de désinstallation « Sniper » (HKCU, HKLM). Cache d'electron-builder : toujours les deux seules archives NSIS.
 
 Remarques :
 
