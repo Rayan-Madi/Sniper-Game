@@ -297,11 +297,13 @@
   .pro .vh::before { content: ''; position: absolute; left: -.07cqw; top: 0; bottom: 0; width: .14cqw; background: var(--amb2); box-shadow: 0 0 .4cqw rgba(242,179,107,.6); }
   .pro .vp.play ~ .vh { opacity: 1; }
 
-  /* B3 : la main se crispe sur « Vite. » (doigts serrés, pouce qui appuie, téléphone qui s'incline), relâchée quand le
-     téléphone retombe ; 200 ms au plus */
-  .pro #fingers, .pro .rig .lumd { transition: transform .18s cubic-bezier(.3,.7,.3,1); }
+  /* B3 : la main se crispe sur « Vite. » (doigts serrés, pouce qui appuie, téléphone qui s'incline) en 200 ms au plus,
+     le pouce aussi (sa transition de la v1, 0,28 s, reste celle de l'appui, du décroché et du relâché) ; relâchée quand
+     le téléphone retombe. La lumière des doigts (.lumd) les suit à la même allure : sa transition est posée avec celle
+     de toutes les lueurs, plus bas */
+  .pro #fingers { transition: transform .18s cubic-bezier(.3,.7,.3,1); }
   .pro .rig.crispe #fingers, .pro .rig.crispe .lumd { transform: translateX(3px); }
-  .pro .rig.crispe #thumb { transform: translate(-3px, 4px) rotate(-4deg); }
+  .pro .rig.crispe #thumb { transform: translate(-3px, 4px) rotate(-4deg); transition-duration: .2s; }
   .pro .rig.on.crispe .rpose { transform: perspective(80cqw) rotateX(7deg) rotateY(-14deg) rotateZ(-5.2deg) scale(.985); transition-duration: .2s; }
 
   /* la lumière de l'écran sur le gant (écran froid, lumière nommée) : une lueur ronde, coupée à la forme des doigts et
@@ -309,6 +311,7 @@
      Au vibreur, elles gonflent de 20 % (K.anim) : seul signe de vibration qui reste en atténué, lent, deux fois par
      seconde au plus */
   .pro .rig .lum { mix-blend-mode: screen; transition: opacity .8s; }
+  .pro .rig .lum.lumd { transition: opacity .8s, transform .18s cubic-bezier(.3,.7,.3,1); }
   .pro .rig .lg { transform-box: fill-box; transform-origin: center; opacity: .85; }
   .pro .rpose .mob.dim ~ svg .lum { opacity: .4; }
   .pro .rpose .mob.end ~ svg .lum { opacity: .6; }

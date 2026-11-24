@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
 import { playCinematic } from '../../src/briefing/index.js'
-import { lireScene, lireCss, contraste, sur } from './analyse-scenes.js'
+import { lireScene, lireCss, contraste, sur, decomposer, simples, pseudoElement, decouper } from './analyse-scenes.js'
 
 // Prologue B, le téléphone (B1 à B13), cinématiques v2 (spec §3.4, « Prologue B » ; plan, tâche C7) : l'onde qui
 // raconte le message, la main qui se crispe, ★ le silence habité (veille sur la photo de famille, buée des
@@ -130,6 +130,57 @@ describe('B1 à B3 : l\'onde raconte le message', () => {
     expect(Math.abs(vu.crispe - vu.vite), `crispée à ${vu.crispe} ms, « V » tapé à ${vu.vite} ms`).toBeLessThanOrEqual(40)
     expect(vu.relache).toBe(vu.low)
     m.handle.cancel()
+  })
+
+  // Durée, en ms, de la transition de transform que le navigateur prend pour un élément : règles de la scène qui le
+  // prennent, la plus précise l'emporte, puis la dernière ; le raccourci transition, puis transition-property et
+  // transition-duration qui le retouchent.
+  const specificite = sel => {
+    if (/:(?:not|is|where|has)\(/.test(sel)) throw new Error(`sélecteur non pris en charge par la garde : ${sel}`)
+    let [a, b, c] = [0, 0, 0]
+    for (const compose of decomposer(sel).composes) for (const s of simples(compose)) {
+      if (s.startsWith('#')) a++
+      else if (s.startsWith('::')) c++
+      else if (/^[.[:]/.test(s)) b++
+      else if (s !== '*') c++
+    }
+    return a * 1e6 + b * 1e3 + c
+  }
+  const enMs = t => (t.endsWith('ms') ? parseFloat(t) : parseFloat(t) * 1000)
+  const estDuree = j => /^[-+]?(?:\d+\.?\d*|\.\d+)m?s$/.test(j)
+  const dureeDeTransform = (regles, el) => {
+    expect(el.style.transition + el.style.transitionDuration, 'transition posée en ligne').toBe('')
+    const prises = regles.flatMap((r, ordre) => {
+      const sels = r.selecteurs.filter(s => !pseudoElement(s) && el.matches(s))
+      return sels.length ? [{ poids: Math.max(...sels.map(specificite)), ordre, r }] : []
+    }).sort((x, y) => x.poids - y.poids || x.ordre - y.ordre)
+    let proprietes = ['all'], durees = [0]
+    for (const { r } of prises) for (const [p, v] of r.declarations) {
+      if (p === 'transition') {
+        const items = decouper(v, ',').map(i => decouper(i.trim(), ' ').map(j => j.trim()).filter(Boolean))
+        proprietes = items.map(js => js.find(j => /^[a-z-]+$/i.test(j) && !/^(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)$/.test(j)) || 'all')
+        durees = items.map(js => enMs(js.find(estDuree) || '0s'))
+      } else if (p === 'transition-property') proprietes = decouper(v, ',').map(x => x.trim())
+      else if (p === 'transition-duration') durees = decouper(v, ',').map(x => enMs(x.trim()))
+    }
+    const i = proprietes.findLastIndex(x => x === 'transform' || x === 'all')
+    return i < 0 ? 0 : durees[i % durees.length]
+  }
+
+  it('elle se crispe en 200 ms au plus : doigts et leur lumière, pouce, téléphone', async () => {
+    // témoin : le pouce gardait la transition de 0,28 s de la v1 (.pro #thumb), plus précise que nulle autre
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(B3 + 1300 + 50)
+    expect(m.$('#rig').classList.contains('crispe'), 'la main n\'est pas crispée').toBe(true)
+    const durees = Object.fromEntries(['#fingers', '.lumd', '#thumb', '.rpose'].map(sel => {
+      const el = m.$('#rig ' + sel)
+      expect(el, `${sel} introuvable`).not.toBeNull()
+      return [sel, dureeDeTransform(regles, el)]
+    }))
+    m.handle.cancel()
+    // ni d'un bond (0 ms : la lumière des doigts sauterait devant eux), ni plus lente que 200 ms
+    expect(Object.entries(durees).filter(([, d]) => !(d > 0 && d <= 200)), JSON.stringify(durees)).toEqual([])
   })
 })
 
