@@ -1,5 +1,7 @@
 // Budgets du livrable et modules interdits au démarrage (spec du lot 5, docs/superpowers/specs/2026-10-28-lot5-poids-design.md,
 // §3.1, §3.6 et §5), lus par scripts/poids.mjs. Tout est en octets, comme la taille des fichiers.
+// En .mjs (la spec dit budgets.js) : un .js en syntaxe ES, sans « type » dans package.json (electron/main.js est en
+// CommonJS), fait avertir Node 22 (MODULE_TYPELESS_PACKAGE_JSON) à chaque lancement ; renommé à la relecture de E0.
 //
 // Deux niveaux, durcis tâche par tâche (plan du lot 5, tâche E0) :
 // - la cible de fin de lot : BUDGETS et INTERDITS_VISES (écart imprimé par « node scripts/poids.mjs --rapport ») ;

@@ -5,8 +5,8 @@ import { join, dirname, resolve, relative } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { sommePoids, choisirMorceaux, SEUIL, fichiersCinematiques, construireEnMemoire, demarrage, checkPoids, mesurer,
-  budgetsTenus, budgetsVises, commitDe, lireArguments, main } from '../../scripts/poids.mjs'
-import { BUDGETS, PLAFONDS_TENUS, CATEGORIES, INTERDITS_VISES, INTERDITS_AU_DEMARRAGE } from '../../scripts/budgets.js'
+  budgetsTenus, budgetsVises, commitDe, lireArguments, main, USAGE } from '../../scripts/poids.mjs'
+import { BUDGETS, PLAFONDS_TENUS, CATEGORIES, INTERDITS_VISES, INTERDITS_AU_DEMARRAGE } from '../../scripts/budgets.mjs'
 import { SCENES } from '../../scripts/port-maquette.mjs'
 
 // Budget de la spec des cinématiques (§8) : images de public/briefing/img plus morceaux des scènes (et de l'enquête
@@ -80,7 +80,7 @@ describe('choisirMorceaux', () => {
 // ---------------------------------------------------------------------------------------------------------------
 // Tâche E0 du lot 5 (spec docs/superpowers/specs/2026-10-28-lot5-poids-design.md §3.1, §5, §7) : build de Vite en
 // mémoire, JS de démarrage (l'entrée et la fermeture de ses imports statiques), modules interdits au démarrage,
-// budgets de scripts/budgets.js, annexe. Les cibles (BUDGETS, INTERDITS_VISES) ne bloquent --check qu'une fois tenues
+// budgets de scripts/budgets.mjs, annexe. Les cibles (BUDGETS, INTERDITS_VISES) ne bloquent --check qu'une fois tenues
 // (PLAFONDS_TENUS, INTERDITS_AU_DEMARRAGE, durcis tâche par tâche) ; --rapport imprime l'écart à la cible.
 
 const RACINE = resolve(__dirname, '..', '..')
@@ -98,7 +98,7 @@ function ecrire(racine, chemin, texte) {
 }
 const MO = (nom, octets, champs = {}) => ({ nom, octets, entree: false, importsStatiques: [], importsDynamiques: [], modules: [], ...champs })
 
-describe('scripts/budgets.js', () => {
+describe('scripts/budgets.mjs', () => {
   it('budgets de la spec du lot 5 (§5, §3.1) ; le seuil des cinématiques est celui de C0', () => {
     expect(BUDGETS).toEqual({
       demarrage: 700000, morceaux: { scene: 100000, enquete: 110000, bar: 120000, autre: 140000 },
@@ -480,6 +480,16 @@ describe('ligne de commande', () => {
     expect((await lancer([], { rapport: SALE() })).journal).not.toMatch(/écart à la cible/)
   })
 
+  it('--rapport : l\'en-tête de l\'écart compte les écarts (« 4 écarts », « 1 écart », « aucun ») ; aucune ligne ne finit par une espace', async () => {
+    const UN_ECART = () => rapportFactice({ morceaux: [MO('assets/index-A.js', 700001, { entree: true, modules: ['src/main.js'] })], cinematiques: 1400000 })
+    for (const [rapport, fin] of [[SALE(), ' : 4 écarts'], [UN_ECART(), ' : 1 écart'], [PROPRE(), ' : aucun']]) {
+      const lignes = (await lancer(['--rapport'], { rapport })).journal.split('\n')
+      const entete = lignes.find(l => l.startsWith('écart à la cible'))
+      expect(entete, fin).toMatch(new RegExp(`${fin}$`))
+      for (const l of lignes) expect(l, JSON.stringify(l)).not.toMatch(/\s$/)
+    }
+  })
+
   it('--annexe=<nom>.json : écrit dans le dossier des annexes le JSON imprimé', async () => {
     const r = await lancer(['--annexe=poids-test.json'], { rapport: SALE() })
     expect(r.code).toBe(0)
@@ -522,6 +532,16 @@ describe('ligne de commande', () => {
     const casse = await lancer([], { echec: 'Could not resolve "./absent.js"' })
     expect(casse.code).toBe(1)
     expect(casse.journal).toMatch(/poids : Could not resolve/)
+  })
+
+  // Node 22 avertit (MODULE_TYPELESS_PACKAGE_JSON, quatre lignes sur la sortie d'erreur) quand il charge un .js en
+  // syntaxe ES sans « type » dans package.json (qu'on ne peut pas ajouter : electron/main.js est en CommonJS). Le refus
+  // d'un argument charge le script et ses budgets sans rien construire : la sortie d'erreur ne porte que le refus.
+  it('charger le script et ses budgets n\'avertit pas : sur la sortie d\'erreur, le refus et l\'usage, aucun avertissement de Node', () => {
+    const r = spawnSync(process.execPath, ['scripts/poids.mjs', '--inconnue'], { cwd: RACINE, encoding: 'utf8', timeout: 60000 })
+    expect(r.status, r.stderr).toBe(2)
+    expect(r.stderr).not.toMatch(/MODULE_TYPELESS_PACKAGE_JSON|\(node:\d+\)/)
+    expect(r.stderr.trim()).toBe(`argument refusé : « --inconnue »\n${USAGE}`)
   })
 
   // Le vrai script sur le vrai dépôt (build en mémoire : NODE_ENV=test hérité de vitest ne doit rien changer).

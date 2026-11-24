@@ -6,11 +6,11 @@
 // cinématiques v2 (T1 de decisions-rayan.md) : l'enquête compte ; la vérification de fin est donc `--check --avec-enquete`.
 // Étendu par la tâche E0 du lot 5 (docs/superpowers/specs/2026-10-28-lot5-poids-design.md §3.1, §5) : JS de démarrage
 // (l'entrée et la fermeture de ses imports statiques), modules interdits au démarrage, morceaux à la demande, modèles,
-// fichiers audio, contre les budgets de scripts/budgets.js. Options --check et --avec-enquete, seuil de 1 500 000 o et
+// fichiers audio, contre les budgets de scripts/budgets.mjs. Options --check et --avec-enquete, seuil de 1 500 000 o et
 // partie pure sommePoids gardés tels que C0 les a publiés.
 //
 // Usage (racine du dépôt) : node scripts/poids.mjs [--check] [--avec-enquete] [--rapport] [--annexe=<nom>.json] [--racine=<dossier>]
-//   --check          code 1 au-delà d'un plafond déjà tenu (PLAFONDS_TENUS de scripts/budgets.js : aujourd'hui le seuil des
+//   --check          code 1 au-delà d'un plafond déjà tenu (PLAFONDS_TENUS de scripts/budgets.mjs : aujourd'hui le seuil des
 //                    cinématiques) ou avec un module de INTERDITS_AU_DEMARRAGE au démarrage ; le démarrage à 700 000 o n'y
 //                    entre qu'à la tâche Z1 du lot 5
 //   --avec-enquete   compte aussi le morceau de l'enquête (src/prologue/investigation.js, chargé à la demande)
@@ -26,7 +26,7 @@ import { join, dirname, resolve, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { SCENES } from './port-maquette.mjs'
-import { BUDGETS, PLAFONDS_TENUS, CATEGORIES, INTERDITS_VISES, INTERDITS_AU_DEMARRAGE } from './budgets.js'
+import { BUDGETS, PLAFONDS_TENUS, CATEGORIES, INTERDITS_VISES, INTERDITS_AU_DEMARRAGE } from './budgets.mjs'
 
 export const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const ANNEXES = join(RACINE, 'docs', 'superpowers', 'specs', 'annexes')
@@ -177,16 +177,16 @@ export function checkPoids(rapport, budgets) {
   return { ok: depassements.length === 0, depassements }
 }
 
-// Budgets bloquants pour --check : les plafonds tenus et les motifs déjà sortis du démarrage (scripts/budgets.js).
+// Budgets bloquants pour --check : les plafonds tenus et les motifs déjà sortis du démarrage (scripts/budgets.mjs).
 // Un nom qui n'est pas une cible est refusé : une faute de frappe ne tiendrait rien.
 export function budgetsTenus({ plafonds = PLAFONDS_TENUS, interdits = INTERDITS_AU_DEMARRAGE } = {}) {
   const budgets = {}
   for (const k of plafonds) {
-    if (!Object.hasOwn(BUDGETS, k)) throw new Error(`plafond tenu inconnu de BUDGETS (scripts/budgets.js) : ${k}`)
+    if (!Object.hasOwn(BUDGETS, k)) throw new Error(`plafond tenu inconnu de BUDGETS (scripts/budgets.mjs) : ${k}`)
     budgets[k] = BUDGETS[k]
   }
   for (const n of interdits) {
-    if (!INTERDITS_VISES.some(i => i.nom === n)) throw new Error(`module interdit inconnu de INTERDITS_VISES (scripts/budgets.js) : ${n}`)
+    if (!INTERDITS_VISES.some(i => i.nom === n)) throw new Error(`module interdit inconnu de INTERDITS_VISES (scripts/budgets.mjs) : ${n}`)
   }
   budgets.interdits = INTERDITS_VISES.filter(i => interdits.includes(i.nom))
   return budgets
@@ -295,7 +295,8 @@ export async function main(argv, {
   journal(`modèles (public/models) : ${o(modeles.total)} en ${modeles.fichiers.length} fichiers, dont ${glb.length} GLB pour ${o(somme(glb))}`
     + ` (cible ${o(vises.modeles)} : ${ecart(modeles.total, vises.modeles)})`)
   if (args.rapport) {
-    journal(`écart à la cible (scripts/budgets.js : BUDGETS et INTERDITS_VISES) : ${cible.depassements.length ? '' : 'aucun'}`)
+    const n = cible.depassements.length
+    journal(`écart à la cible (scripts/budgets.mjs : BUDGETS et INTERDITS_VISES) : ${n ? `${n} écart${n > 1 ? 's' : ''}` : 'aucun'}`)
     for (const d of cible.depassements) journal(`  ${ligne(d)}`)
   }
   if (annexe) {
@@ -303,7 +304,7 @@ export async function main(argv, {
     journal(`annexe écrite : ${annexe}`)
   }
   if (args.check && !check.ok) {
-    journal('--check : budgets tenus dépassés (scripts/budgets.js : PLAFONDS_TENUS et INTERDITS_AU_DEMARRAGE) :')
+    journal('--check : budgets tenus dépassés (scripts/budgets.mjs : PLAFONDS_TENUS et INTERDITS_AU_DEMARRAGE) :')
     for (const d of check.depassements) journal(`  ${ligne(d)}`)
     return 1
   }
