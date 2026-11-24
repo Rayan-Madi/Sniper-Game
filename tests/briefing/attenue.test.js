@@ -48,8 +48,8 @@ const FLASH_MAX = 0.3
 // Familles d'effets (spec §3.7), par nom d'animation ; un nom absent va dans « autres », gardée comme les autres.
 const FAMILLES = {
   'caméra à l\'épaule': ['pro-hh', 'epi-hh'],
-  'pluie': ['pro-rain', 'pro-rain2', 'm3-rainA', 'm3-rainB'],
-  'clignotements': ['k-blink'],
+  'pluie': ['pro-rain', 'pro-rain2', 'm3-rainA', 'm3-rainB', 'pro-rg'],
+  'clignotements': ['k-blink', 'pro-strobe'],
   'ondes et anneaux': ['k-pulse', 'pro-ringc', 'epi-ringc'],
   'téléphone qui vibre, avatar qui saute': ['epi-buzz', 'pro-vib', 'pro-avj'],
   'balayages du signal': ['k-track', 'm3-roll'],

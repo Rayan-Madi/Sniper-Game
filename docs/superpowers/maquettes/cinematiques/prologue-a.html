@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Prologue A — L'offre</title>
+<title>Prologue A · L'offre</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  /* PROLOGUE A — « L'offre ». Plans subjectifs (POV de Viktor) en 2,5D : nuit bleue, souvenir ambré. */
+  /* PROLOGUE A · « L'offre ». Plans subjectifs (POV de Viktor) en 2,5D : nuit bleue, souvenir ambré. */
   .pro { --amb: #f2b36b; --amb2: #ffd9a0; --red: #e04848; --pol: #f2c21b; --wh: #f1f4ea; --dim: rgba(215,220,207,.55); }
   .pro .shot { position: absolute; inset: 0; opacity: 0; overflow: hidden; transition: opacity .3s; }
   .pro .shot.on { opacity: 1; }
@@ -113,6 +113,85 @@
 
   /* ── sous-titres : l'étiquette du locuteur reste lisible même sur la lumière blanche ── */
   .pro .sub .spk { background: rgba(0,0,0,.55); padding: .15cqw .5cqw; }
+
+  /* ══ v2 (cinématiques v2, spec §3.4 « Prologue A », tâche C6) ══ */
+  /* horodatage de caméscope : la bande du souvenir, à la ville ambre (lumière nommée), au-dessus des sous-titres ; il
+     roule de trois semaines au glitch d'A4 (K.anim), puis la date reste un instant sur le noir (.tube .rem) */
+  .pro .ts { position: absolute; right: 6cqw; bottom: 10cqw; z-index: 9; font-size: 1.6cqw; font-weight: bold; letter-spacing: .14em;
+      color: var(--amb); opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  .pro .ts.on { opacity: 1; }
+
+  /* ★ A3 : 1,4 s après APPEL TERMINÉ, l'écran passe en veille sur la photo de famille, assombrie, l'heure en grand (fondus,
+     neutres en atténué) ; l'heure de la barre d'état s'efface, la grande la remplace */
+  .pro .p-lock { position: absolute; inset: 0; z-index: 5; opacity: 0; transition: opacity .8s ease-out; }
+  .pro .p-lock svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .pro .p-lock::after { content: ''; position: absolute; inset: 0; background: rgba(4,6,10,.6); }
+  .pro .p-lock b { position: absolute; left: 0; right: 0; top: 4.3cqw; z-index: 1; text-align: center; font-size: 4cqw; font-weight: normal;
+      letter-spacing: .06em; color: #f1f4ea; }
+  .pro .mob.veille .p-lock { opacity: 1; }
+  .pro .mob.veille .p-sb { z-index: 6; }
+  .pro .mob.veille .p-sb > span:first-child { opacity: 0; transition: opacity .8s; }
+
+  /* A2 : la lumière de l'écran sur le gant (écran froid, lumière nommée ; copie des doigts et du pouce), qui baisse quand
+     l'appel se termine et quand l'écran passe en veille */
+  .pro .rig .lum { mix-blend-mode: screen; transition: opacity .8s; }
+  .pro .rpose .mob.end ~ svg .lum { opacity: .6; }
+  .pro .rpose .mob.veille ~ svg .lum { opacity: .3; }
+
+  /* A2 : rigoles sur la vitre (gouttes et leur traînée), placées par leur propre graine ; elles glissent par à-coups,
+     en transform ; en atténué, figées dans leur pose de repos */
+  .pro .rgs { position: absolute; inset: 0; pointer-events: none; }
+  .pro .rgs .rg { position: absolute; width: .5cqw; height: .64cqw; animation: pro-rg 9s ease-in-out infinite;
+      animation-duration: var(--rd, 9s); animation-delay: var(--rl, 0s); }
+  .pro .rgs .rg::before { content: ''; position: absolute; left: .13cqw; bottom: .3cqw; width: .24cqw; height: var(--rt, 3.5cqw); border-radius: .12cqw;
+      background: linear-gradient(180deg, rgba(205,220,245,0), rgba(205,220,245,.12) 65%, rgba(205,220,245,.2)); }
+  .pro .rgs .rg::after { content: ''; position: absolute; inset: 0; border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%;
+      background: radial-gradient(circle at 42% 36%, rgba(242,247,255,.6), rgba(185,205,240,.2) 58%, rgba(150,175,215,.06));
+      box-shadow: 0 0 0 .04cqw rgba(235,242,255,.28); }
+  @keyframes pro-rg { 0% { transform: translateY(0); opacity: 0 } 8% { opacity: 1 } 30% { transform: translateY(1.8cqw) }
+      46% { transform: translateY(2.3cqw) } 74% { transform: translateY(6.6cqw) } 88% { opacity: 1 } 100% { transform: translateY(9cqw); opacity: 0 } }
+  .pro.k-reduced .rgs .rg { animation: none; }   /* effets atténués : gouttes et traînées figées */
+
+  /* A2 : le reflet du téléphone allumé dans la vitre (écran froid, 0,12) */
+  .pro .refl { position: absolute; left: 24.5cqw; top: 18cqw; width: 8cqw; height: 16.5cqw; border-radius: 1.4cqw; transform: rotate(-9deg);
+      background: radial-gradient(closest-side, rgba(157,184,255,.9), rgba(157,184,255,.35) 55%, rgba(157,184,255,0));
+      mix-blend-mode: screen; opacity: 0; transition: opacity .9s; }
+  .pro .refl.on { opacity: .12; }
+
+  /* A2 : un feu d'avion, sur un calque à part (hors de la ville floutée), qui dérive dans le ciel (K.anim) et clignote
+     une fois toutes les 1,5 s ; fixe en atténué */
+  .pro .avion { position: absolute; left: 31cqw; top: 6.4cqw; width: 0; height: 0; will-change: transform; }   /* calque à part : la ville floutée n'est pas repeinte */
+  .pro .avion i { position: absolute; left: -.4cqw; top: -.4cqw; width: .8cqw; height: .8cqw; border-radius: 50%; opacity: .5;
+      background: radial-gradient(circle, rgba(241,244,234,.95) 0 20%, rgba(157,184,255,.35) 45%, rgba(157,184,255,0) 70%);
+      animation: pro-strobe 1.5s ease-out infinite; }
+  @keyframes pro-strobe { 0% { opacity: 1 } 14% { opacity: .3 } 100% { opacity: .3 } }
+  .pro.k-reduced .avion i { animation: none; }   /* effets atténués : feu fixe */
+
+  /* A4 : derrière le carton, la porte entrebâillée (lampe, lumière nommée) s'ouvre de 2 px à 1,2 cqw en 4 s (K.anim,
+     scaleX), son coin de lumière au sol ; un fondu sans ouverture en atténué. Aucune pièce, aucun corps. Vignette froide
+     sur le présent. */
+  .pro .froid { position: absolute; inset: 0; opacity: 0; transition: opacity .8s;
+      background: radial-gradient(ellipse at 50% 45%, rgba(157,184,255,0) 48%, rgba(157,184,255,.14) 100%); }
+  .pro .froid.on { opacity: 1; }
+  .pro .porte { position: absolute; left: 17cqw; top: 9cqw; width: 1.2cqw; height: 31cqw; opacity: 0; transition: opacity .6s; }
+  .pro .porte.on { opacity: 1; }
+  .pro .porte .pf, .pro .porte .ps { will-change: transform; }   /* K.anim pendant 4 s : composée, sans repeindre */
+  .pro .porte .pf { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(.13);
+      background: linear-gradient(180deg, rgba(255,190,120,.45), rgba(255,190,120,.85) 72%, rgba(255,190,120,.7));
+      box-shadow: 0 0 1.6cqw .2cqw rgba(255,190,120,.16); }
+  .pro .porte .ps { position: absolute; left: 0; top: 100%; width: 8cqw; height: 4.5cqw; transform-origin: 0 0; transform: scaleX(.13);
+      clip-path: polygon(0 0, 15% 0, 100% 100%, 30% 100%); background: linear-gradient(180deg, rgba(255,190,120,.3), rgba(255,190,120,0)); }
+
+  /* A5 : le tube s'éteint au noir du kit, au-dessus de lui (z-index 31) : volets en scaleY, puis trait en scaleX, 350 ms
+     (K.anim) ; volets seuls en atténué. La date reste 600 ms sur le noir, puis s'éteint la dernière. */
+  .pro .tube { position: absolute; inset: 0; z-index: 31; pointer-events: none; }
+  .pro .tube .vh, .pro .tube .vb { position: absolute; left: 0; right: 0; height: 50.5%; background: #000; transform: scaleY(0); }
+  .pro .tube .vh { top: 0; transform-origin: 50% 0; }
+  .pro .tube .vb { bottom: 0; transform-origin: 50% 100%; }
+  .pro .tube .tl { position: absolute; left: 0; right: 0; top: 50%; height: .3cqw; margin-top: -.15cqw; background: #e8efe0; opacity: 0;
+      box-shadow: 0 0 1cqw .25cqw rgba(232,239,224,.35); }
+  .pro .tube .rem { position: absolute; right: 6cqw; bottom: 10cqw; font-size: 1.6cqw; font-weight: bold; letter-spacing: .14em; white-space: nowrap;
+      color: var(--amb); opacity: 0; text-shadow: 0 0 .6cqw rgba(242,179,107,.55); }
 </style>
 </head>
 <body>
@@ -128,6 +207,9 @@
           <linearGradient id="pro-slv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16171b"/><stop offset="1" stop-color="#060607"/></linearGradient>
           <linearGradient id="pro-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dba8"/><stop offset=".5" stop-color="#f2ae66"/><stop offset=".72" stop-color="#dd7c48"/><stop offset="1" stop-color="#7a3a22"/></linearGradient>
           <linearGradient id="pro-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4a2e"/><stop offset="1" stop-color="#3a1d14"/></linearGradient>
+          <!-- lumière de l'écran sur le gant (écran froid) : bout des doigts, contre le bord de l'écran, et pouce -->
+          <radialGradient id="pro-lum" gradientUnits="userSpaceOnUse" cx="104" cy="272" r="78"><stop offset="0" stop-color="#9db8ff" stop-opacity=".2"/><stop offset="1" stop-color="#9db8ff" stop-opacity="0"/></radialGradient>
+          <radialGradient id="pro-lum2" gradientUnits="userSpaceOnUse" cx="232" cy="318" r="84"><stop offset="0" stop-color="#9db8ff" stop-opacity=".18"/><stop offset="1" stop-color="#9db8ff" stop-opacity="0"/></radialGradient>
         </defs>
         <symbol id="pro-fam" viewBox="0 0 300 210">
           <rect width="300" height="210" fill="url(#pro-sky)"/>
@@ -163,12 +245,18 @@
 
       <!-- carton daté -->
       <div class="shot" id="sCard">
+        <!-- A4 : vignette froide sur le présent -->
+        <div class="froid" id="pro-froid"></div>
         <div class="card">
           <div class="ck">MÉMOIRE · V.</div>
           <div class="cd"><span id="cd" data-reset></span><i class="cur"></i></div>
           <div class="cl" id="cl"></div>
           <div class="cs" id="cs" data-reset></div>
         </div>
+        <!-- A4 : la porte entrebâillée et son coin de lumière au sol, à côté du texte (aucune pièce, aucun corps) ; après le
+             carton dans le HTML : ses calques composés (will-change) ne font pas passer le texte du carton dans un calque à
+             lui, où il perdrait son lissage de la v1 -->
+        <div class="porte" id="pro-porte"><i class="pf"></i><i class="ps"></i></div>
       </div>
 
       <!-- POV : la fenêtre, la nuit, la pluie -->
@@ -176,8 +264,10 @@
         <div class="hh">
           <div class="city"><svg id="citySvg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice"></svg></div>
           <div class="bok" id="bok"></div>
+          <div class="avion" id="pro-avion"><i></i></div>
           <div class="wplane">
             <div class="rain r2"></div><div class="rain"></div><div class="drops"></div>
+            <div class="rgs" id="pro-rgs"></div><div class="refl" id="pro-refl"></div>
             <svg class="wf" viewBox="0 0 1000 562.5" preserveAspectRatio="none">
               <defs><linearGradient id="pro-sill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262a33"/><stop offset=".25" stop-color="#14161b"/><stop offset="1" stop-color="#060709"/></linearGradient></defs>
               <path fill-rule="evenodd" fill="#06070a" d="M-60 -60 H1060 V640 H-60 Z M85 -20 H360 V138 H85 Z M386 -20 H915 V138 H386 Z M85 160 H360 V432 H85 Z M386 160 H915 V432 H386 Z"/>
@@ -206,8 +296,10 @@
             <path d="M58 512 C150 494 270 490 362 504 L370 650 L50 650 Z" fill="url(#pro-slv)"/>
             <path d="M58 512 C150 494 270 490 362 504" fill="none" stroke="rgba(170,180,200,.2)" stroke-width="2"/>
             <g fill="url(#pro-lea)" stroke="rgba(170,180,200,.26)" stroke-width="1.4" id="fingers"></g>
+            <g class="lum" fill="url(#pro-lum)" id="pro-lumd"></g>
             <g id="thumb">
               <path d="M338 524 C330 452 300 372 262 302 C252 284 226 286 222 302 C219 318 236 346 250 372 C262 396 266 440 268 500 Z" fill="url(#pro-lea)" stroke="rgba(170,180,200,.3)" stroke-width="1.5"/>
+              <path class="lum" d="M338 524 C330 452 300 372 262 302 C252 284 226 286 222 302 C219 318 236 346 250 372 C262 396 266 440 268 500 Z" fill="url(#pro-lum2)"/>
               <path d="M228 300 C232 291 244 290 251 296" fill="none" stroke="rgba(200,210,230,.35)" stroke-width="2" stroke-linecap="round"/>
               <path d="M262 352 C270 360 282 362 292 358" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="1.8" stroke-linecap="round"/>
               <path d="M300 380 C312 420 320 460 324 500" fill="none" stroke="rgba(170,180,200,.18)" stroke-width="1.2" stroke-dasharray="4 4"/>
@@ -216,8 +308,13 @@
         </div>
       </div>
 
+      <!-- horodatage de caméscope (A1 à A5) -->
+      <div class="ts" id="pro-ts">21 02 26 23:12</div>
+
       <div class="sub" id="sub"></div>
     </div>
+    <!-- A5 : extinction du tube, au-dessus du noir du kit ; la date qui reste -->
+    <div class="tube" id="pro-tube"><i class="vh"></i><i class="vb"></i><i class="tl"></i><b class="rem" id="pro-rem">14 03 26 21:47</b></div>
   </div>
 </div>
 <script src="kit.js"></script>
@@ -273,6 +370,7 @@
       <div class="p-end">APPEL TERMINÉ</div>
       <div class="p-row">${ICO.map(s => `<i>${s}</i>`).join('')}</div>
       <div class="p-btn hang">${HS}</div>
+      <div class="p-lock"><svg viewBox="0 0 300 210" preserveAspectRatio="xMidYMid slice"><use href="#pro-fam"/></svg><b>${clock}</b></div>
     </div><div class="notch"></div>`
   $('ph1').innerHTML = phone('ph1', '23:12')
 
@@ -281,7 +379,44 @@
     const p = document.createElementNS(NS, 'path'), a = y - hgt / 2, b = y + hgt / 2
     p.setAttribute('d', `M82 ${a} C62 ${a - 3} ${xo} ${a + 6} ${xo} ${y} C${xo} ${b - 6} 60 ${b + 2} 82 ${b} C88 ${b - 4} 88 ${a + 4} 82 ${a} Z`)
     $('fingers').appendChild(p)
+    $('pro-lumd').appendChild(p.cloneNode())   // la même forme, éclairée par l'écran
   })
+
+  // ── v2 (tâche C6) : rigoles sur la vitre, chacune sa graine (la ville garde la sienne, seed 7) ──
+  ;(function rigoles() {
+    const g = K.graine(2102)
+    for (let i = 0; i < 7; i++) {
+      const gauche = i < 4, x = gauche ? 10 + g() * 23 : 77 + g() * 12, y = 17 + g() * 12
+      const e = document.createElement('i')
+      e.className = 'rg'
+      e.style.cssText = `left:${x.toFixed(1)}cqw;top:${y.toFixed(1)}cqw;--rd:${(7 + g() * 5).toFixed(1)}s;--rl:${(-g() * 12).toFixed(1)}s;--rt:${(2.5 + g() * 2.5).toFixed(1)}cqw`
+      $('pro-rgs').appendChild(e)
+    }
+  })()
+
+  // ── v2 : dessins menés par K.anim (exacts au gel), remis à leur départ par reset ──
+  const reduit = () => K.$('st').classList.contains('k-reduced')
+  // horodatage : du 21 février 2026, 23:12, au 14 mars, 21:47, minute par minute (temps universel, aucun fuseau)
+  const DEPART = Date.UTC(2026, 1, 21, 23, 12), ARRIVEE = Date.UTC(2026, 2, 14, 21, 47)
+  const deux = n => String(n).padStart(2, '0')
+  const horodatage = ms => { const d = new Date(ms); return `${deux(d.getUTCDate())} ${deux(d.getUTCMonth() + 1)} ${deux(d.getUTCFullYear() % 100)} ${deux(d.getUTCHours())}:${deux(d.getUTCMinutes())}` }
+  const roule = k => { $('pro-ts').textContent = horodatage(DEPART + Math.round(k * (ARRIVEE - DEPART) / 60000) * 60000) }
+  // feu d'avion : 9 cqw vers la gauche en descendant un peu
+  const avion = k => { $('pro-avion').style.transform = `translate(${(-9 * k).toFixed(2)}cqw, ${(1.3 * k).toFixed(2)}cqw)` }
+  // porte : de 2 px (0,13 de 1,2 cqw) à 1,2 cqw ; o, l'opacité du fondu atténué
+  const porte = (k, o) => {
+    const s = (0.13 + 0.87 * k).toFixed(3)
+    for (const e of $('pro-porte').children) { e.style.transform = `scaleX(${s})`; e.style.opacity = o.toFixed(3) }
+  }
+  // tube : les volets se ferment sur les six premiers dixièmes, puis le trait se resserre (jamais en atténué)
+  const tube = k => {
+    const t = $('pro-tube'), v = Math.min(1, k / 0.6).toFixed(3), l = Math.max(0, (k - 0.6) / 0.4)
+    t.querySelector('.vh').style.transform = t.querySelector('.vb').style.transform = `scaleY(${v})`
+    const tl = t.querySelector('.tl')
+    tl.style.opacity = !reduit() && k >= 0.55 && k < 1 ? '1' : '0'
+    tl.style.transform = `scaleX(${(1 - l).toFixed(3)})`
+  }
+  const remanence = k => { $('pro-rem').style.opacity = (1 - k).toFixed(3) }
 
   // ── outils de mise en scène ──
   const G = (ms, p) => K => K.glitch(ms, p)
@@ -293,36 +428,49 @@
 
   K.run({
     music: 'somber',
-    stateClasses: ['press', 'end'],
-    reset: K => { $('ph1n').textContent = 'NUMÉRO MASQUÉ'; $('ph1i').textContent = 'INCONNU'; $('ph1c').textContent = '23:12'; $('ph1t').textContent = '00:04' },
+    stateClasses: ['press', 'end', 'veille'],
+    reset: K => { $('ph1n').textContent = 'NUMÉRO MASQUÉ'; $('ph1i').textContent = 'INCONNU'; $('ph1c').textContent = '23:12'; $('ph1t').textContent = '00:04'
+      $('pro-ts').textContent = horodatage(DEPART); avion(0); porte(0, 1); tube(0); $('pro-rem').style.opacity = '0' },
     beats: [
-      // 1 — carton daté : le soir de l'offre
+      // 1 · carton daté : le soir de l'offre
       { label: 'le 21 février', min: 2600, cues: [
           [100, K => K.crt()], [350, K => K.on('sCard')],
           [650, K => K.type('cd', '21 FÉVR. · 23:12', 1050, true)],
-          [1800, K => K.on('cl')], [2000, K => K.type('cs', 'L\'OFFRE', 400, true)], [2450, G(160, .5)]] },
-      // 2 — POV : le téléphone en main, la fenêtre sous la pluie
+          [1800, K => K.on('cl')], [2000, K => K.type('cs', 'L\'OFFRE', 400, true)], [2450, G(160, .5)],
+          // v2 : l'horodatage de la bande paraît avec l'image
+          [350, K => K.on('pro-ts')]] },
+      // 2 · POV : le téléphone en main, la fenêtre sous la pluie
       { label: 'l\'offre', who: 'PHONE', name: 'NUMÉRO MASQUÉ', pre: 1300, post: 300,
         say: 'On sait ce que vous valez, Viktor. Un tir, cent mille. Personne ne saura.',
         cues: [
           [0, K => { K.glitch(260, .7); K.on('sCard', 'out'); K.on('sWin'); rain(K) }],
           [250, K => { K.on('rig'); K.snd.paper(); clock(K, 'ph1t', 4, 9, 'ph1') }],
-          [2600, G(120, .45)], [4900, G(90, .4)]] },
-      // 3 — le refus : le pouce raccroche
+          [2600, G(120, .45)], [4900, G(90, .4)],
+          // v2 : le reflet du téléphone dans la vitre monte avec lui ; le feu d'avion dérive tout le plan (fixe en atténué)
+          [250, K => K.on('pro-refl')], [300, K => K.anim(avion, 10000, { attenue: 'fin', courbe: 'douce' })]] },
+      // 3 · le refus : le pouce raccroche
       { label: 'le refus', who: 'VIKTOR', post: 600, say: 'J\'ai raccroché. Je ne tue plus pour de l\'argent.',
         cues: [
           [250, K => K.on('rig', 'press')],
           [520, K => { K.on('ph1', 'end'); K.snd.tone(480, 'sine', .18, .12); K.snd.tone(480, 'sine', .18, .12, .25) }],
-          [900, K => K.off('rig', 'press')], [3300, K => K.off('rig')]] },
-      // 4 — trois semaines plus tard : le soir où il rentre (l'enquête jouable s'insérera juste après)
+          [900, K => K.off('rig', 'press')], [3300, K => K.off('rig')],
+          // v2 ★ : 1,4 s après APPEL TERMINÉ, l'écran passe en veille sur la photo ; le reflet redescend avec le téléphone
+          [1920, K => K.on('ph1', 'veille')], [3300, K => K.off('pro-refl')]] },
+      // 4 · trois semaines plus tard : le soir où il rentre (l'enquête jouable s'insérera juste après)
       { label: 'le 14 mars', who: 'VIKTOR', pre: 1900, post: 700, say: 'Trois semaines plus tard, je suis rentré plus tôt que prévu.',
         cues: [
           [0, K => { K.$('sub').textContent = ''; K.glitch(520, 1); K.shake(); K.on('sWin', 'out'); K.off('sCard', 'out'); K.off('cl'); K.$('cd').textContent = ''; K.$('cs').textContent = '' }],
           [200, K => K.type('cd', '14 MARS · 21:47', 650, true)], [950, K => K.on('cl')], [1050, K => K.type('cs', 'LE SILENCE', 400, true)],
-          ...hearts(2000, 6200, 950)] },
-      // 5 — le noir
+          ...hearts(2000, 6200, 950),
+          // v2 : l'horodatage roule de trois semaines sous le glitch (bascule directe en atténué), vignette froide ; la
+          // porte s'ouvre en 4 s pendant « je suis rentré », une fois le carton tapé (un fondu sans ouverture en atténué)
+          [0, K => { K.on('pro-froid'); K.anim(roule, 600, { attenue: 'fin', courbe: 'douce' }) }],
+          [1500, K => { K.on('pro-porte'); K.anim(porte, 4000, { attenue: 'fondu', courbe: 'douce' }) }]] },
+      // 5 · le noir
       { label: 'le noir', min: 1600, cues: [
-          [0, K => { K.$('sub').textContent = ''; H(K) }], [500, G(260, .8)], [800, K => K.black()]] },
+          [0, K => { K.$('sub').textContent = ''; H(K) }], [500, G(260, .8)], [800, K => K.black()],
+          // v2 : le tube s'éteint avec le noir (volets, puis trait) ; la date reste 600 ms, la dernière lumière
+          [800, K => K.anim(tube, 350, { courbe: 'douce' })], [900, K => { K.off('pro-ts'); K.anim(remanence, 600, { courbe: 'douce' }) }]] },
     ],
   })
 </script>

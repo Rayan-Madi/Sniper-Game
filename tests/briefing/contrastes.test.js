@@ -1,19 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { KITS, lireCss } from './analyse-scenes.js'
+import { KITS, lireCss, sur, contraste } from './analyse-scenes.js'
 
 // Contraste des petits textes gris du kit (audit de design du 24 novembre 2026, CIN-6 ; spec §3.3) : une étiquette tient
 // 4,5:1 au moins sur son fond, qu'elle serve à jouer ou non. Le gris à 0,5 de la source de l'écoute (.who) et des clés
 // du dossier (.fl .k) tombait à 4,1:1 ; l'aide PASSER du jeu (#briefing-root .k-skip), blanc à 0,35 en 11 px, à 3,0:1.
 // Ils passent à 0,62 (5,7:1 sur le dossier) et 0,6 (7,4:1 sur le noir).
-// Contraste WCAG : luminance relative de la couleur du texte composée sur le fond nommé.
-
-const lineaire = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
-const luminance = ([r, g, b]) => 0.2126 * lineaire(r) + 0.7152 * lineaire(g) + 0.0722 * lineaire(b)
-const sur = ([r, g, b, a = 1], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)]
-const contraste = (texte, fond) => {
-  const [x, y] = [luminance(sur(texte, fond)), luminance(fond)]
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
-}
+// Contraste WCAG : luminance relative de la couleur du texte composée sur le fond nommé (outil commun,
+// tests/briefing/analyse-scenes.js, qui sert aussi aux étiquettes neuves des scènes).
 
 // Fonds nommés, tous opaques (feuille du kit) : le fond de .st ; le centre de .bg, le plus clair (son dégradé radial
 // rgba(40,52,70,.35) posé sur le fond) ; le dossier, haut et bas de son dégradé (rgba(16,19,27,.97) sur le centre,

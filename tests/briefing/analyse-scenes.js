@@ -403,3 +403,16 @@ export function contenusCss(css) {
   const decl = new RegExp(String.raw`(?<=[{;]\s*)content\s*:((?:${CHAINE_CSS}|[^;}"'])*)`, 'g')
   return [...propre.matchAll(decl)].map(m => ({ ligne: ligneDe(propre, m.index), texte: decoder(m[1].trim()) }))
 }
+
+// ── contraste des étiquettes ──
+
+// Contraste WCAG d'une couleur de texte [r, g, b, a] composée sur un fond opaque nommé [r, g, b] (audit de design du
+// 24 novembre 2026, CIN-6 ; spec §3.3 : toute étiquette neuve tient 4,5:1 au moins sur son fond). Sert au kit
+// (tests/briefing/contrastes.test.js) et aux étiquettes neuves des scènes.
+const lineaire = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
+export const luminance = ([r, g, b]) => 0.2126 * lineaire(r) + 0.7152 * lineaire(g) + 0.0722 * lineaire(b)
+export const sur = ([r, g, b, a = 1], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)]
+export const contraste = (texte, fond) => {
+  const [x, y] = [luminance(sur(texte, fond)), luminance(fond)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
