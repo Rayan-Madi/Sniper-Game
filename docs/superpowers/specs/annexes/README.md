@@ -594,3 +594,55 @@ Remarques :
 - l'installeur n'est vérifié que par sa construction : NSIS empaquette le `win-unpacked` que vérifie la fumée ;
 - ressources de `Sniper.exe` : `ProductName` et `FileDescription` « Sniper », version 1.0.0, mais `CompanyName` « GitHub, Inc. » (celui d'Electron) : `package.json` n'a pas de champ `author` (electron-builder le signale, comme l'absence de `description`). Hors de cette tâche, à régler avant une version publiée ;
 - **reste** : le plein écran du jeu empaqueté, à essayer à la main par Rayan (REPRISE.md, « Plein écran jamais essayé sous Electron ») ; pas fait ici, jamais de fenêtre visible pendant les chantiers.
+
+## Lot 5 : poids du livrable (tâche E0, `scripts/poids.mjs`, `2026-10-28-poids-avant.json`)
+
+`scripts/poids.mjs` (créé par la tâche C0 des cinématiques v2, étendu par la tâche E0 du lot 5 : spec du lot 5, §3.1 et §5) mesure le livrable sur un build de Vite fait **en mémoire** (configuration du projet, `write: false`, moins d'une seconde) : rien n'est écrit, aucun `npx vite build` préalable, un `dist/` périmé ne compte plus. Toujours un build de production, même lancé sous vitest (qui pose `NODE_ENV=test`, d'où sinon un build de développement, routes de `import.meta.env.DEV` comprises). Il relève :
+
+- le **JS de démarrage** : l'entrée et la fermeture de ses imports statiques (un morceau que l'entrée importe statiquement part avec elle, avant tout clic), et chaque module de ces morceaux par son chemin depuis la racine mesurée (`src/pvp.js`, `node_modules/three/examples/jsm/loaders/GLTFLoader.js`, `src/briefing/kit.css?raw`) ;
+- chaque **morceau à la demande**, rangé en scène (`src/briefing/scenes/`), enquête (`src/prologue/investigation.js`), bar (`src/bar/`) ou autre ;
+- les **modèles** (`public/models/**`), les **fichiers audio** livrés (aucun : les bips restent) et le **poids des cinématiques** de C0 (images de `public/briefing/img` et morceaux des scènes, l'enquête avec `--avec-enquete`) : options `--check` et `--avec-enquete`, seuil de 1 500 000 o et ligne de résumé inchangés, morceaux pris désormais dans le build en mémoire.
+
+Les budgets (`scripts/budgets.js`) ont deux niveaux : la **cible** de fin de lot (`BUDGETS` et `INTERDITS_VISES` : spec §5 et §3.1, plus `src/killcam/` du §3.6), dont `--rapport` imprime l'écart ligne par ligne sans rien bloquer ; ce qui est **déjà tenu** (`PLAFONDS_TENUS`, aujourd'hui le seuil des cinématiques de C0, et `INTERDITS_AU_DEMARRAGE`, vide au départ du lot), bloquant pour `--check` et pour `tests/scripts/poids.test.js`, qui lance le vrai script sur le dépôt. Chaque tâche qui sort un module du démarrage ou tient un plafond y fait passer son nom ; le plafond de 700 000 o du démarrage y entre à Z1. Un nom qui n'est pas une cible est refusé : une faute de frappe ne tiendrait rien.
+
+Commande (le build en mémoire passe par le verrou des tests) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> poids" -- node scripts/poids.mjs --check --avec-enquete --rapport
+```
+
+Sortie : le rapport en JSON (`mesure` : date, racine, commit ; `demarrage`, `morceaux`, `modeles`, `audio` ; `cinematiques`, le rapport de C0 avec les mêmes champs ; `check` et `cible`, chacun `{ ok, depassements: [{ critere, valeur, plafond, detail }] }`), un résumé sur la sortie d'erreur, puis l'écart à la cible (`--rapport`) et les dépassements bloquants (`--check`). Codes : 0 ; 1 (budget tenu dépassé avec `--check`, ou build en échec) ; 2 (argument refusé, racine sans `index.html`, annexe déjà écrite : une référence ne s'écrase pas, la supprimer à la main pour la refaire). `--annexe=<nom>.json` écrit le même JSON dans ce dossier ; `--racine=<dossier>` mesure un autre arbre, dont le commit n'est relevé que s'il est la racine d'un dépôt (sinon `null`, pour ne pas prendre celui de la copie qui le contient). Node 22 imprime une fois l'avertissement `MODULE_TYPELESS_PACKAGE_JSON` pour `scripts/budgets.js` (syntaxe des modules ES dans un `.js`, `package.json` sans `type`, qu'on ne peut pas ajouter : `electron/main.js` est en CommonJS) ; il ne change rien à la mesure, et le nom du plan est gardé pour les tâches G2, J1 à J4 et Z1, qui éditent ce fichier.
+
+### Référence d'avant le lot 5 (`2026-10-28-poids-avant.json`)
+
+Mesurée le 24 novembre 2026 sur `3cd328d`, le `main` d'où part le lot 5, sans changer de branche ni créer de copie git : arbre extrait par `git archive` dans un dossier jetable de la copie (ses `node_modules` sont ceux de la copie : mêmes three 0.185 et Vite 8.1), mesuré, puis supprimé. D'où `"racine": ".mesure-3cd328d"` et `"commit": null` dans l'annexe.
+
+```bash
+mkdir .mesure-3cd328d && git archive --format=tar 3cd328d | tar -x -C .mesure-3cd328d
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> poids" -- node scripts/poids.mjs --racine=.mesure-3cd328d --avec-enquete --rapport --annexe=2026-10-28-poids-avant.json
+rm -rf .mesure-3cd328d
+```
+
+| Poste | `3cd328d` (annexe) | `028792f` (départ de E0 : socle des cinématiques v2, E1, G1, E2) | Cible de fin de lot |
+|---|---|---|---|
+| JS de démarrage | **816 532 o**, un seul morceau (`index-BeKb6yH0.js`) | **821 482 o**, un seul morceau (`index-3S0pJe2j.js`) | ≤ 700 000 o |
+| Modules interdits au démarrage | 12 : `src/pvp.js`, `src/pvpMap.js`, `src/pvpIntro.js`, `src/pvpMath.js` ; `src/briefing/index.js`, `kit.js`, `sound.js`, `kit.css?raw` (pris aussi par `?raw`) ; `src/prologue/ambience.js` ; `GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils` | les mêmes | aucun |
+| Morceaux à la demande | enquête 104 876 o ; scènes de 7 943 (m1) à 72 525 o (épilogue) | enquête 104 876 o ; scènes de 7 943 à 74 063 o (épilogue) | scène ≤ 100 000, enquête ≤ 110 000 |
+| `public/models/**` | **24 865 329 o** : 7 GLB pour 24 862 676 o (de 2 970 860 à 3 860 812 o chacun), `README.txt` 2 653 o | identique | ≤ 6,5 Mo, chaque GLB ≤ 1,1 Mo |
+| Cinématiques, enquête comprise (C0) | 1 463 601 o (images 998 210, scènes 360 515, enquête 104 876) | 598 120 o (images 125 835 en WebP, scènes 367 409, enquête 104 876) | ≤ 1 500 000 o |
+| Fichiers audio | aucun | aucun | aucun |
+
+Les 816 532 o et les 24 862 676 o des 7 GLB sont les chiffres de la spec (§0.4, lecteur 2) ; `public/models/**` compte aussi `README.txt`. `--check --avec-enquete` est vert sur les deux (liste tenue vide, cinématiques sous 1,5 Mo).
+
+**Build en mémoire contre build écrit** : sur `028792f`, après un `npx vite build`, les 11 morceaux de `dist/assets` ont les mêmes noms et les mêmes octets que ceux du build en mémoire ; sur `3cd328d`, les 11 noms (empreintes comprises) sont ceux que C0 avait relevés dans un vrai build de ce commit (`tests/scripts/poids.test.js`). Une mesure ne touche pas `dist/` (date de `dist/index.html` inchangée) et `git status` ne montre que les fichiers de la tâche.
+
+Garde : `tests/scripts/poids.test.js`, 44 tests (8 de C0, inchangés, et 36 de E0 ; environnement node, le projet factice de `construireEnMemoire` est un vrai build de Vite dans `%TEMP%`, supprimé après). Témoins rouges sur le `poids.mjs` de C0 : `fichiersCinematiques` lit un `dist/assets` périmé (8 o par morceau au lieu des tailles du build) ; `node scripts/poids.mjs --check --avec-enquete --rapport` sort en 2, « option inconnue : --rapport ». Puis 32 mutations, chacune rouge sur les tests qu'elle vise, fichiers remis à l'octet (SHA-256) : démarrage réduit à l'entrée, sans mémoire des morceaux vus (cycle), qui suit les imports dynamiques, qui prend la première de deux entrées ou ignore un import introuvable ; modules interdits cherchés dans tous les morceaux ; plafond strict ; morceaux du démarrage comptés comme à la demande ; `parModele` sur tout `public/models` ; audio jamais vérifié ; `NODE_ENV` non forcé (le module réservé au développement entre dans le build) ou non rendu ; octets comptés en caractères ; build écrit sur le disque ; nom inconnu accepté dans les listes tenues (motif, plafond) ; annexe hors du dossier ou écrasée ; racine sans `index.html` ; commit de la copie pris pour une extraction ; `--check` sans effet ou contre la cible ; `--rapport` muet ; cinématiques relues dans `dist/` ; motifs `src/pvp*` qui passe les « / », `src/maps/m[1-6]` élargi à `src/maps/m` (prend `menu.js`), `?raw` élargi à `raw`, `GLTFLoader` ancré à `node_modules/` (manque l'extraction) ; `INTERDITS_AU_DEMARRAGE` ou `PLAFONDS_TENUS` durcis trop tôt (`src/pvp*`, démarrage : le test du dépôt réel rougit) ; seuil des cinématiques changé ; catégorie de l'enquête perdue.
+
+**Pour les tâches suivantes** (noms à recopier tels quels depuis `INTERDITS_VISES`) :
+
+- G2 : `three/examples/jsm/loaders/GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils` et `meshopt_decoder` dans `INTERDITS_AU_DEMARRAGE` ;
+- J1 : `?raw` ;
+- J2 : `src/briefing/` et `src/prologue/` ; `src/gfx/stats.js` (partie panneau) n'est pas dans `INTERDITS_VISES` : J2 l'ajoute aux deux listes une fois le panneau seul dans son module ;
+- J3 : `src/pvp*` et `src/pvp/` prennent tout module de `src/pvp/`, le petit menu statique compris : resserrer le motif (par exemple sans `src/pvp/menu.js`) dans le même commit ;
+- J4 : `src/maps/m[1-6]`, `src/campaign/missions/m[1-6]`, `src/bar/`, `src/killcam/`. Un morceau de données de mission (`src/campaign/missions/m1.js`) s'appellera `m1-<empreinte>.js`, comme la scène m1 : `choisirMorceaux` (C0) le refusera « en double ». Choisir alors les morceaux des scènes par leur module (`src/briefing/scenes/<id>.js`, champ `modules` du build en mémoire) plutôt que par leur nom ;
+- Z1 : `demarrage` dans `PLAFONDS_TENUS` (puis les autres plafonds tenus : `morceaux`, `audio`, modèles selon G3 et N1).

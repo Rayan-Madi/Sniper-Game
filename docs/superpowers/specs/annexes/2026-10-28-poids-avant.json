@@ -1,0 +1,563 @@
+{
+  "mesure": {
+    "date": "2026-11-24T15:11:22.933Z",
+    "racine": ".mesure-3cd328d",
+    "commit": null
+  },
+  "demarrage": {
+    "octets": 816532,
+    "morceaux": [
+      "assets/index-BeKb6yH0.js"
+    ],
+    "modules": [
+      "vite/modulepreload-polyfill.js",
+      "../node_modules/three/build/three.core.js",
+      "../node_modules/three/build/three.module.js",
+      "src/scene.js",
+      "src/shot/tuning.js",
+      "src/upgrades.js",
+      "src/aim.js",
+      "src/shot/scopeAnim.js",
+      "src/comfort.js",
+      "src/scope.js",
+      "../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+      "../node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+      "../node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+      "src/gfx/dispose.js",
+      "src/campaign/loading.js",
+      "src/characters.js",
+      "src/maps.js",
+      "src/gfx/stats.js",
+      "src/gfx/quality.js",
+      "src/shot/hitzones.js",
+      "src/npc.js",
+      "src/levels.js",
+      "src/shot/acoustics.js",
+      "src/briefing/sound.js",
+      "src/briefing/kit.js",
+      "src/prologue/ambience.js",
+      "src/audio.js",
+      "src/effects.js",
+      "src/settings.js",
+      "src/pvpMap.js",
+      "src/pvpIntro.js",
+      "src/net.js",
+      "src/pvpMath.js",
+      "src/pvp.js",
+      "src/briefing/kit.css?raw",
+      "vite/preload-helper.js",
+      "src/briefing/index.js",
+      "src/shot/recoil.js",
+      "src/shot/bolt.js",
+      "src/shot/occlusion.js",
+      "src/shot/score.js",
+      "src/shot/soundPlan.js",
+      "src/campaign/progress.js",
+      "src/campaign/phase.js",
+      "src/campaign/rank.js",
+      "src/campaign/shortcuts.js",
+      "src/campaign/convoy.js",
+      "src/campaign/lock.js",
+      "src/campaign/journal.js",
+      "src/gfx/pixelRatio.js",
+      "src/campaign/prepare.js",
+      "src/main.js",
+      "index.html"
+    ]
+  },
+  "morceaux": [
+    {
+      "nom": "assets/index-BeKb6yH0.js",
+      "octets": 816532,
+      "entree": true,
+      "importsStatiques": [],
+      "importsDynamiques": [
+        "assets/m1-Cr_wHj27.js",
+        "assets/m2-By00QjWS.js",
+        "assets/m3-CrX0SG_o.js",
+        "assets/m4-b7wmN0JH.js",
+        "assets/m5-kzM9nynY.js",
+        "assets/m6-Z3srbubh.js",
+        "assets/epilogue-UyIUbI2i.js",
+        "assets/prologue-a-B3JsXEnr.js",
+        "assets/prologue-b-CwhPBXrR.js",
+        "assets/investigation-CrEHPsYC.js"
+      ],
+      "modules": [
+        "vite/modulepreload-polyfill.js",
+        "../node_modules/three/build/three.core.js",
+        "../node_modules/three/build/three.module.js",
+        "src/scene.js",
+        "src/shot/tuning.js",
+        "src/upgrades.js",
+        "src/aim.js",
+        "src/shot/scopeAnim.js",
+        "src/comfort.js",
+        "src/scope.js",
+        "../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+        "../node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+        "../node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+        "src/gfx/dispose.js",
+        "src/campaign/loading.js",
+        "src/characters.js",
+        "src/maps.js",
+        "src/gfx/stats.js",
+        "src/gfx/quality.js",
+        "src/shot/hitzones.js",
+        "src/npc.js",
+        "src/levels.js",
+        "src/shot/acoustics.js",
+        "src/briefing/sound.js",
+        "src/briefing/kit.js",
+        "src/prologue/ambience.js",
+        "src/audio.js",
+        "src/effects.js",
+        "src/settings.js",
+        "src/pvpMap.js",
+        "src/pvpIntro.js",
+        "src/net.js",
+        "src/pvpMath.js",
+        "src/pvp.js",
+        "src/briefing/kit.css?raw",
+        "vite/preload-helper.js",
+        "src/briefing/index.js",
+        "src/shot/recoil.js",
+        "src/shot/bolt.js",
+        "src/shot/occlusion.js",
+        "src/shot/score.js",
+        "src/shot/soundPlan.js",
+        "src/campaign/progress.js",
+        "src/campaign/phase.js",
+        "src/campaign/rank.js",
+        "src/campaign/shortcuts.js",
+        "src/campaign/convoy.js",
+        "src/campaign/lock.js",
+        "src/campaign/journal.js",
+        "src/gfx/pixelRatio.js",
+        "src/campaign/prepare.js",
+        "src/main.js",
+        "index.html"
+      ]
+    },
+    {
+      "nom": "assets/epilogue-UyIUbI2i.js",
+      "octets": 72525,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/epilogue.js"
+      ]
+    },
+    {
+      "nom": "assets/investigation-CrEHPsYC.js",
+      "octets": 104876,
+      "entree": false,
+      "importsStatiques": [
+        "assets/index-BeKb6yH0.js"
+      ],
+      "importsDynamiques": [],
+      "modules": [
+        "src/prologue/enquete.css?raw",
+        "src/prologue/clues.js",
+        "src/prologue/state.js",
+        "src/prologue/fpsController.js",
+        "../node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js",
+        "src/prologue/apartment.js",
+        "src/prologue/interact.js",
+        "src/prologue/investigation.js"
+      ]
+    },
+    {
+      "nom": "assets/m1-Cr_wHj27.js",
+      "octets": 7943,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/m1.js"
+      ]
+    },
+    {
+      "nom": "assets/m2-By00QjWS.js",
+      "octets": 38528,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/m2.js"
+      ]
+    },
+    {
+      "nom": "assets/m3-CrX0SG_o.js",
+      "octets": 60543,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/m3.js"
+      ]
+    },
+    {
+      "nom": "assets/m4-b7wmN0JH.js",
+      "octets": 36044,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/m4.js"
+      ]
+    },
+    {
+      "nom": "assets/m5-kzM9nynY.js",
+      "octets": 33909,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/m5.js"
+      ]
+    },
+    {
+      "nom": "assets/m6-Z3srbubh.js",
+      "octets": 27817,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/m6.js"
+      ]
+    },
+    {
+      "nom": "assets/prologue-a-B3JsXEnr.js",
+      "octets": 24026,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/prologue-a.js"
+      ]
+    },
+    {
+      "nom": "assets/prologue-b-CwhPBXrR.js",
+      "octets": 59180,
+      "entree": false,
+      "importsStatiques": [],
+      "importsDynamiques": [],
+      "modules": [
+        "src/briefing/scenes/prologue-b.js"
+      ]
+    }
+  ],
+  "modeles": {
+    "total": 24865329,
+    "fichiers": [
+      {
+        "nom": "public/models/README.txt",
+        "octets": 2653
+      },
+      {
+        "nom": "public/models/gangster_man_01.glb",
+        "octets": 3809476
+      },
+      {
+        "nom": "public/models/gangster_man_02.glb",
+        "octets": 2970860
+      },
+      {
+        "nom": "public/models/mafia_boss.glb",
+        "octets": 3484920
+      },
+      {
+        "nom": "public/models/mafia_henchman.glb",
+        "octets": 3629116
+      },
+      {
+        "nom": "public/models/mafia_woman_01.glb",
+        "octets": 3533288
+      },
+      {
+        "nom": "public/models/mafia_woman_02.glb",
+        "octets": 3574204
+      },
+      {
+        "nom": "public/models/mafia_woman_03.glb",
+        "octets": 3860812
+      }
+    ]
+  },
+  "audio": {
+    "total": 0,
+    "fichiers": []
+  },
+  "cinematiques": {
+    "total": 1463601,
+    "seuil": 1500000,
+    "marge": 36399,
+    "ok": true,
+    "parGroupe": {
+      "images": 998210,
+      "scenes": 360515,
+      "enquete": 104876
+    },
+    "avecEnquete": true,
+    "fichiers": [
+      {
+        "nom": "public/briefing/img/portrait-crime-1.jpg",
+        "octets": 7769,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-crime-2.jpg",
+        "octets": 11130,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-crime-3.jpg",
+        "octets": 7864,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-freres-a.png",
+        "octets": 156797,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-freres-b.png",
+        "octets": 148280,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-gangster-man-01.png",
+        "octets": 160357,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-mafia-henchman.png",
+        "octets": 185580,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-mafia-woman-01.png",
+        "octets": 152809,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-mafia-woman-02.png",
+        "octets": 136576,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-passeur-cam-lo.png",
+        "octets": 2884,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-passeur-cam.jpg",
+        "octets": 12049,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-seconde-cam-lo.png",
+        "octets": 2858,
+        "groupe": "images"
+      },
+      {
+        "nom": "public/briefing/img/portrait-seconde-cam.jpg",
+        "octets": 13257,
+        "groupe": "images"
+      },
+      {
+        "nom": "dist/assets/m1-Cr_wHj27.js",
+        "octets": 7943,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/m2-By00QjWS.js",
+        "octets": 38528,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/m3-CrX0SG_o.js",
+        "octets": 60543,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/m4-b7wmN0JH.js",
+        "octets": 36044,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/m5-kzM9nynY.js",
+        "octets": 33909,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/m6-Z3srbubh.js",
+        "octets": 27817,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/epilogue-UyIUbI2i.js",
+        "octets": 72525,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/prologue-a-B3JsXEnr.js",
+        "octets": 24026,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/prologue-b-CwhPBXrR.js",
+        "octets": 59180,
+        "groupe": "scenes"
+      },
+      {
+        "nom": "dist/assets/investigation-CrEHPsYC.js",
+        "octets": 104876,
+        "groupe": "enquete"
+      }
+    ]
+  },
+  "check": {
+    "ok": true,
+    "depassements": []
+  },
+  "cible": {
+    "ok": false,
+    "depassements": [
+      {
+        "critere": "demarrage",
+        "valeur": 816532,
+        "plafond": 700000,
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/pvpMap.js",
+        "plafond": "src/pvp*",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/pvpIntro.js",
+        "plafond": "src/pvp*",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/pvpMath.js",
+        "plafond": "src/pvp*",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/pvp.js",
+        "plafond": "src/pvp*",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/briefing/sound.js",
+        "plafond": "src/briefing/",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/briefing/kit.js",
+        "plafond": "src/briefing/",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/briefing/kit.css?raw",
+        "plafond": "src/briefing/",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/briefing/index.js",
+        "plafond": "src/briefing/",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/prologue/ambience.js",
+        "plafond": "src/prologue/",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "../node_modules/three/examples/jsm/loaders/GLTFLoader.js",
+        "plafond": "three/examples/jsm/loaders/GLTFLoader",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "../node_modules/three/examples/jsm/utils/SkeletonUtils.js",
+        "plafond": "SkeletonUtils",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "../node_modules/three/examples/jsm/utils/BufferGeometryUtils.js",
+        "plafond": "BufferGeometryUtils",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "interdit",
+        "valeur": "src/briefing/kit.css?raw",
+        "plafond": "?raw",
+        "detail": "assets/index-BeKb6yH0.js"
+      },
+      {
+        "critere": "modeles",
+        "valeur": 24865329,
+        "plafond": 6500000,
+        "detail": "public/models/"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 3809476,
+        "plafond": 1100000,
+        "detail": "public/models/gangster_man_01.glb"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 2970860,
+        "plafond": 1100000,
+        "detail": "public/models/gangster_man_02.glb"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 3484920,
+        "plafond": 1100000,
+        "detail": "public/models/mafia_boss.glb"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 3629116,
+        "plafond": 1100000,
+        "detail": "public/models/mafia_henchman.glb"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 3533288,
+        "plafond": 1100000,
+        "detail": "public/models/mafia_woman_01.glb"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 3574204,
+        "plafond": 1100000,
+        "detail": "public/models/mafia_woman_02.glb"
+      },
+      {
+        "critere": "parModele",
+        "valeur": 3860812,
+        "plafond": 1100000,
+        "detail": "public/models/mafia_woman_03.glb"
+      }
+    ]
+  }
+}
