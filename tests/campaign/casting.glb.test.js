@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { chargeurGltf } from '../../src/gfx/gltf.js'
 import { MISSIONS } from '../../src/campaign/missions/index.js'
 
 // Les maillages que cite teinteMaillage dans les missions (le polo de Marc et celui du commanditaire : Ch01_Shirt, de
@@ -13,6 +13,10 @@ import { MISSIONS } from '../../src/campaign/missions/index.js'
 // sur `self`, que Node n'a pas.
 //
 // Témoin : sur les données d'avant la tâche (commit 201da61), aucune mission ne cite de maillage (vu rouge).
+// Depuis la tâche G2 du lot 5, les modèles sont compressés (EXT_meshopt_compression) : ils sont lus comme le jeu les lit,
+// par chargeurGltf() (GLTFLoader équipé du décodeur meshopt, src/gfx/gltf.js), comme tests/shot/glb-bones.test.js ; un
+// GLTFLoader sans décodeur lève « setMeshoptDecoder must be called before loading compressed files » (vu rouge à la
+// fusion de main dans lot5-poids). Aucun clip n'est joué : pas de composerClips.
 
 const DIR = resolve(__dirname, '../../public/models')
 const cites = MISSIONS.flatMap(m => m.casting.cibles.filter(c => c.teinteMaillage)
@@ -20,7 +24,8 @@ const cites = MISSIONS.flatMap(m => m.casting.cibles.filter(c => c.teinteMaillag
 
 async function charger(modele) {
   const buf = readFileSync(resolve(DIR, `${modele}.glb`))
-  return new Promise((ok, ko) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', ok, ko))
+  const chargeur = await chargeurGltf()
+  return chargeur.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '')
 }
 
 let modeles
