@@ -7,7 +7,10 @@ import { lireScene, lireCss, contraste, sur, decomposer, simples, pseudoElement,
 // raconte le message, la main qui se crispe, ★ le silence habité (veille sur la photo de famille, buée des
 // respirations, photo de l'appui nette), la lumière qui tremble au vibreur, « CHIFFRÉ » qui se brouille, la trace de la
 // voix, la vignette rouge des bornes, l'avatar qui rougeoie, le canal refermé en une ligne, l'accolade à l'encre, le
-// raccord de l'écran vers la lampe du mur. Même durée, mêmes répliques, mêmes repères : tests/briefing/montage.test.js
+// raccord de l'écran vers la lampe du mur. Puis le mur (B14 à B20, tâche C8) : la lampe qui vit (faisceau, poussière),
+// l'ombre des fiches collée au liège, le papier vrai, les fils qui se tendent, le mur qui encaisse le « ? », deux
+// lumières, les trois points, les tampons qui bavent, la tournée du réticule, le réticule qui se referme sur le trait
+// du titre et SNIPER lettre par lettre. Même durée, mêmes répliques, mêmes repères : tests/briefing/montage.test.js
 // (G1 à G3) ; le reste du prologue B (8 / 8 fiches, ANTON, radio éteinte) : tests/briefing/scenes.test.js.
 // Scène jouée telle que le jeu la charge (src/briefing/scenes/prologue-b.js, générée depuis la maquette), sous faux
 // minuteurs ; les instants sont comptés depuis le montage, comme dans tests/briefing/references/chronologie-v1.json.
@@ -21,7 +24,7 @@ beforeEach(() => { vi.useFakeTimers(FAKE); document.body.innerHTML = '<div id="b
 afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ''; document.head.innerHTML = '' })
 
 // Débuts des temps de la v1 (champ temps de la chronologie), B1 à B20.
-const [B1, , B3, B4, B5, B6, , B8, , , B11, B12, B13, , , , B17] =
+const [B1, , B3, B4, B5, B6, , B8, , , B11, B12, B13, B14, B15, B16, B17, B18, B19, B20] =
   [0, 5152, 8272, 10500, 14300, 17600, 21466, 23608, 26482, 28712, 31128, 32528, 35328, 38828, 41928, 44628, 48928, 53328, 57628, 62540]
 // Repères de la v1 : la piste lue part à 1 700 ms (vmbar.play) ; la veille (ph1.dim) à 500 ms de B4 ; les respirations
 // à 900 et 2 500 ms de B4 ; les vibreurs de l'appel à 0, 280, 900, 1 180, 1 800 et 2 080 ms de B5 ; le décroché à
@@ -524,5 +527,365 @@ describe('contraste des étiquettes', () => {
   it('le compteur de la messagerie, qui avance désormais : 4,5:1 au moins sur le haut de l\'écran (#1c2637, le plus clair)', () => {
     // témoin : 0,5 dans la v1, 3,8:1
     expect(contraste(couleur(declaree('.pro .vt', 'color')), [28, 38, 55])).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+// ── Le mur (B14 à B20), tâche C8 ──
+// Repères de la v1 : chaque fiche arrive (fc.on) 40 ms après le geste de la main et s'épingle (fc.set) 340 ms plus tard
+// (MARKOV : 340 et 680 ms de B14) ; le « ? » (fQ) s'épingle, lourd, à 630 ms de B16 ; les fils s1 à s8 partent à
+// 1 400 ms de B16, tous les 230 ms ; le téléphone revient devant le tableau (rig.on.aside) au début de B17 et repart au
+// début de B19 ; le premier message tapé (bm1) paraît à 500 ms de B17, le second (bm2) à 300 ms de B18 ; le réticule
+// part (ret.q) à 450 ms de B19, pour 2,6 s ; le titre paraît (title.on) à 750 ms de B20.
+const MARKOV_ON = B14 + 340, MARKOV_SET = B14 + 680, IMPACT = B16 + 630, FIL0 = B16 + 1400, FIL_PAS = 230
+const BM2 = B18 + 300, TOUR = B19 + 450, TOUR_MS = 2600, TITRE = B20 + 750
+const FICHES_V1 = ['fMk', 'fFr', 'fVo', 'fVe', 'fHa', 'fRo', 'fKe', 'fQ']
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+// distance de p à la droite (a, b) ; avancée de p le long de a → b, depuis a
+const ecartALaDroite = (p, a, b) => Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / dist(a, b)
+const avancee = (p, a, b) => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / dist(a, b)
+
+describe('B14 à B16 : la lampe vit, les fiches se collent au liège, les fils se tendent', () => {
+  it('la lampe vit : un faisceau fixe en screen, 12 à 16 grains de poussière, aux mêmes places d\'un montage à l\'autre', async () => {
+    const lire = async () => {
+      const m = await monter()
+      await vi.advanceTimersByTimeAsync(B14 + 500)
+      const fsc = m.$('#pro-fsc'), grains = [...m.root.querySelectorAll('#pro-dust i')]
+      const lu = {
+        faisceau: fsc && { fusion: getComputedStyle(fsc).mixBlendMode, anime: getComputedStyle(fsc).animationName || 'none', auTableau: !!fsc.closest('#sBoard') },
+        places: grains.map(g => `${g.style.left} ${g.style.top}`),
+      }
+      m.handle.cancel()
+      return lu
+    }
+    const a = await lire(), b = await lire()
+    expect(a.faisceau, 'aucun faisceau').toEqual({ fusion: 'screen', anime: 'none', auTableau: true })
+    expect(a.places.length).toBeGreaterThanOrEqual(12)
+    expect(a.places.length).toBeLessThanOrEqual(16)
+    expect(new Set(a.places).size, 'grains tous à la même place').toBe(a.places.length)
+    expect(b.places, 'tirés par leur graine').toEqual(a.places)
+  })
+
+  it('la poussière flotte tant que le tableau est à l\'écran (ni avant, ni une fois sorti) ; figée en effets atténués', async () => {
+    const animes = async (t, reducedMotion) => {
+      const m = await monter({ reducedMotion })
+      await vi.advanceTimersByTimeAsync(t)
+      const grains = [...m.root.querySelectorAll('#pro-dust i')]
+      const n = grains.filter(g => /pro-dust/.test(getComputedStyle(g).animation)).length
+      m.handle.cancel()
+      return [n, grains.length]
+    }
+    const [avant] = await animes(B13 + 500, false)
+    const [n, total] = await animes(B14 + 500, false)
+    expect(total, 'aucune poussière').toBeGreaterThan(0)
+    expect(avant, 'la poussière flotte avant le tableau').toBe(0)
+    expect(n).toBe(total)
+    // le tableau sort (sBoard.out, 500 ms de B20) : plus rien ne flotte dessous (chaque animation qui tourne encore
+    // renchérit les glitchs du titre, qui filtrent toute la scène)
+    expect((await animes(B20 + 600, false))[0], 'la poussière flotte encore, le tableau sorti').toBe(0)
+    expect((await animes(B14 + 500, true))[0]).toBe(0)
+  })
+
+  const ombre = m => { const om = m.$('#fMk .om'); return om && getComputedStyle(om).opacity }
+
+  it('l\'ombre de la fiche se colle au liège quand on l\'épingle : portée loin tant que la main la tient, plus après', async () => {
+    const m = await monter()
+    expect(FICHES_V1.map(id => m.root.querySelectorAll(`#${id} > .om`).length), 'une ombre portée par fiche').toEqual(FICHES_V1.map(() => 1))
+    m.handle.cancel()
+    expect(await gele(MARKOV_ON + 150, ombre)).toBe('1')
+    expect(await gele(MARKOV_SET + 100, ombre)).toBe('0')
+  })
+
+  it('papier vrai : fiches et coupures de presse prennent la fibre commune (--k-papier)', () => {
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    for (const sel of ['.pro .fc', '.pro .clip']) {
+      const fond = regles.filter(r => r.selecteurs.includes(sel)).flatMap(r => r.declarations).filter(([p]) => /^background(-image)?$/.test(p)).map(([, v]) => v).join(' ')
+      expect(fond, sel).toContain('var(--k-papier)')
+    }
+  })
+
+  // Fils : extrémités (punaises) et flèche, plus grand écart d'un segment courbe à sa corde (la moitié de l'écart de son
+  // point de contrôle, pour une courbe du second degré) ; 0 pour un tracé droit.
+  const FILS_V1 = {
+    s1: [[14.5, 30.6], [12.4, 14.6], [40.9, 9]], s2: [[30.75, 30.6], [40.2, 28.6], [46, 17.4]], s3: [[46.5, 30.6], [46, 17.4]],
+    s4: [[18.6, 16.7], [40.9, 9]], s5: [[26.7, 16.7], [40.9, 9]], s6: [[34.8, 16.7], [40.9, 9]], s7: [[57, 16.1], [51.05, 9]], s8: [[84.3, 30.1], [51.05, 9]],
+  }
+  const geometrie = el => {
+    if (el.localName === 'line') return { ancres: [['x1', 'y1'], ['x2', 'y2']].map(([x, y]) => [+el.getAttribute(x), +el.getAttribute(y)]), fleche: 0 }
+    if (el.localName === 'polyline') return { ancres: el.getAttribute('points').trim().split(/\s+/).map(p => p.split(',').map(Number)), fleche: 0 }
+    const jetons = el.getAttribute('d').match(/[MLQ]|-?\d*\.?\d+(?:e-?\d+)?/g), ancres = [], fleches = [0]
+    for (let i = 0; i < jetons.length;) {
+      const c = jetons[i++]
+      if (c === 'Q') {
+        const ctrl = [+jetons[i], +jetons[i + 1]], b = [+jetons[i + 2], +jetons[i + 3]]; i += 4
+        fleches.push(ecartALaDroite(ctrl, ancres.at(-1), b) / 2); ancres.push(b)
+      } else { ancres.push([+jetons[i], +jetons[i + 1]]); i += 2 }
+    }
+    return { ancres, fleche: Math.max(...fleches) }
+  }
+  const fils = m => Object.fromEntries(Object.keys(FILS_V1).map(id => [id, geometrie(m.$('#' + id))]))
+  const memesAncres = (lu, id) => lu.ancres.length === FILS_V1[id].length && lu.ancres.every((p, i) => dist(p, FILS_V1[id][i]) < 0.01)
+
+  it('les fils partent mous (au gel juste après leur départ) et finissent tendus à la fin de B16, entre les punaises de la v1', async () => {
+    // témoin : la v1 trace chaque fil droit d'emblée
+    for (const [i, id] of [[0, 's1'], [3, 's4'], [7, 's8']]) {
+      const lu = (await gele(FIL0 + i * FIL_PAS + 100, fils))[id]
+      expect(lu.fleche, `${id} mou au départ`).toBeGreaterThan(0.6)
+      expect(memesAncres(lu, id), `${id} : ${JSON.stringify(lu.ancres)}`).toBe(true)
+    }
+    const fin = await gele(B17 - 30, fils)
+    for (const id of Object.keys(FILS_V1)) {
+      expect(fin[id].fleche, `${id} tendu`).toBeLessThan(0.01)
+      expect(memesAncres(fin[id], id), `${id} : ${JSON.stringify(fin[id].ancres)}`).toBe(true)
+    }
+  })
+
+  it('molle puis nette : une fois tracé, le fil se tend d\'un coup, en 300 ms au plus', async () => {
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(FIL0)
+    const releve = []
+    for (let t = 0; t <= 1000; t += 10) { releve.push([t, geometrie(m.$('#s1')).fleche]); await vi.advanceTimersByTimeAsync(10) }
+    expect(m.handle.kit.errors).toEqual([])
+    m.handle.cancel()
+    const max = Math.max(...releve.map(([, f]) => f))
+    const debut = releve.find(([t, f]) => t > 0 && f < 0.95 * max), fin = releve.find(([, f], i) => i > 0 && f < 0.01 && releve[i - 1][1] >= 0.01)
+    expect(max, 'jamais mou').toBeGreaterThan(0.6)
+    expect(releve.find(([t]) => t === 100)[1], 'mou pendant son tracé').toBeGreaterThan(0.95 * max)
+    expect(debut, 'ne se tend jamais').toBeTruthy()
+    expect(debut[0], 'se tend avant d\'être tracé').toBeGreaterThanOrEqual(300)
+    expect(fin, 'pas tendu dans la seconde').toBeTruthy()
+    expect(fin[0] - debut[0], 'se tend trop lentement').toBeLessThanOrEqual(300)
+    expect(releve.at(-1)[1]).toBe(0)
+  })
+
+  it('effets atténués : les fils sont tracés droits d\'emblée', async () => {
+    const lu = await gele(FIL0 + 100, fils, true)
+    expect(lu.s1.fleche).toBe(0)
+    expect(memesAncres(lu.s1, 's1')).toBe(true)
+  })
+
+  const recul = m => { const t = (m.$('#wall').style.transform || '').match(/translateZ\(\s*([-\d.e]+)cqw/); return t ? +t[1] : 0 }
+
+  it('le mur encaisse l\'arrivée du « ? » : repoussé juste après l\'impact, revenu ensuite ; immobile en atténué', async () => {
+    expect(await gele(IMPACT + 100, recul), 'le mur ne bouge pas à l\'impact').toBeLessThan(-0.3)
+    expect(await gele(IMPACT + 1000, m => m.$('#wall').style.transform)).toBe('')
+    expect(await gele(IMPACT + 100, recul, true)).toBe(0)
+  })
+
+  it('aucun élément neuf ne porte fc : les 8 fiches de la v1, tout du long (compteur « 8 / 8 »)', async () => {
+    const m = await monter()
+    const vus = new Set()
+    for (let t = 0; t < 66000; t += 500) {
+      await vi.advanceTimersByTimeAsync(500)
+      if (!m.root.querySelector('#st')) break
+      vus.add([...m.root.querySelectorAll('.fc')].map(e => e.id).join(','))
+    }
+    m.handle.cancel()
+    expect([...vus]).toEqual([FICHES_V1.join(',')])
+  })
+})
+
+describe('B17-B18 : deux lumières, les trois points, les tampons qui bavent', () => {
+  const froid = m => { const f = m.$('#pro-froid'); return f && getComputedStyle(f).opacity }
+
+  it('la lueur froide du téléphone éclaire le mur, contre l\'ambre de la lampe, tant qu\'il est tenu devant le tableau', async () => {
+    expect(await gele(B16 + 500, froid), 'aucune lueur froide').toBe('0')
+    expect(await gele(B12 + 500, froid), 'la lueur sur le mur pendant que le téléphone est à la fenêtre').toBe('0')
+    expect(await gele(B17 + 1500, froid)).toBe('1')
+    expect(await gele(B19 + 300, froid)).toBe('0')
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    const fond = regles.filter(r => r.selecteurs.some(s => /\.froid\b/.test(s))).flatMap(r => r.declarations).filter(([p]) => /^background/.test(p)).map(([, v]) => v).join(' ')
+    expect(fond.replace(/\s/g, ''), 'écran froid, la lumière nommée').toContain('157,184,255')
+  })
+
+  const points = m => {
+    const p = m.$('#pro-pts')
+    return p && { visible: getComputedStyle(p).display !== 'none', n: p.querySelectorAll('i').length,
+      animes: [...p.querySelectorAll('i')].filter(i => /pro-pts/.test(getComputedStyle(i).animation)).length }
+  }
+
+  it('trois points « en train d\'écrire » entre les deux messages, une fois le premier tapé, jusqu\'au second', async () => {
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(B17)
+    let paru = null, parti = null, tape = null
+    for (let t = B17; t < B18 + 1000; t += 20) {
+      await vi.advanceTimersByTimeAsync(20)
+      const lu = points(m)
+      expect(lu, 'aucun indicateur').toBeTruthy()
+      if (paru === null && lu.visible) { paru = t + 20; tape = m.$('#sm1').textContent; expect(lu).toEqual({ visible: true, n: 3, animes: 3 }) }
+      if (paru !== null && parti === null && !lu.visible) parti = t + 20
+    }
+    expect(m.handle.kit.errors).toEqual([])
+    m.handle.cancel()
+    expect(paru, 'jamais paru').not.toBeNull()
+    expect(tape, 'paru avant la fin du premier message').toBe('Je te donne les noms. Toi, tu as le fusil.')
+    expect(Math.abs(parti - BM2), `parti à ${parti} ms`).toBeLessThanOrEqual(20)
+  })
+
+  it('effets atténués : les trois points restent fixes', async () => {
+    expect(await gele(B17 + 3500, points, true)).toEqual({ visible: true, n: 3, animes: 0 })
+  })
+
+  it('les tampons bavent : encre commune (masque de .k-encre) et encre accumulée au bord', () => {
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    const decl = Object.fromEntries(regles.filter(r => r.selecteurs.includes('.pro .mt')).flatMap(r => r.declarations))
+    expect(decl['mask-image']).toBe('var(--k-encre)')
+    expect(decl['-webkit-mask-image']).toBe('var(--k-encre)')
+    expect(decl['mask-size']).toBe('10cqw 10cqw')
+    expect(decl['-webkit-mask-size']).toBe('10cqw 10cqw')
+    expect(decl['box-shadow'] || '').toMatch(/^inset\b/)
+  })
+
+  it('l\'avatar reste « ? » une fois le contact enregistré « ANTON »', async () => {
+    const lu = await gele(B19 + 100, m => [m.$('#ph1 .sav').textContent, m.$('#ph1sn').textContent])
+    expect(lu).toEqual(['?', '« ANTON »'])
+  })
+})
+
+describe('B19 : la tournée du réticule', () => {
+  // Centres des dossiers sur le mur (cqw), dans l'ordre des missions : 01 (départ de la v1), 02, 03, 04 (HALDER, au
+  // milieu des trois officiers), 05, puis 06, le « ? » (arrivée de la v1). Centre de la photo de chaque fiche (--x, --y,
+  // --w de la fiche, photo en 4:5 sous 0,45 cqw de marge).
+  const DOSSIERS = [[14.5, 35.8], [30.75, 35.5], [46.5, 35.8], [26.7, 20.8], [57, 21.6], [46, 7]]
+  // centre du réticule sur le mur : sa place de départ (--rx, --ry) plus sa translation
+  const centreRet = m => {
+    const r = m.$('#ret'), cs = getComputedStyle(r)
+    const t = (r.style.transform || cs.transform || '').match(/translate\(\s*([-\d.e]+)cqw\s*,\s*([-\d.e]+)cqw\s*\)/)
+    return [parseFloat(cs.getPropertyValue('--rx')) + (t ? +t[1] : 0), parseFloat(cs.getPropertyValue('--ry')) + (t ? +t[2] : 0)]
+  }
+  // relevé toutes les 10 ms, de 100 ms avant le départ à 100 ms après l'arrivée : [t depuis le départ, centre]
+  const tournee = async reducedMotion => {
+    const m = await monter({ reducedMotion })
+    await vi.advanceTimersByTimeAsync(TOUR - 100)
+    const pts = []
+    for (let t = -100; t <= TOUR_MS + 100; t += 10) { pts.push([t, centreRet(m)]); await vi.advanceTimersByTimeAsync(10) }
+    expect(m.handle.kit.errors).toEqual([])
+    m.handle.cancel()
+    return pts
+  }
+  const a = (pts, t) => pts.find(([u]) => u === t)[1]
+
+  it('gelé à mi-tournée (1 300 ms après le départ), le réticule est sur le 3e dossier, VOSKO', async () => {
+    // témoin : la diagonale de la v1 (left et top en transition), entière au gel : le réticule y est déjà sur le « ? »
+    const p = await gele(TOUR + TOUR_MS / 2, centreRet)
+    expect(dist(p, DOSSIERS[2]), JSON.stringify(p)).toBeLessThan(0.3)
+  })
+
+  it('même départ, même arrivée, même durée (2,6 s), en passant par les six dossiers dans l\'ordre des missions', async () => {
+    const pts = await tournee(false)
+    expect(dist(a(pts, -20), DOSSIERS[0])).toBeLessThan(0.01)
+    expect(dist(a(pts, TOUR_MS + 20), DOSSIERS[5])).toBeLessThan(0.01)
+    expect(dist(a(pts, TOUR_MS - 40), DOSSIERS[5]), 'arrivé avant 2,6 s').toBeGreaterThan(0.02)
+    let i = 0
+    const visites = DOSSIERS.slice(1).map(d => { i = pts.findIndex(([, p], j) => j > i && dist(p, d) < 0.15); return i < 0 ? null : pts[i][0] })
+    expect(visites.every(v => v !== null), JSON.stringify(visites)).toBe(true)
+    expect(visites.slice(1).every((v, j) => v > visites[j]), JSON.stringify(visites)).toBe(true)
+  })
+
+  // Les étapes, chacune du dernier instant posé sur un dossier au premier instant posé sur le suivant (la première
+  // depuis le départ, recul compris ; la dernière jusqu'à la fin du relevé, dépassement compris).
+  const etapes = pts => {
+    const pose = (j, d) => dist(pts[j][1], d) < 0.02
+    let depart = pts.findIndex(([, p]) => dist(p, DOSSIERS[0]) > 0.02) - 1
+    return DOSSIERS.slice(1).map((d, k) => {
+      const arrivee = pts.findIndex((_, j) => j > depart && pose(j, d))
+      const fin = k === 4 ? pts.length - 1 : arrivee
+      const e = { a: DOSSIERS[k], b: d, pts: pts.slice(depart, fin + 1).map(([, p]) => p) }
+      if (k < 4) { let j = arrivee; while (j + 1 < pts.length && pose(j + 1, d)) j++; depart = j }
+      return e
+    })
+  }
+
+  it('chaque étape suit un arc (point de contrôle décalé de 2 à 4 cqw), avec accélération et décélération', async () => {
+    for (const [k, e] of etapes(await tournee(false)).entries()) {
+      expect(e.pts.length, `étape ${k + 1} introuvable`).toBeGreaterThan(5)
+      const fleche = Math.max(...e.pts.map(p => ecartALaDroite(p, e.a, e.b)))
+      expect(fleche, `étape ${k + 1} : flèche`).toBeGreaterThanOrEqual(0.9)
+      expect(fleche, `étape ${k + 1} : flèche`).toBeLessThanOrEqual(2.1)
+      const v = e.pts.slice(1).map((p, j) => dist(p, e.pts[j]))
+      const moy = l => l.reduce((s, x) => s + x, 0) / l.length, vmax = Math.max(...v)
+      expect(moy(v.slice(0, 3)), `étape ${k + 1} : départ`).toBeLessThan(0.5 * vmax)
+      expect(moy(v.slice(-3)), `étape ${k + 1} : arrivée`).toBeLessThan(0.5 * vmax)
+    }
+  })
+
+  it('un petit recul avant le départ, un seul dépassement, à l\'arrivée finale', async () => {
+    const pts = await tournee(false), es = etapes(pts)
+    const premier = pts.find(([, p]) => dist(p, DOSSIERS[0]) > 0.05)
+    expect(premier, 'le réticule ne part pas').toBeTruthy()
+    expect(avancee(premier[1], DOSSIERS[0], DOSSIERS[1]), 'le réticule part sans reculer').toBeLessThan(0)
+    const recul = Math.min(...es[0].pts.map(p => avancee(p, DOSSIERS[0], DOSSIERS[1])))
+    expect(recul).toBeGreaterThanOrEqual(-1.5)
+    expect(recul).toBeLessThanOrEqual(-0.4)
+    for (const [k, e] of es.entries()) {
+      const plusLoin = Math.max(...e.pts.map(p => avancee(p, e.a, e.b))) - dist(e.a, e.b)
+      if (k < 4) expect(plusLoin, `étape ${k + 1} : dépassement`).toBeLessThanOrEqual(0.05)
+      else { expect(plusLoin, 'arrivée finale sans dépassement').toBeGreaterThanOrEqual(0.4); expect(plusLoin).toBeLessThanOrEqual(1.5) }
+    }
+  })
+
+  it('effets atténués : la diagonale de la v1, même départ, même arrivée, 2,6 s', async () => {
+    const pts = await tournee(true)
+    for (const [t, p] of pts) expect(ecartALaDroite(p, DOSSIERS[0], DOSSIERS[5]), `hors de la diagonale à ${t} ms`).toBeLessThan(0.05)
+    const L = dist(DOSSIERS[0], DOSSIERS[5]), mi = avancee(a(pts, TOUR_MS / 2), DOSSIERS[0], DOSSIERS[5]) / L
+    expect(mi, 'à mi-course').toBeGreaterThan(0.35)
+    expect(mi).toBeLessThan(0.65)
+    expect(dist(a(pts, -20), DOSSIERS[0])).toBeLessThan(0.01)
+    expect(dist(a(pts, TOUR_MS + 20), DOSSIERS[5])).toBeLessThan(0.01)
+  })
+})
+
+describe('B20 : le réticule se referme sur le trait du titre, SNIPER lettre par lettre', () => {
+  const reticule = m => { const r = m.$('#pro-tret'); return r && { echelle: fonction(r, 'scale'), opacite: opacite(r) ?? 0, dansLeTrait: !!r.closest('#title .ln') } }
+
+  it('le réticule se contracte pendant que le trait du titre s\'étire, au centre du trait', async () => {
+    const debut = await gele(TITRE + 20, reticule)
+    expect(debut, 'aucun réticule au titre').toBeTruthy()
+    expect(debut.dansLeTrait).toBe(true)
+    expect(debut.opacite).toBeGreaterThan(0.9)
+    expect(debut.echelle).toBeGreaterThan(1.2)
+    const milieu = await gele(TITRE + 400, reticule)
+    expect(milieu.echelle).toBeGreaterThan(0.15 * debut.echelle)
+    expect(milieu.echelle).toBeLessThan(0.85 * debut.echelle)
+    expect((await gele(TITRE + 900, reticule)).opacite).toBe(0)
+  })
+
+  it('effets atténués : pas de réticule qui se contracte', async () => {
+    for (const t of [TITRE + 20, TITRE + 400]) {
+      const lu = await gele(t, reticule, true)
+      expect(lu, 'aucun réticule au titre').toBeTruthy()
+      expect(lu.opacite).toBe(0)
+    }
+  })
+
+  const lettres = m => [...m.root.querySelectorAll('#title .t2 span')].map(s => opacite(s) ?? +getComputedStyle(s).opacity)
+
+  it('SNIPER se révèle lettre par lettre, de gauche à droite, une fois le trait tiré', async () => {
+    const m = await monter()
+    expect(m.$('#title .t2').textContent).toBe('SNIPER')
+    m.handle.cancel()
+    expect(await gele(TITRE + 300, lettres)).toEqual([0, 0, 0, 0, 0, 0])
+    const milieu = await gele(TITRE + 650, lettres)
+    expect(milieu[0]).toBe(1)
+    expect(milieu[5]).toBe(0)
+    expect(milieu.every((o, i) => i === 0 || o <= milieu[i - 1]), JSON.stringify(milieu)).toBe(true)
+    expect(await gele(TITRE + 1200, lettres)).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
+  it('le style de base des lettres de SNIPER est leur pose de repos (visibles) : le script les cache au titre, puis les révèle', () => {
+    // §3.3, « captures qui ne mentent pas » : le style de base est la pose de repos ; sans le script, SNIPER paraît
+    // avec le titre, comme dans la v1
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    const opacites = regles.filter(r => r.selecteurs.some(s => /\.title\b.*\.t2\b.*\bspan\b/.test(s))).flatMap(r => r.declarations).filter(([p]) => p === 'opacity').map(([, v]) => +v)
+    expect(opacites.filter(o => o < 1), 'lettres cachées par la feuille').toEqual([])
+  })
+
+  it('effets atténués : SNIPER paraît d\'un seul fondu', async () => {
+    const pendant = await gele(TITRE + 550, lettres, true)
+    expect(pendant).toHaveLength(6)
+    expect(new Set(pendant).size, JSON.stringify(pendant)).toBe(1)
+    expect(pendant[0]).toBeGreaterThan(0)
+    expect(pendant[0]).toBeLessThan(1)
+    expect(await gele(TITRE + 1200, lettres, true)).toEqual([1, 1, 1, 1, 1, 1])
   })
 })

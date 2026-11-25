@@ -55,6 +55,8 @@ const FAMILLES = {
   'balayages du signal': ['k-track', 'm3-roll'],
   'radio qui parle': ['k-eq', 'pro-osc'],
   'lumière du matin': ['epi-breathe', 'epi-dust'],
+  'lumière de la lampe': ['pro-dust'],
+  'en train d\'écrire': ['pro-pts'],
   'M6 : tremblés, parasites, danse, cœur': ['m6-jit', 'm6-txj', 'm6-tl', 'm6-ta', 'm6-tb', 'm6-tc', 'k-grain', 'm6-dance', 'm6-hb'],
 }
 const familleDe = nom => Object.keys(FAMILLES).find(f => FAMILLES[f].includes(nom)) || 'autres'
