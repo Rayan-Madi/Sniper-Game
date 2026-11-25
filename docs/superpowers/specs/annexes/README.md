@@ -541,6 +541,212 @@ Captures gelées du jeu, v1 contre v2 (`scripts/shots.mjs`, `BASE_URL=http://loc
 
 **Relecture de C5 (24 novembre 2026)** : v1 et v2 recapturées par le relecteur (`shots/c5-revue/`, non versionné, même script), prologue A à 6 000 ms et épilogue (libres) à 40 000 ms. Entre elles, le même jour : 5 pixels d'écart 1 au prologue A, identiques à l'octet à l'épilogue. Contre les captures du 2 novembre, v1 comme v2 : 98 184 pixels, écart 34, au prologue A ; 78 126 à 78 338 pixels, écart 23, à l'épilogue ; sur toute l'image, des contours décalés d'une fraction de pixel. L'écart vient de l'environnement, pas de C5 : Chrome a été mis à jour entre les deux dates (dossier de la version 158.0.8127.38 installé le 23 novembre). Les captures de `shots/c5/` ne servent donc de référence à aucune comparaison ultérieure : C6 et les suivantes capturent la v1 et la v2 dans la même séance (spec §1, « Gel des captures »).
 
+## Lot 3 : sonde de lisibilité (porte de décision 3.0, tâche S0)
+
+Mesure du 28 octobre 2026, avant tout changement des cartes (spec du lot 3, §1 « 3.0 » et §4 ; plan du lot 3a, tâche S0). Fichiers : `2026-10-28-sonde-lisibilite.json` (le relevé écrit par le script, critère appliqué) et les 26 captures du dossier `2026-10-28-sonde-lisibilite/` (JPEG de 10 à 35 ko).
+
+### Ce que c'est
+
+La route de développement `?sonde=1` (`src/main.js` ; `src/gfx/sonde.js`, `src/gfx/sondeScene.js`) monte la carte actuelle d'une mission, sans PNJ, place l'œil au poste prévu par la spec, lui donne le profil de la mission (plans proche et lointain, brume, soleil) et le zoom de la lunette. Elle pose les modèles imposés de la spec §3 côte à côte sous le point regardé, tournés vers le poste : sans teinte, à leur hauteur d'ajustement exacte (`fitHeight` de leur pool, sans la variation `heightVar` du jeu : 1,85 m pour les pools des cibles et des gardes, 1,8 m pour celui des civils, où sont Mira et Verne), dans leur pose Idle, sans ombre en Moyen ni en Bas (le rôle d'ombre « civil » des cibles de M2 à M6, spec §2 e). Les cibles restent sur la zone d'apparition actuelle (spec §1 : « les modèles imposés posés sur la zone actuelle ») : seul l'œil recule.
+
+Chaque personnage est mesuré par un rendu d'identification : lui seul, en blanc uni sur noir, sans brume, dans une cible de rendu de la taille du tampon de dessin. Ce sont donc des pixels réellement rendus : en Bas, le tampon fait 1 440 × 810 pour un écran de 1 920 × 1 080, et c'est sur eux que porte le critère de la spec §4. Silhouette : hauteur du masque. Tête : ce qui dépasse au-dessus du bas de ses zones de tir (crâne et bas du visage, `src/shot/hitzones.js`), cheveux et casque compris. Buste : largeur du masque entre les hanches et le bas de la tête, bras compris (le « torse (largeur) » du rapport M3). Les cheveux et les cils des GLB, transparents à opacité nulle et invisibles en jeu, n'entrent pas dans le masque.
+
+`scripts/capture-mission.mjs` (cible `sonde`) ouvre un Chrome neuf par capture (SwiftShader, hasard à graine, écran émulé de 1 920 × 1 080 : sans interface, `--window-size=1920,1080` ne laisse à la page que 1 904 × 985), garde le carré de 838 px qui contient le cercle de la lunette, en JPEG de qualité 85, relève les mesures de la page et applique le critère (`scripts/sonde.mjs`). Le même code redonne les mêmes octets : trois passes pour les postes de 155, 138 et 430 m, deux pour celui de 250 m.
+
+Rendu interrompu : une passe relancée le 28 octobre 2026 sur une machine saturée a perdu le contexte WebGL de deux pages. Le jeu y affichait son écran « LE RENDU A ÉTÉ INTERROMPU », que le script a capturé et versé dans l'annexe sans erreur, à la place de `sonde-250m-x8-bas.jpg` et `sonde-430m-x12-bas.jpg` (deux JPEG identiques de 37 718 octets ; les mesures, prises avant la perte, étaient justes). Ces deux images ont été remises à celles du commit. Depuis, chaque capture est gardée (`scripts/garde-rendu.mjs`) : l'état du rendu est lu dans la page juste avant et juste après elle. Un contexte WebGL perdu, l'écran du rendu interrompu affiché ou une page rechargée font refuser l'image, sans rien écrire, puis refaire la capture dans un Chrome neuf (trois essais en tout, 5 s entre deux). Une passe où une capture échoue malgré tout laisse l'annexe telle quelle. Vérifié dans Chrome en perdant le contexte pour de bon (`WEBGL_lose_context`) sur la page de `sonde-430m-x12-bas` : sans la garde, la capture redonne les 37 718 octets de l'incident ; avec elle, l'image est refusée, et le nouvel essai redonne l'image de l'annexe à l'octet près.
+
+Traçabilité : le relevé porte `267ca90 (modifié)`, car la passe de l'annexe a tourné sur l'arbre de travail de la tâche, avant son commit (`2f93e10`). Le code du jeu n'a pas changé depuis (`970b8ba` et `b89e97e` ne touchent qu'aux scripts de capture, à leurs tests et aux documents), et les passes refaites sur ces commits redonnent les images de l'annexe à l'octet près et ses mesures à l'identique. Sur `2f93e10`, la passe du rendu interrompu redonne les mesures des 26 captures et 24 de leurs images (les deux autres sont l'écran de l'incident). Ces deux-là ont été refaites depuis : `sonde-250m-x8-bas.jpg` sur `970b8ba` (relecture de S0), `sonde-430m-x12-bas.jpg` sur `b89e97e`, avec les cinq autres captures du poste de 430 m, verdict compris. Dossiers locaux, non versionnés : `shots/sonde-lisibilite/`, `shots/relecture-s0/`, `shots/s0-trace-b89e97e/`.
+
+```bash
+ANNEXE_SONDE=2026-10-28-sonde-lisibilite node scripts/capture-mission.mjs sonde-lisibilite sonde   # 26 captures, une dizaine de minutes
+node scripts/capture-mission.mjs essai sonde-430m                                                   # un seul poste
+MISSION=4 PARAMS='poste=0,37.5,428.5&regard=0,1.2,0&zoom=16&far=1700&brume=lin:150:1600&modele=mafia_henchman' node scripts/capture-mission.mjs essai sonde-libre
+```
+
+### Postes
+
+| Poste | Mission, carte actuelle | Œil | Point visé (le groupe dessous) | Plongée | Profil | Personnages, de gauche à droite | Signe compté | Zoom maximum de base |
+|---|---|---|---|---|---|---|---|---|
+| 155 m | M3, le port, de nuit | cabine de la grue G3 (-28 ; 41 ; 146) | centre de la zone (0 ; 1,345 ; -0,5), à 154,3 m | 14,9° | plans à 0,5 et 600 m, brume exponentielle 0,0035, soleil de la carte | Vosko (`gangster_man_01`), Mira (`mafia_woman_03`), à 1,4 m | buste | ×10 |
+| 138 m | M5, le convoi | crête, 20 m au-dessus de la route (30 ; 20,2 ; 129,36) | la route (0 ; 1,2 ; -4) | 7,9° | plans à 0,5 et 1 000 m, brume exponentielle 0,0016, couchant derrière à gauche, 13° au-dessus de l'horizon | Kessler (`mafia_boss`) | tête | ×12 |
+| 430 m | M4, la base, à midi | château d'eau (0 ; 37,5 ; 428,5) | centre du dépôt (0 ; 1,2 ; 0) | 4,8° | plans à 1 et 1 700 m, brume linéaire de 150 à 1 600 m, soleil vers (4, 60, 2) | Verne (`mafia_woman_02`), Halder (`mafia_henchman`), Rossi (`mafia_woman_01`), à 5 m | tête | ×20 |
+| 250 m | M4, haut du repli de 120 à 250 m | château d'eau (0 ; 37,5 ; 247,35) | centre du dépôt | 8,4° | celui de 430 m | les mêmes, à 2,5 m | tête | ×20 |
+
+Le signe compté est celui des critères de la spec (§2, 3c et 3d) : le buste en M3 (costume sombre contre t-shirt clair ; le chignon de Mira n'y fait que 8 px à ×10), la tête en M4 (casque de Halder, chignon de Verne) et en M5 (la casquette d'officier de Kessler, encore à poser). Zooms : ×8, ×12 et ×20, plus le zoom maximum de base de la mission (×10 en M3) ; Moyen et Bas.
+
+### Mesures
+
+Pixels rendus, dans l'ordre silhouette, tête (hauteur), buste (largeur) :
+
+155 m (M3)
+
+| Zoom | Qualité | Vosko : silhouette, tête, buste | Mira : silhouette, tête, buste |
+|---|---|---|---|
+| ×8 | Moyen | 96, 15, 30 | 92, 13, 25 |
+| ×8 | Bas | 72, 11, 22 | 70, 11, 18 |
+| ×10 | Moyen | 120, 18, 37 | 116, 17, 31 |
+| ×10 | Bas | 90, 14, 28 | 87, 13, 23 |
+| ×12 | Moyen | 145, 22, 46 | 140, 21, 37 |
+| ×12 | Bas | 108, 17, 34 | 104, 15, 28 |
+| ×20 | Moyen | 240, 36, 76 | 232, 34, 62 |
+| ×20 | Bas | 180, 27, 57 | 174, 26, 47 |
+
+138 m (M5)
+
+| Zoom | Qualité | Kessler : silhouette, tête, buste |
+|---|---|---|
+| ×8 | Moyen | 111, 20, 39 |
+| ×8 | Bas | 83, 14, 29 |
+| ×12 | Moyen | 166, 29, 59 |
+| ×12 | Bas | 125, 22, 45 |
+| ×20 | Moyen | 277, 49, 98 |
+| ×20 | Bas | 207, 36, 74 |
+
+430 m (M4)
+
+| Zoom | Qualité | Verne : silhouette, tête, buste | Halder : silhouette, tête, buste | Rossi : silhouette, tête, buste |
+|---|---|---|---|---|
+| ×8 | Moyen | 33, 4, 10 | 35, 6, 12 | 34, 5, 10 |
+| ×8 | Bas | 26, 4, 8 | 27, 5, 10 | 26, 3, 7 |
+| ×12 | Moyen | 51, 7, 15 | 53, 9, 19 | 52, 8, 14 |
+| ×12 | Bas | 38, 5, 11 | 40, 7, 14 | 39, 6, 11 |
+| ×20 | Moyen | 84, 11, 25 | 88, 15, 31 | 87, 13, 24 |
+| ×20 | Bas | 63, 9, 18 | 66, 11, 23 | 65, 10, 18 |
+
+250 m (repli de M4)
+
+| Zoom | Qualité | Verne : silhouette, tête, buste | Halder : silhouette, tête, buste | Rossi : silhouette, tête, buste |
+|---|---|---|---|---|
+| ×8 | Moyen | 58, 8, 17 | 60, 10, 21 | 60, 9, 17 |
+| ×8 | Bas | 43, 6, 13 | 45, 7, 16 | 44, 6, 12 |
+| ×12 | Moyen | 87, 12, 25 | 91, 16, 33 | 89, 13, 25 |
+| ×12 | Bas | 66, 9, 19 | 68, 11, 25 | 67, 10, 18 |
+| ×20 | Moyen | 146, 21, 42 | 152, 26, 54 | 149, 22, 42 |
+| ×20 | Bas | 109, 15, 31 | 114, 19, 41 | 112, 17, 32 |
+
+Mesure contre calcul : les silhouettes mesurées valent de 0,96 à 1,02 fois le calcul (`pixelsAttendus`, `src/gfx/sonde.js` : hauteur d'ajustement, plongée, champ vertical de 60 / zoom), sur les 26 captures. L'écart tient à la pose Idle et à l'arrondi au pixel : les calculs de la spec (86 px et 12,5 px à 430 m, 123 px à 155 m, 166 px à 138 m, en 1080p) se vérifient sur le vrai rendu.
+
+### Critère par défaut et décision (spec §4)
+
+Silhouette d'au moins 80 px et signe d'au moins 10 px, en Bas, au zoom maximum de base de la mission ; le plus petit des personnages décide :
+
+| Mission | Distance | Zoom maximum de base | Silhouette, en Bas | Signe, en Bas | Critère |
+|---|---|---|---|---|---|
+| M3 | 155 m | ×10 | 87 px (Mira) | buste : 23 px (Mira) | tient |
+| M5 | 138 m | ×12 | 125 px (Kessler) | tête : 22 px (Kessler) | tient |
+| M4 | 430 m | ×20 | 63 px (Verne) | tête : 9 px (Verne) | ne tient pas |
+| M4 | 250 m | ×20 | 109 px (Verne) | tête : 15 px (Verne) | tient |
+
+- **M4 passe au repli, à titre provisoire** (décision 11 de la spec, §4 : jusqu'à la réponse de Rayan, ou jusqu'à la fin de 3a s'il n'a pas répondu) : à 430 m, Verne (1,8 m, la plus petite des trois) ne fait que 63 px en Bas à ×20, et sa tête 9 px ; Halder et Rossi 66 et 65 px. Au haut de la fourchette, 250 m, le critère tient avec de la marge (109 px, tête 15 px). Le champ `decisionM4` du relevé est le verdict du critère par défaut, lu en pixels du tampon. Tranché depuis par Rayan, le même jour, après avoir regardé les deux captures : **M4 garde 430 m** (décision 11 de la spec, « fais le dur ») ; le repli est écarté.
+- **Pixels du tampon ou de l'écran** : c'est cette lecture qui tranche. Les mesures comptent les pixels du tampon de dessin (en Bas, 1 440 × 810, agrandi d'un tiers pour remplir l'écran de 1 920 × 1 080), comme le risque 2 de la spec (§5 : « environ 65 px réels en Bas ») ; les captures, elles, montrent l'écran. À l'écran, Verne fait environ 84 px à 430 m et sa tête 12 px : comptés ainsi, les pixels tiendraient le critère (en Moyen, où tampon et écran coïncident, 84 px et tête de 11 px). Les deux images à comparer, `sonde-430m-x20-bas.jpg` et `sonde-250m-x20-bas.jpg`, ont été envoyées à Rayan le 28 octobre 2026 avec cette explication.
+- Distance où le critère tiendrait encore au même zoom (la taille suit 1 / distance) : environ 340 m pour M4 à ×20, 169 m pour M3 à ×10, 216 m pour M5 à ×12. C'est la silhouette qui lâche la première en M4.
+- M3 et M5 tiennent à leur distance.
+
+### Ce que montrent les captures
+
+- **430 m** : à ×20, les trois officiers se distinguent à leur tenue, en Moyen comme en Bas : tailleur bleu nuit (Verne), armure noire et casque (Halder), chemise blanche (Rossi). Leurs têtes ne sont plus que des taches de 9 à 15 px : le chignon de Verne ne se lit pas. À ×8 et ×12, ce sont trois silhouettes de 26 à 53 px. Le critère de la spec (silhouette et tête) est plus sévère que ce que l'œil reconnaît à la tenue : `sonde-430m-x20-bas.jpg` et `sonde-250m-x20-bas.jpg` sont les deux images à comparer pour revenir, ou non, sur la décision.
+- **155 m**, de nuit : la taille suffit, mais le costume sombre de Vosko se perd sur le quai sombre, quand le t-shirt clair de Mira se voit. C'est le risque 3 de la spec (nuit illisible sans marqueur) : 3c devra éclairer la zone.
+- **138 m** : Kessler se lit à tous les zooms. Il est ici debout sur la route ; assis dans la jeep (3d), seule sa partie haute dépassera.
+- **Les cartes d'aujourd'hui** : leur sol s'arrête à 100 m du centre en M3 et M4, à 150 m en M5 ; au-delà, la couleur du fond (bandes unies en haut et en bas des captures de M4 à ×8 et ×12). Sur la ligne de visée de M4, les piliers et la plateforme de l'ancienne tour de garde restent dans le champ, d'où l'écart entre les officiers (5 m, puis 2,5 m à 250 m, où le carré de la lunette ne couvre que 5 m de part et d'autre du point visé à ×20). En M5, l'ancien promontoire du tireur, 30 m devant la route, cacherait Kessler depuis un œil dans l'axe : l'œil est décalé de 30 m le long de la route (visée à 78° de la route). 3c et 3d refont ces cartes.
+
+## Lot 3 : socle vérifié (tâche A9)
+
+Vérifications du 24 novembre 2026, toutes les tâches du socle faites (S0, A1 à A8 et leurs relectures, K0), sur `153696b`. Elles répondent aux critères de fin de 3a (spec du lot 3, §2, « Critères de fin 3a ») et à la tâche A9 du plan du lot 3a.
+
+### Mémoire et performance (`2026-11-24-memtest-socle-lot3.json`, `2026-11-24-memtest-socle-lot3-bas.json`)
+
+```bash
+node scripts/memtest.mjs --check --qualite=moyen --comparer=2026-10-09-memtest-apres-lot2.json --annexe=2026-11-24-memtest-socle-lot3.json
+node scripts/memtest.mjs --check --qualite=bas --comparer=2026-10-09-memtest-apres-lot2-bas.json --annexe=2026-11-24-memtest-socle-lot3-bas.json
+```
+
+SwiftShader, arbre propre (`153696b` dans les annexes : les mesures précèdent tout changement de la tâche A9), une mesure de chaque, finie du premier essai (216 s et 227 s). Les cinq seuils du lot 1 sont tenus en Moyen et en Bas, et M6 reste à ±3 % du lot 2 :
+
+| | Fin du lot 2, Moyen | Socle, Moyen | Fin du lot 2, Bas | Socle, Bas |
+|---|---|---|---|---|
+| Menu de départ : géométries, textures, programmes, appels, triangles | 409, 3, 5, 540, 10 506 | identique à l'unité | 409, 3, 5, 540, 10 506 | identique à l'unité |
+| M6 à la vue de départ : appels, triangles | 294, 1 422 955 | 289 (-1,7 %), 1 390 854 (-2,3 %) | 290, 1 330 361 | 285 (-1,7 %), 1 298 260 (-2,4 %) |
+| Retour de campagne (`menu-campagne`) : géométries, textures, programmes | 447, 32, 31 | 447, 32, 39 | 447, 32, 19 | 447, 32, 27 |
+| Relances de M6, arènes PvP | Δ = 0 | Δ = 0 | Δ = 0 | Δ = 0 |
+| Arène PvP : géométries, textures, programmes, appels, triangles | 122, 357, 34, 445, 2 748 345 | 122, 357, 42, 445, 2 748 345 | 122, 357, 22, 445, 2 748 345 | 122, 357, 30, 445, 2 748 345 |
+| Fin de partie (`menu-final`) | 447, 32, 34 | 447, 32, 42 | 447, 32, 22 | 447, 32, 30 |
+| Tas JS à `M6-10`, puis à `menu-final` (indicatif) | 56 Mo, 52 Mo | 50 Mo, 47 Mo | 56 Mo, 52 Mo | 50 Mo, 47 Mo |
+
+Vues de départ des missions, appels et triangles :
+
+| Mission | Lot 2, Moyen | Socle, Moyen | Lot 2, Bas | Socle, Bas |
+|---|---|---|---|---|
+| M1 | 608, 386 303 | 607, 365 940 | 599, 289 249 | 596, 264 710 |
+| M2 | 382, 642 205 | 361, 550 293 | 364, 448 097 | 357, 457 699 |
+| M3 | 156, 606 084 | 142, 560 526 | 139, 400 884 | 136, 421 635 |
+| M4 | 212, 855 771 | 177, 414 211 | 186, 553 517 | 169, 368 707 |
+| M5 | 297, 486 082 | 279, 387 260 | 280, 245 961 | 271, 202 072 |
+| M6 | 294, 1 422 955 | 289, 1 390 854 | 290, 1 330 361 | 285, 1 298 260 |
+
+- **Hors des missions, seuls les programmes changent** : le menu de départ est celui du lot 2 à l'unité près ; aux retours au menu et dans l'arène PvP, géométries, textures, appels et triangles aussi ; les programmes de shaders, gardés pour la session, sont 8 de plus dans les deux préréglages (les variantes des modèles que dessinent désormais les missions : 7 à la tâche A6, une de plus à la tâche A7).
+- **Les missions changent avec leurs visages, leurs marqueurs et leur hasard** : modèles imposés aux cibles et gardes de M4 en `mafia_boss` (A6), marqueurs retirés de M2 à M5 et ombre des cibles coupée en Moyen (A7), PNJ placés autrement en M2, M3 et M4 (chaque objet three tire quatre nombres au hasard pour son identifiant : les objets des marqueurs en moins décalent le hasard à graine). M4 perd ainsi plus de la moitié de ses triangles en Moyen (gardes en `mafia_boss`, plus légers, et ombres des cibles en moins) ; en Bas, sans aucune ombre de personnage, M2 et M3 en gagnent un peu (d'autres PNJ dans le champ). Mêmes nombres, à l'unité près, que la mesure de la tâche A7 (`shots/memtest-2026-11-24T12-35-31.json` et `…T12-39-04.json`, locaux) : la tâche A8 ne change aucune étape.
+- Garde : `tests/gfx/memtest.test.js`, « annexes : mesures versionnées du socle du lot 3 » (cinq seuils en Moyen et en Bas sur l'arbre commité, M6 à ±3 % du lot 2, menu de départ du lot 2 à l'unité près, retours au menu et PvP aux géométries, textures, appels et triangles du lot 2 ; témoins : la référence d'avant le lot 1, autre menu ; une arène qui garde une texture ; une étape absente).
+
+### Captures
+
+`QUALITE=moyen`, SwiftShader, `scripts/capture-mission.mjs` de `153696b` des deux côtés. Avant : le code du lot 2, `main` à `3cd328d` (la base de la branche), extrait par `git archive` hors du dépôt et servi par un second Vite (port 5191, `three` pris dans le `node_modules` du dépôt, cache à part, arrêté ensuite) ; après : la branche. Dossiers locaux `shots/a9-lot2/` et `shots/a9-final/`, non versionnés ; empreintes SHA-256 (16 premiers caractères) :
+
+| Vue | Lot 2 | Socle | Comparaison |
+|---|---|---|---|
+| menu | `8002ed31843e8eba` | `8002ed31843e8eba` | identiques à l'octet |
+| M1 | `5307c86dfe74a937` | `94d76d74b4eebadd` | à l'œil : la fiche, les civils |
+| M2 | `da2efa9978ecd4de` | `d9bdfb44900bd3fa` | à l'œil : la fiche, les marqueurs, les PNJ |
+| M3 | `1ed617aa2bb65bb9` | `98e1134dd5acf35b` | à l'œil : la fiche, le marqueur, les PNJ |
+| M4 | `5d5f83c8a0fd3081` | `d5f09b08fdbd3681` | à l'œil : la fiche, les marqueurs, les PNJ et leurs ombres |
+| M5 | `9b69c96e54bf74cf` | `b96a66748d6aec3b` | à l'œil : la fiche seule |
+| M6 | `002daa8df482e821` | `a5da478f4de9fa85` | à l'œil : la fiche, la foule |
+
+- **Menu identique à l'octet près au lot 2**, capturé le même jour. Contre les captures du lot 2 faites avant le 24 novembre 2026 (`shots/l8-moyen/`, `shots/t8-lot2/`, `shots/lot3-a5-final/` : `4c10cd8c7b1aa076`), 1 386 pixels diffèrent, tous sur le lissage des textes et des cadres des boutons du menu : la machine est passée sous Windows 11 entre-temps (Chrome et rendu des polices), le décor 3D est identique au pixel près ; le code du lot 2, capturé aujourd'hui, donne le menu du socle. Les comparaisons à l'octet se font donc entre captures d'un même jour.
+- **M1 à M6, chaque image regardée** (planches côte à côte, avant et après, et masque des pixels qui diffèrent) : dans les six missions, les pixels qui diffèrent sont tous sur la fiche ou sur les personnages (silhouettes, ombres, marqueurs), et le décor est identique au pixel près hors d'eux ; changent la fiche des cibles en haut à gauche (« DOSSIER 0n », qui remplace en M6 l'encadré « CIBLE À IDENTIFIER »), les marqueurs rouges (gardés en M1 seulement), les visages et les places des PNJ (casting de A6, hasard décalé), les gardes de M4 en armure sable (`mafia_boss`) et, en plein jour en M4, l'ombre des cibles. M5 ne change que par sa fiche : le convoi n'est pas encore dans le champ.
+- **Socle contre la fin de la tâche A8** (`shots/a8-final/`, même jour) : menu, vues de départ de M1 à M6, lunette ouverte en M2 et M4 et tir visé en M2 et M4 (`VISER=cible`) identiques à l'octet près. Le tir droit devant (sans `VISER`), capturé en plus, touche le parasol de la place en M2 (31 m, un garde alerté) et le sol de l'aire de M4 (34 m).
+- **Retours au menu** (`retour1`, `retour3`, `retour6` : trois tirs manqués, pause, MENU) : de 12 à 33 objets hors de la carte avant le retour (PNJ, cadenas, marques, gerbes, sillage), aucun au menu (`{"fond":"87a0b0","horsCarte":[]}`), qui propose COMMENCER, REPRENDRE : MISSION 3 et REPRENDRE : MISSION 6.
+
+### Parcours réels (`scripts/verif-mission.mjs`)
+
+`node scripts/verif-mission.mjs` (sans argument : les 19 scénarios), sur la carte graphique, contre le Vite du port 5173 : **19 verts** en une passe, dont `tete` (M2 debout et accroupie, M6 assis : HEADSHOT), `culasse` (revenue 1,205 s après le coup, à l'horloge de la mission), `occlusion`, `son`, `cadenas`, `convoi`, `civil-echap` et les scénarios de l'aide. Le socle n'en ajoute aucun : ses briques de la tâche A8 (sorties, réaction, fenêtres, radio, fin différée) ne servent encore à aucune mission ; elles sont vérifiées par leurs tests et par les essais dans le vrai jeu de la tâche A8 (spec, précisions de A8).
+
+`difficulte` (8 essais par mesure ; rapport sans seuil, qui ne rougit que si la mesure échoue) :
+
+| Mesure | Tête | Torse | Membre | Manqué | Autre PNJ |
+|---|---|---|---|---|---|
+| Au repos, visée au crâne, cible menée | 8 | 0 | 0 | 0 | 0 |
+| Stress plein (lunette tenue 14 s), même visée | 2 | 2 | 0 | 4 | 0 |
+| En fuite, visée au torse sans la mener | 6 | 1 | 0 | 1 | 0 |
+| En fuite, visée au torse en la menant | 1 | 7 | 0 | 0 | 0 |
+
+- **La cible en fuite qu'on ne mène pas est désormais touchée** (7 sur 8, contre 0 sur 62 au lot 2) : la balle réelle (tâche A4) vole 0,04 s à 31 m au lieu des 0,45 s fixes d'avant, et la cible n'y parcourt que 19 cm au lieu de 2,2 m. À 430 m (M4, sous-lot 3c), le vol durera 0,54 s et mener redeviendra nécessaire. Le tir au torse d'une cible qui court prend souvent la tête, comme au lot 2 (8 têtes sur 60 touches menées).
+- Huit essais ne donnent qu'une tendance : la passe de 64 essais du lot 2 reste la mesure des proportions, à refaire sur les longues distances (plan de 3c, tâche 3c.14).
+
+### Fiche des cibles et lentille de la lunette (relecture de A7)
+
+Mesure de la limite relevée à la relecture de A7 : `#target-dossier` (`index.html` : en haut à gauche, à 24 px du bord et 90 px du haut, largeur `clamp(176px, 16vw, 240px)`) contre le bord noir de la lunette ouverte (`drawScope`, `src/scope.js` : cercle de rayon 1,02 × R au centre de l'écran, R = 0,38 × min(W, H), soit le bord gauche de la lentille à W / 2 - 0,38 × 1,02 × min(W, H) du bord gauche). Chrome sans interface (carte graphique), la mission montée et sa fiche affichée, la fenêtre émulée (`Emulation.setDeviceMetricsOverride`) à dix tailles courantes, puis de 400 à 1 600 px de haut par pas de 10 px dans quatre formats ; à chaque taille, le rectangle de la fiche lu dans la page (`getBoundingClientRect`) : elle touche quand son point le plus proche du centre est à moins de 1,02 × R. Script jetable, hors du dépôt.
+
+| Fenêtre | Fiche de M4 (trois entrées) : largeur × hauteur | Bord de la lentille | Marge (négative : dans la lentille) |
+|---|---|---|---|
+| 800 × 600 | 176 × 265 | 167 px | -33 px |
+| 1 024 × 768 | 176 × 265 | 214 px | 16 px |
+| 1 280 × 1 024 | 205 × 236 | 243 px | 55 px |
+| 1 280 × 720 | 205 × 236 | 361 px | 134 px |
+| 1 366 × 768 | 219 × 236 | 385 px | 147 px |
+| 1 920 × 1 080 | 240 × 236 | 541 px | 310 px |
+
+| Format | Plus grande fenêtre où la fiche de M4 touche | M2 (deux entrées) | M3 (deux entrées) |
+|---|---|---|---|
+| 16:9 | aucune (de 711 × 400 à 2 844 × 1 600) | aucune | aucune |
+| 16:10 | 768 × 480 | 768 × 480 | 768 × 480 |
+| 4:3 | 947 × 710 | 907 × 680 | 920 × 690 |
+| 5:4 | 1 025 × 820 | 938 × 750 | 950 × 760 |
+
+- Au-delà de chacune de ces fenêtres, la fiche ne touche plus la lentille, à aucune taille de la série. Le commentaire d'`index.html` (« dans la marge noire de la lunette jusqu'en 4:3 ») vaut donc à partir de 960 × 720 en 4:3 (1 024 × 768 : 16 px de marge) ; en 800 × 600, la fiche de M4 entre de 33 px dans la lentille, celles de M2 et M3 de 30 et 32 px.
+- **En 16:9, « aucune » ne vaut que dans la série** (de 400 à 1 600 px de haut). Par le calcul : à 176 px de large, le bord droit de la fiche est à 200 px du bord gauche (24 + 176), et elle couvre la hauteur du centre de l'écran ; le bord de la lentille est à W / 2 - 0,3876 × H, soit 0,501 × H en 16:9. À 711 × 400, il reste 0,46 px de marge ; sous 400 px de haut (709 × 399 : -0,15 px), la fiche toucherait aussi en 16:9.
+- **Lignes coupées** : à 176 px de large (fenêtres de moins de 1 100 px) et jusqu'à 200 px environ, des lignes passent sur deux, dans tous les formats : les signes de M4 (« TAILLEUR BLEU NUIT », « CHEMISE BLANCHE ») jusqu'à 1 248 px de large, les noms des frères de M2 (« LUC SANCTECHAIR », « MARC SANCTECHAIR ») jusqu'à 1 216 px, « CHEVEUX PLAQUÉS » de M3 jusqu'à 1 120 px. Dès 1 280 px de large (205 px de fiche), aucune.
+- Non bloquant (les fenêtres de jeu courantes, 1 280 × 720 et au-delà, n'ont ni contact ni ligne coupée) ; reste connu de `docs/superpowers/REPRISE.md`.
+
 ## Lot 5 : paquet Electron (tâche E2)
 
 Le jeu n'avait jamais été empaqueté (spec du lot 5, §0.4). Réglages de `package.json`, gardés par `tests/paquet.test.js` :
