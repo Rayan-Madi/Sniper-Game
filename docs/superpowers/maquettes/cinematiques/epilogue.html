@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Épilogue — Le silence</title>
+<title>Épilogue · Le silence</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  /* ÉPILOGUE — « Le silence ». Miroir du prologue : le même mur (le tableau de chasse), le même téléphone,
+  /* ÉPILOGUE · « Le silence ». Miroir du prologue : le même mur (le tableau de chasse), le même téléphone,
      la même photo. Vue subjective de Viktor (POV) en 2,5D. La fin s'apaise : moins de glitchs, lumière du matin. */
   .epi { --amb: #f2b36b; --amb2: #ffd9a0; --red: #d42a2a; --ink: #211c18; --wh: #f1f4ea; }
   .epi .bg { background: #050608; }
@@ -25,7 +25,7 @@
   .epi .hud b { font-weight: normal; animation: k-blink 1.4s steps(2) infinite; }
   .epi.k-reduced .hud b { animation: none; }   /* effets atténués : voyant allumé fixe */
 
-  /* ════════ PLAN A — le tableau de chasse, vu par Viktor (même mur qu'au prologue) ════════ */
+  /* ════════ PLAN A · le tableau de chasse, vu par Viktor (même mur qu'au prologue) ════════ */
   .epi #povA { z-index: 1; background: #070707; transition: opacity 1.1s, transform 1.5s cubic-bezier(.65,0,.35,1), filter 1s; }
   .epi #povA.on { opacity: 1; }
   .epi #povA.dof { filter: blur(.45cqw) brightness(.42) saturate(.8); }
@@ -81,7 +81,7 @@
   .epi .map { position: absolute; background: #d7d2c2; box-shadow: .2cqw .5cqw .9cqw rgba(0,0,0,.5); }
   .epi .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .epi .strs { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible; pointer-events: none; }
-  .epi .strs line { stroke: #d42a2a; stroke-width: .17; filter: drop-shadow(.1px .2px .15px rgba(0,0,0,.6)); }
+  .epi .strs path { fill: none; stroke: #d42a2a; stroke-width: .17; filter: drop-shadow(.1px .2px .15px rgba(0,0,0,.6)); }
   .epi .lampfg { position: absolute; left: -9cqw; top: -11cqw; width: 30cqw; height: 21cqw; border-radius: 0 0 50% 50%; z-index: 5;
       background: radial-gradient(ellipse at 62% 96%, #6b4a26 0%, #1a120a 40%, #050403 75%); filter: blur(1.1cqw); }
   .epi .dofr { position: absolute; top: 0; bottom: 0; right: 0; width: 30cqw; z-index: 4; pointer-events: none;
@@ -95,7 +95,7 @@
   .epi .mhand { position: absolute; left: 0; top: 0; width: 16cqw; height: 34cqw; transform-origin: 1.2cqw .6cqw; opacity: 0;
       transform: translate(calc(var(--ax) + 14cqw), calc(var(--ay) + 52cqw)) rotate(-14deg); }
   .epi .mhand.on { opacity: 1; animation: epi-mark 2.6s forwards; }
-  .epi .mhand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(.8cqw 1.2cqw 1cqw rgba(0,0,0,.55)); }
+  .epi .mhand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   @keyframes epi-mark {
     0%   { transform: translate(calc(var(--ax) + 14cqw), calc(var(--ay) + 52cqw)) rotate(-14deg); animation-timing-function: cubic-bezier(.2,.7,.3,1) }
     27%  { transform: translate(calc(var(--ax) - .3cqw), calc(var(--ay) - .6cqw)) rotate(-4deg); animation-timing-function: ease-in }
@@ -243,7 +243,7 @@
   .epi .ship.go .vs { transform: translateX(-24px); }
   .epi .ship .shc { position: absolute; left: .8cqw; top: .5cqw; font: bold 1.1cqw 'Courier New', monospace; letter-spacing: .14em; color: #2a2e2a; }
 
-  /* ════════ PLAN C — l'étagère, le cadre, le matin ════════ */
+  /* ════════ PLAN C · l'étagère, le cadre, le matin ════════ */
   .epi #povB { z-index: 2; transform: translateX(62cqw); filter: blur(1.2cqw) brightness(.45);
       transition: transform 1.5s cubic-bezier(.65,0,.35,1), opacity .8s, filter 1.2s .3s; }
   .epi #povB.on { opacity: 1; transform: none; filter: none; }
@@ -305,6 +305,131 @@
   .epi .title .t1 { color: var(--amb); letter-spacing: .7em; padding-left: .7em; }
   .epi .title .ln { background: linear-gradient(90deg, transparent, var(--amb) 25%, #f6e2b4 50%, var(--amb) 75%, transparent); }
   .epi .title .t2 { color: #f6efe2; letter-spacing: .6em; padding-left: .6em; }
+
+  /* ══ v2 (cinématiques v2, spec §3.4 « Épilogue », tâche C9) ══ */
+  /* ★ le signal se tait : chaque palier de calm() pose sa classe sur #st (calm1 à 0,6, calm2 à 0,4, calm3 à 0, le
+     soleil) ; le signal du kit (lignes, grain, bande) baisse en fondus de 3 s, le scintillement s'arrête au deuxième
+     palier : FIN devient l'image la plus nette du jeu. Sous les paliers, le grain ne monte plus avec les glitchs (déjà
+     affaiblis par calm()) : ses seuls changements sont ces fondus */
+  .st.epi.calm1 .scan, .st.epi.calm1 .grain, .st.epi.calm1 .track { transition: opacity 3s ease-in-out; }
+  .st.epi.calm1 .scan { opacity: .75; } .st.epi.calm1 .grain { opacity: .07; } .st.epi.calm1 .track { opacity: .7; }
+  .st.epi.calm2 .scan { opacity: .5; } .st.epi.calm2 .grain { opacity: .05; } .st.epi.calm2 .track { opacity: .4; }
+  .st.epi.calm3 .scan { opacity: .2; } .st.epi.calm3 .grain { opacity: .03; } .st.epi.calm3 .track { opacity: 0; }
+  .st.epi.calm2 .flick { animation: none; }
+
+  /* la caméra d'épaule du plan A en deux moitiés (epi-hhd : la moitié d'epi-hh à chaque pas, mêmes temps) ; ensemble,
+     le tremblé de la v1. Celle du dedans s'arrête à « C'est fini » (pose, E2) : il passe à mi-amplitude ; les deux au
+     panoramique (plan sorti). Celle du plan C s'arrête au soleil */
+  .epi .hh.demi, .epi .hh2 { animation: epi-hhd 7s ease-in-out infinite; }
+  .epi .hh2 { position: absolute; inset: 0; }
+  @keyframes epi-hhd { 0%,100% { transform: translate(0,0) rotate(0) } 22% { transform: translate(.15cqw,-.09cqw) rotate(.11deg) }
+      48% { transform: translate(-.06cqw,.12cqw) rotate(-.08deg) } 74% { transform: translate(-.15cqw,-.05cqw) rotate(.09deg) } }
+  .epi.k-reduced .hh.demi, .epi.k-reduced .hh2 { animation: none; }   /* effets atténués : caméra posée */
+  .epi #povA.pose .hh2, .epi #povA.pan .hh.demi, .epi #povA.pan .hh2, .epi #povB.sun .hh { animation-play-state: paused; }
+  /* la poussière du matin ne tourne qu'au soleil : avant, son plan est invisible (elle tenait 26 animations tout du
+     long, spec §3.6) */
+  .epi .dust i { animation-play-state: paused; }
+  .epi #povB.sun .dust i { animation-play-state: running; }
+
+  /* E1-E2 : le mur a vécu. Vieux trous de punaises, groupés là où des notes ont été piquées et repiquées (tirés par
+     leur graine), auréole de café, coins arrachés restés sous leur punaise, fiches jaunies (fibre commune du papier sur
+     un dégradé plus jaune, bords roussis) ; fils détendus (path en courbe, plus haut). De près, le « ? » montre la
+     traque : « ? » gommés, cercle repassé, anciens trous */
+  .epi .trous { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .epi .trous > circle { fill: #170e07; stroke: rgba(255,222,170,.18); stroke-width: .07; }
+  .epi .coin { position: absolute; width: 2.6cqw; height: 2.2cqw; transform: rotate(var(--r)); }
+  .epi .coin b { position: absolute; inset: 0; background: linear-gradient(160deg, #e2d6b6, #c9bb95);
+      clip-path: polygon(0 0, 100% 0, 88% 22%, 96% 38%, 70% 52%, 58% 80%, 34% 74%, 20% 100%, 0 92%); }
+  .epi .fc { background: var(--k-papier) 0 0 / 18cqw 18cqw, linear-gradient(180deg, #e8dcbb, #d0c19b);
+      box-shadow: inset 0 0 1.1cqw rgba(150,110,40,.3), .3cqw .6cqw 1cqw rgba(0,0,0,.55); }
+  .epi .fc .vieux { position: absolute; inset: 0; pointer-events: none; }
+  .epi .fc .vieux i { position: absolute; width: .34cqw; height: .34cqw; margin: -.17cqw 0 0 -.17cqw; border-radius: 50%;
+      background: #241509; box-shadow: 0 0 0 .07cqw rgba(255,244,220,.4); }
+
+  /* E3 : l'encre fraîche brille (un trait clair sur chaque trait de la croix, tracé avec lui) puis sèche en 1,5 s
+     (K.anim) ; chaque brillant est un svg à part, voisin de la croix (calque composé : son fondu ne repeint pas le mur) ; l'ombre de la main est une copie noire et floue de la main (le drop-shadow de la v1), qui se colle au
+     liège pendant les deux traits : epi-ombre suit epi-mark pas à pas (mêmes clés, mêmes courbes, même durée) */
+  .epi .fc svg.mouil { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; will-change: opacity; }
+  .epi .fc svg.mouil path { fill: none; stroke: #ffb0a6; stroke-opacity: .75; stroke-linecap: round; opacity: 0; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+  .epi .xq.on ~ svg.mouil .s1 { animation: epi-ink .57s linear .78s forwards; }
+  .epi .xq.on ~ svg.mouil .s2 { animation: epi-ink .57s linear 1.56s forwards; }
+  .epi .mhand .omb { filter: brightness(0) blur(.5cqw); opacity: .55; transform: translate(.8cqw, 1.2cqw); }
+  .epi .mhand.on .omb { animation: epi-ombre 2.6s forwards; }
+  @keyframes epi-ombre {
+    0%   { transform: translate(.84cqw, 1.26cqw); opacity: .55; animation-timing-function: cubic-bezier(.2,.7,.3,1) }
+    27%  { transform: translate(.3cqw, .45cqw); opacity: .62; animation-timing-function: ease-in }
+    30%  { transform: translate(.16cqw, .24cqw); opacity: .7; animation-timing-function: linear }
+    52%  { transform: translate(.16cqw, .24cqw); opacity: .7; animation-timing-function: ease-in-out }
+    56%  { transform: translate(.34cqw, .5cqw); opacity: .64; animation-timing-function: ease-in-out }
+    60%  { transform: translate(.16cqw, .24cqw); opacity: .7; animation-timing-function: linear }
+    82%  { transform: translate(.16cqw, .24cqw); opacity: .7; animation-timing-function: ease-out }
+    100% { transform: translate(.8cqw, 1.2cqw); opacity: .55 } }
+
+  /* E4-E5 : quand le mur se floute, chaque punaise éclot en bokeh (un disque par punaise, posé par le script, dans le
+     plan flouté qui l'adoucit ; un seul calque qui paraît, en 1 s comme le flou) ; la batterie en ambre ; la trace de
+     la voix (comme au prologue B, plate en atténué) ; la lumière de l'écran sur le gant (écran froid), qui gonfle à
+     chaque vibration : seul signe de la vibration qui reste en atténué, lent, une fois par vibreur */
+  .epi .bokeh { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 1s; }
+  .epi #povA.dof .bokeh { opacity: 1; }
+  .epi .bokeh i { position: absolute; width: 3.6cqw; height: 3.6cqw; margin: -1.8cqw 0 0 -1.8cqw; border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,170,150,.95) 0, rgba(255,110,95,.6) 34%, rgba(255,110,95,0) 70%); }
+  .epi .bokeh i.y { background: radial-gradient(circle, rgba(255,236,160,.95) 0, rgba(240,190,60,.6) 34%, rgba(240,190,60,0) 70%); }
+  .epi .bokeh i.w { background: radial-gradient(circle, rgba(250,250,255,.9) 0, rgba(200,206,220,.55) 34%, rgba(200,206,220,0) 70%); }
+  .epi .p-ic b { border-color: #f2b36b; background: linear-gradient(90deg, #f2b36b 0 22%, transparent 22%); }
+  .epi .radio .osc { position: relative; width: 6cqw; height: 1.5cqw; overflow: hidden; }
+  .epi .radio .osc .w { position: absolute; left: 0; top: 0; bottom: 0; width: 400%; opacity: 0; transition: opacity .15s; }
+  .epi .radio .osc .w svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .epi .radio .osc .w path { fill: none; stroke: var(--amb); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .epi .radio .osc .plat { position: absolute; left: 0; right: 0; top: 50%; height: 1px; margin-top: -.5px; background: var(--amb); transition: opacity .15s; }
+  .epi .radio.talk .osc .w { opacity: 1; animation: epi-osc 2.4s linear infinite; }
+  .epi .radio.talk .osc .plat { opacity: 0; }
+  @keyframes epi-osc { to { transform: translateX(-75%) } }
+  .epi.k-reduced .radio.talk .osc .w { animation: none; opacity: 0; }   /* effets atténués : la trace reste plate */
+  .epi.k-reduced .radio.talk .osc .plat { opacity: 1; }
+  .epi .lueur { position: absolute; left: -1cqw; top: -6cqw; width: 36cqw; height: 54cqw; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  .epi .rig.on .lueur { opacity: 1; }
+  .epi .rig.on.down .lueur { opacity: 0; }
+  .epi .lueur i { position: absolute; inset: 0; border-radius: 50%; opacity: .85; will-change: transform, opacity;
+      background: radial-gradient(closest-side, rgba(157,184,255,.2), rgba(157,184,255,.14) 55%, rgba(157,184,255,0)); }
+
+  /* E6 : Ken Burns sur la photo du policier (K.anim, vers son visage ; fixe en atténué, cadrée d'emblée), dans son cadre
+     qui coupe ; calque à part (will-change) : l'ombre portée de la coupure n'est pas refiltrée à chaque image. Le journal
+     plié ; après le cercle de la v1, un soulignement puis une flèche au marqueur, sans mot */
+  .epi #clip1 .pp svg { transform-origin: 50% 33%; will-change: transform; }
+  .epi .paper .pli { position: absolute; left: 0; right: 0; top: 47%; height: 2.4cqw; margin-top: -1.2cqw; pointer-events: none; z-index: 1;
+      background: linear-gradient(180deg, rgba(60,45,30,0), rgba(60,45,30,.16) 46%, rgba(255,250,238,.34) 52%, rgba(60,45,30,.1) 58%, rgba(60,45,30,0)); }
+  .epi .annot { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; will-change: transform; }
+  .epi .annot path { fill: none; stroke: #cf1b22; stroke-width: .26; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+
+  /* E7, libres : le ciel de la photo se réchauffe en 3 s (aube, lumière nommée). Enfermés : le chariot de l'imprimante
+     suit la ligne clé, signe après signe (temps vrai), puis s'efface ; une brume sur la mer, sur le navire qui part */
+  .epi .pp2 .chaud { position: absolute; left: 0; right: 0; top: 0; height: 64.5%; pointer-events: none; opacity: 0; will-change: opacity;
+      background: linear-gradient(180deg, rgba(255,190,120,.55), rgba(255,214,150,.3) 60%, rgba(255,214,150,0)); }
+  .epi .lst .chariot { position: absolute; left: 0; top: .3cqw; width: .75cqw; height: 1.9cqw; border-radius: .12cqw; opacity: 0; will-change: transform, opacity;
+      background: linear-gradient(90deg, #262a26, #50564f 45%, #262a26); box-shadow: 0 .15cqw .25cqw rgba(0,0,0,.35); }
+
+  /* E8-E9 : le compte à rebours à chiffres qui roulent (une colonne par chiffre ; celui qui change monte, 220 ms) ; le
+     cadre d'expiration, tracé au lieu de la bordure de la v1 (même couleur, même largeur), s'érode morceau par morceau
+     jusqu'à l'appel terminé */
+  .epi .p-exp b .rl { display: inline-block; height: 1.133em; overflow: hidden; vertical-align: top; }
+  .epi .p-exp b .rs { display: block; will-change: transform; }
+  .epi .p-exp b .rs i { display: block; font-style: normal; height: 1.133em; line-height: 1.133em; }
+  .epi .p-exp { border-color: transparent; }
+  .epi .p-exp .cadre { position: absolute; left: -.12cqw; top: -.12cqw; width: calc(100% + .24cqw); height: calc(100% + .24cqw); overflow: visible; pointer-events: none; }
+  .epi .p-exp .cadre path { fill: none; stroke: rgba(240,192,64,.45); stroke-width: 12; }
+
+  /* E10 : « ANTON » se dissout lettre par lettre (chacune s'efface en montant un peu ; un seul fondu en atténué) */
+  .epi .p-nm .lt { display: inline-block; white-space: pre; will-change: transform, opacity; }
+
+  /* E11-E12 : le verre du cadre attrape le soleil une fois (un reflet qui le traverse, coupé au verre ; jamais en
+     atténué) ; les longues ombres du matin (fondu avec le soleil, après que le cadre est posé) ; les carreaux de lumière
+     dérivent de 0,8 cqw (svg.lit entier, calque à part ; immobiles en atténué) */
+  .epi .eclat { position: absolute; left: 4.76%; top: 6.67%; width: 90.48%; height: 86.67%; overflow: hidden; pointer-events: none; }
+  .epi .eclat i { position: absolute; inset: 0; transform: translateX(-100%); will-change: transform;
+      background: linear-gradient(105deg, rgba(255,240,210,0) 38%, rgba(255,240,210,.34) 50%, rgba(255,240,210,0) 62%); }
+  .epi .ombres { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: 0; transition: opacity 4.5s 1.2s; will-change: opacity; }
+  .epi #povB.sun .ombres { opacity: 1; }
+  .epi .lit { will-change: transform; }
 </style>
 </head>
 <body>
@@ -393,10 +518,15 @@
 
       <!-- ════════ PLAN A : le tableau de chasse (POV) ════════ -->
       <div class="shot" id="povA">
-        <div class="hh">
+        <div class="hh demi"><div class="hh2">
           <div class="b3d">
             <div class="bdolly" id="bdolly">
               <div class="wall" id="wall">
+                <!-- v2 : le liège a vécu : vieux trous de punaises (posés par le script), une auréole de café -->
+                <svg class="trous" id="epi-trous" viewBox="0 0 92 46" preserveAspectRatio="none">
+                  <g id="epi-cafe"><circle cx="73.5" cy="41.6" r="2.3" fill="rgba(70,40,15,.07)" stroke="rgba(52,28,10,.5)" stroke-width=".24"/>
+                    <path d="M71.5 40.6 A2.1 2.1 0 0 1 75.4 40.8" fill="none" stroke="rgba(58,32,12,.22)" stroke-width=".18"/></g>
+                </svg>
                 <!-- le décor du prologue : plan, coupures, la photo -->
                 <div class="map" style="left:62cqw;top:4.5cqw;width:27.5cqw;height:22cqw;transform:rotate(1.4deg)">
                   <svg viewBox="0 0 275 245">
@@ -418,6 +548,9 @@
                 <div class="wclip" style="left:2cqw;top:2.5cqw;width:13cqw;transform:rotate(-2.5deg)"><i class="pin w"></i><h4>DISPARITIONS AU PORT : L'ENQUÊTE PIÉTINE</h4><div class="txt"></div></div>
                 <div class="wclip" style="left:61cqw;top:29.5cqw;width:15cqw;transform:rotate(2deg)"><i class="pin y"></i><h4>DOUBLE HOMICIDE : L'AFFAIRE CLASSÉE</h4><div class="txt" style="height:2.6cqw"></div><div class="ft">14 AVRIL 2026</div></div>
                 <div class="pola" style="left:79.5cqw;top:30cqw;width:9cqw;transform:rotate(5deg)"><i class="pin w"></i><svg viewBox="0 0 300 210" preserveAspectRatio="xMidYMid slice"><use href="#epi-fam"/></svg></div>
+                <!-- v2 : coins arrachés, restés sous leur punaise -->
+                <div class="coin" style="left:3.2cqw;top:16.6cqw;--r:-8deg"><b></b><i class="pin w"></i></div>
+                <div class="coin" style="left:55.4cqw;top:1.4cqw;--r:12deg"><b></b><i class="pin"></i></div>
 
                 <!-- les fiches : toutes barrées, sauf « ? » -->
                 <div class="fc" id="fMk" style="--x:10cqw;--y:30.3cqw;--w:9cqw;--r:-2deg"><i class="pin"></i><b class="mt">01</b>
@@ -452,29 +585,48 @@
                   <div class="nm">KESSLER</div><div class="rl">COLONEL</div></div>
                 <div class="fc" id="fQ" style="--x:40.5cqw;--y:.8cqw;--w:11cqw;--r:-1deg"><i class="pin"></i><i class="pin b"></i>
                   <i class="pin" style="left:-.2cqw;top:7.6cqw;margin-left:0"></i><i class="pin" style="left:auto;right:-.2cqw;top:7.6cqw;margin-left:0"></i><b class="mt">06</b>
+                  <!-- v2 : la traque, de près : anciens trous de la fiche épinglée, dépinglée, repiquée -->
+                  <span class="vieux"><i style="left:30%;top:1.4%"></i><i style="left:66%;top:1.8%"></i><i style="left:3.5%;top:38%"></i><i style="left:96%;top:56%"></i></span>
                   <div class="ph"><svg viewBox="0 0 80 100" preserveAspectRatio="xMidYMid slice">
                     <rect width="80" height="100" fill="#0b0b0d"/>
                     <path d="M40 22 C29 22 23 31 23 42 C23 51 27 58 32 61 L31 67 C17 70 7 78 5 90 L4 102 H76 L75 90 C73 78 63 70 49 67 L48 61 C53 58 57 51 57 42 C57 31 51 22 40 22 Z" fill="#1d1f25"/>
+                    <!-- v2 : des « ? » gommés, écrits puis effacés au fil de la traque -->
+                    <g fill="rgba(224,72,72,.17)">
+                      <text class="gomme" x="17" y="30" font-size="17" transform="rotate(-14 17 30)" style="font-family:Georgia,'Times New Roman',serif">?</text>
+                      <text class="gomme" x="64" y="38" font-size="14" transform="rotate(10 64 38)" style="font-family:Georgia,'Times New Roman',serif">?</text>
+                      <text class="gomme" x="58" y="86" font-size="12" transform="rotate(-6 58 86)" style="font-family:Georgia,'Times New Roman',serif">?</text>
+                    </g>
+                    <g fill="rgba(200,192,182,.07)"><ellipse cx="18" cy="25" rx="8" ry="5" transform="rotate(-20 18 25)"/><ellipse cx="64" cy="33" rx="7" ry="4.5" transform="rotate(14 64 33)"/></g>
                     <text x="40" y="58" text-anchor="middle" font-size="40" fill="#e04848" style="font-family:Georgia,'Times New Roman',serif">?</text>
+                    <!-- v2 : le cercle repassé, trois fois -->
+                    <g fill="none" stroke="#e04848" stroke-linecap="round">
+                      <ellipse class="repasse" cx="40" cy="44" rx="21" ry="25" stroke-width=".9" opacity=".75" transform="rotate(-4 40 44)"/>
+                      <ellipse class="repasse" cx="40.6" cy="43.4" rx="20.2" ry="24.4" stroke-width=".7" opacity=".55" transform="rotate(3 40 44)"/>
+                      <ellipse class="repasse" cx="39.4" cy="44.8" rx="21.8" ry="25.6" stroke-width=".6" opacity=".4" transform="rotate(-9 40 44)"/>
+                    </g>
                   </svg></div>
                   <div class="nm">???</div><div class="rl">COMMANDITAIRE</div></div>
 
                 <svg class="strs" viewBox="0 0 92 46" preserveAspectRatio="none">
-                  <!-- mêmes fils qu'au prologue : le bas → punaise du bas, les officiers → punaise gauche, la photo → punaise droite -->
-                  <line x1="14.5" y1="30.6" x2="46" y2="17.4"/><line x1="30.75" y1="30.6" x2="46" y2="17.4"/><line x1="46.5" y1="30.6" x2="46" y2="17.4"/>
-                  <line x1="18.6" y1="16.7" x2="40.9" y2="9"/><line x1="26.7" y1="16.7" x2="40.9" y2="9"/><line x1="34.8" y1="16.7" x2="40.9" y2="9"/>
-                  <line x1="57" y1="16.1" x2="46" y2="17.4"/><line x1="84.3" y1="30.1" x2="51.05" y2="9"/>
+                  <!-- mêmes fils qu'au prologue : le bas → punaise du bas, les officiers → punaise gauche, la photo → punaise droite.
+                       v2 : la chasse finie, ils se sont détendus et pendent entre les mêmes punaises (flèche de 7 % de leur
+                       écart horizontal, 1,8 au plus) -->
+                  <path d="M14.5 30.6 Q30.25 27.6 46 17.4"/><path d="M30.75 30.6 Q38.375 26.135 46 17.4"/><path d="M46.5 30.6 Q46.25 24.07 46 17.4"/>
+                  <path d="M18.6 16.7 Q29.75 15.972 40.9 9"/><path d="M26.7 16.7 Q33.8 14.838 40.9 9"/><path d="M34.8 16.7 Q37.85 13.704 40.9 9"/>
+                  <path d="M57 16.1 Q51.5 18.29 46 17.4"/><path d="M84.3 30.1 Q67.675 23.15 51.05 9"/>
                 </svg>
+                <!-- v2 : les punaises en bokeh quand le mur se floute (un disque par punaise, posé par le script) -->
+                <div class="bokeh" id="epi-bokeh"></div>
 
-                <!-- la main droite, le marqueur rouge -->
-                <div class="mhw" id="mhw"><div class="mhand" id="mhand"><svg viewBox="0 0 160 340"><use href="#epi-mkh"/></svg></div></div>
+                <!-- la main droite, le marqueur rouge ; v2 : son ombre, une copie noire et floue, qui se colle au liège -->
+                <div class="mhw" id="mhw"><div class="mhand" id="mhand"><svg class="omb" viewBox="0 0 160 340"><use href="#epi-mkh"/></svg><svg viewBox="0 0 160 340"><use href="#epi-mkh"/></svg></div></div>
               </div>
             </div>
           </div>
           <div class="dofr"></div>
           <div class="lampfg"></div>
           <div class="bvig"></div>
-        </div>
+        </div></div>
       </div>
 
       <!-- ════════ PLAN C : l'étagère, le cadre, le matin (POV) ════════ -->
@@ -493,6 +645,15 @@
                 <polygon points="40.8,1.4 54.6,0 57.6,13.4 44.2,15" fill="url(#epi-pane)"/>
                 <polygon points="29.2,18.8 43.3,16.8 46.6,30.6 32.8,32.8" fill="url(#epi-pane)"/>
                 <polygon points="44.7,16.6 58.2,14.8 61.2,28.4 48,30.4" fill="url(#epi-pane)"/>
+              </g>
+            </svg>
+            <!-- v2 : les longues ombres du matin (soleil bas, à droite) : celles du cadre et de la bouteille, sur le mur -->
+            <svg class="ombres" id="epi-ombres" viewBox="0 0 100 56.25" preserveAspectRatio="none">
+              <defs><filter id="epi-flou" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation=".35"/></filter></defs>
+              <g fill="rgba(6,8,14,.5)" filter="url(#epi-flou)">
+                <polygon points="38.6,33 61.4,33 52.6,18.4 29.8,18.4"/>
+                <polygon points="64.2,33 67.4,33 65.1,28.6 61.9,28.6"/>
+                <polygon points="65.4,28.6 66.5,28.6 60.7,21.8 59.6,21.8"/>
               </g>
             </svg>
             <div class="shelf"><i class="tp"></i><i class="tpl"></i><i class="fr"></i></div>
@@ -540,6 +701,8 @@
                   <rect class="warm" width="210" height="150" fill="url(#epi-warm)"/>
                 </svg>
               </div>
+              <!-- v2 : le verre attrape le soleil une fois (un reflet qui le traverse, coupé au verre) -->
+              <div class="eclat" id="epi-eclat"><i></i></div>
               <svg class="hf" id="hfT" viewBox="0 0 210 150">
                 <path d="M191 52 C189 41 202 37 207 46 C214 60 226 80 238 98 L220 112 C210 94 198 74 191 52 Z" fill="url(#epi-lea)" stroke="rgba(170,180,200,.3)" stroke-width="1.2"/>
                 <path d="M194 46 C197 41 202 40 205 43" fill="none" stroke="rgba(200,210,230,.35)" stroke-width="1.3" stroke-linecap="round"/>
@@ -565,6 +728,8 @@
             <path d="M92 380 C88 450 80 530 66 640 L362 640 C354 560 338 490 318 440 C304 404 290 384 268 372 Z" fill="url(#epi-lea)" stroke="rgba(170,180,200,.22)" stroke-width="1.5"/>
             <path d="M120 470 C170 482 230 482 290 468" fill="none" stroke="rgba(170,180,200,.16)" stroke-width="1.4" stroke-dasharray="4 4"/>
           </svg>
+          <!-- v2 : la lumière de l'écran sur le gant, qui gonfle à chaque vibration -->
+          <div class="lueur" id="epi-lueur"><i></i></div>
           <div class="phone" id="ph"><div class="scr">
             <div class="p-sb"><span>05:47</span><span class="p-ic"><i></i><i></i><i></i><i></i><b></b></span></div>
             <div class="p-st"><span class="s1">APPEL ENTRANT</span><span class="s2">APPEL EN COURS</span><span class="s3">LIGNE FERMÉE</span></div>
@@ -578,7 +743,9 @@
               <i><svg viewBox="0 0 20 20"><g fill="#e9ecef"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="16" cy="4" r="1.7"/><circle cx="4" cy="10" r="1.7"/><circle cx="10" cy="10" r="1.7"/><circle cx="16" cy="10" r="1.7"/><circle cx="4" cy="16" r="1.7"/><circle cx="10" cy="16" r="1.7"/><circle cx="16" cy="16" r="1.7"/></g></svg></i>
               <i><svg viewBox="0 0 20 20"><g fill="none" stroke="#e9ecef" stroke-width="1.6" stroke-linecap="round"><path d="M3 8 H7 L12 4 V16 L7 12 H3 Z" fill="#e9ecef"/><path d="M14.5 7 Q16.5 10 14.5 13"/></g></svg></i>
             </div>
-            <div class="p-exp">CE NUMÉRO EXPIRE DANS<b id="phx" data-reset></b></div>
+            <div class="p-exp">CE NUMÉRO EXPIRE DANS<b id="phx" data-reset></b>
+              <!-- v2 : le cadre, tracé (centièmes de cqw), s'érode morceau par morceau -->
+              <svg class="cadre" id="epi-cadre" viewBox="0 0 1640 462" preserveAspectRatio="none"><path pathLength="24" d="M820 6 H1590 A44 44 0 0 1 1634 50 V412 A44 44 0 0 1 1590 456 H50 A44 44 0 0 1 6 412 V50 A44 44 0 0 1 50 6 Z"/></svg></div>
             <div class="p-btn hang"><svg viewBox="0 0 24 24"><use href="#epi-hs"/></svg></div>
             <div class="p-btn dec"><svg viewBox="0 0 24 24"><use href="#epi-hs"/></svg></div>
             <div class="p-btn acc"><svg viewBox="0 0 24 24"><use href="#epi-call"/></svg></div>
@@ -602,7 +769,7 @@
         <div class="ck"><span>FAITS DIVERS</span><span>ÉDITION DU MATIN</span></div>
         <div class="hd">Réseau démantelé : la police salue un travail d'enquête <span class="ex">exemplaire<svg class="ink" id="ink1" viewBox="0 0 160 40" preserveAspectRatio="none"><path pathLength="1" d="M14 30 C 4 20 22 6 70 4 C 120 2 158 10 154 24 C 150 36 100 40 60 38 C 26 36 6 30 10 20 C 13 13 24 9 36 7"/></svg></span></div>
         <div class="rw">
-          <div class="pp"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">
+          <div class="pp"><svg id="epi-kb" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice">
             <defs><pattern id="epi-ht" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><circle cx="1.1" cy="1.1" r=".5" fill="rgba(0,0,0,.22)"/></pattern>
               <radialGradient id="epi-fl"><stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
             <rect width="160" height="100" fill="#7c7873"/><rect width="160" height="60" fill="#a29e97"/>
@@ -622,6 +789,9 @@
           <div class="cols"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         </div>
         <div class="pcap">Conférence de presse, cette nuit, à l'hôtel de police.</div>
+        <!-- v2 : le journal plié ; au marqueur, sans mot, un soulignement et une flèche (tracés par le script) -->
+        <i class="pli"></i>
+        <svg class="annot" id="epi-annot" viewBox="0 0 46.03 26.81" preserveAspectRatio="none"><path id="epi-souligne" pathLength="1" d="M29.4 6.3 C33 6.05 38.2 6.2 42.8 5.95"/><path id="epi-fleche" pathLength="1" d="M36.4 7 C36.6 11.6 30.4 15 19.9 15.9 M19.9 15.9 L21.6 14.7 M19.9 15.9 L21.5 17.2"/></svg>
       </div></div>
 
       <!-- variante : le port libéré -->
@@ -651,7 +821,7 @@
           <g fill="#e2bb5a" opacity=".9"><path d="M37 43 L43 43 L42 50 L37.6 50 Z"/><path d="M55.2 45 L60.8 45 L60.4 51 L55.6 51 Z"/><path d="M27.6 45 L32.4 45 L32 51 L28 51 Z"/></g>
           <circle cx="12" cy="44" r="1.6" fill="#5aa0ff"/><circle cx="12" cy="44" r="4" fill="rgba(90,160,255,.3)"/>
           <rect width="160" height="62" fill="url(#epi-ht2)"/>
-        </svg></div>
+        </svg><!-- v2 : le ciel se réchauffe (aube) --><i class="chaud" id="epi-chaud"></i></div>
         <div class="pcap">Le conteneur, ouvert à l'aube. Tous ont été pris en charge.</div>
       </div></div>
 
@@ -660,20 +830,23 @@
         <div class="mh"><span>CAPITAINERIE · QUAI 4</span><span>06:30</span></div>
         <div class="mr">MSCU 220114-8 · CHARGÉ 05:42 · ROTTERDAM</div>
         <div class="mr">TGHU 873302-1 · CHARGÉ 05:55 · ANVERS</div>
-        <div class="mr key" id="mkey"><i class="hlb"></i><span id="mkt" data-reset></span></div>
+        <div class="mr key" id="mkey"><i class="hlb"></i><span id="mkt" data-reset></span><i class="chariot" id="epi-char"></i></div>
         <div class="mr">CAIU 556021-0 · EN ATTENTE · N/D</div>
         <div class="ship" id="ship"><span class="shc">AU LARGE · 06:41</span>
           <svg viewBox="0 0 160 30" preserveAspectRatio="xMidYMid slice">
             <path d="M0 22 H160" stroke="rgba(60,70,76,.5)" stroke-width=".6"/>
             <g class="vs"><path d="M101 21.3 H108 M103 20.5 H106.5" stroke="rgba(255,255,255,.6)" stroke-width=".6" stroke-linecap="round"/>
               <path d="M100 22 L96 16 H62 L66 22 Z" fill="#3b4246"/><rect x="70" y="11" width="22" height="5" fill="#4e565b"/><rect x="85" y="8" width="5" height="3" fill="#4e565b"/><rect x="79" y="12" width="4" height="4" fill="#8e3a30"/></g>
+            <!-- v2 : une brume sur la mer, où le navire s'enfonce -->
+            <defs><linearGradient id="epi-brume" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(232,236,234,0)"/><stop offset=".5" stop-color="rgba(232,236,234,.55)"/><stop offset="1" stop-color="rgba(232,236,234,.1)"/></linearGradient></defs>
+            <rect class="brume" y="15" width="160" height="10" fill="url(#epi-brume)"/>
           </svg></div>
         <div class="mstamp" id="mstamp">PARTI</div>
       </div></div>
 
       <div class="fade" id="fade"></div>
       <div class="hud" id="hud"><b>●</b> <span id="hudt" data-reset></span></div>
-      <div class="radio" id="radio"><span class="dot">●</span><span>CANAL SÉCURISÉ · ANTON</span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div class="radio" id="radio"><span class="dot">●</span><span>CANAL SÉCURISÉ · ANTON</span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span class="osc"><span class="w"><svg viewBox="0 0 240 16" preserveAspectRatio="none"><path id="epi-oscw" d="M0 8"/></svg></span><i class="plat"></i></span></div>
       <div class="sub" id="sub"></div>
       <div class="title" id="title"><div class="t1">ÉPILOGUE</div><div class="ln"></div><div class="t2">FIN</div></div>
     </div>
@@ -691,7 +864,10 @@
   const G0 = K.glitch
   let CALM = 1
   K.glitch = (ms, p) => { if (CALM > 0) G0(ms, p * CALM) }
-  const calm = v => () => { CALM = v }
+  // v2 (C9) : ★ le signal se tait ; chaque palier pose sa classe sur #st (calm1 à 0,6, calm2 à 0,4, calm3 à 0), la feuille
+  // baisse le signal du kit en fondus de 3 s
+  const PALIERS = [[0.6, 'calm1'], [0.4, 'calm2'], [0, 'calm3']]
+  const calm = v => () => { CALM = v; PALIERS.forEach(([s, c]) => { if (v <= s) K.on('st', c) }) }
 
   // ── les croix au marqueur, à la mesure de chaque fiche ; la dernière (« ? ») sera tracée à la main ──
   const wob = (a, b, k) => `M${a[0].toFixed(1)} ${a[1].toFixed(1)} Q${((a[0] + b[0]) / 2 + k[0]).toFixed(1)} ${((a[1] + b[1]) / 2 + k[1]).toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`
@@ -707,16 +883,25 @@
         segs.push([[x0 + mx, my], [x0 + cw - mx * .9, H - my * 1.1], [w, -w]], [[x0 + cw - mx * 1.1, my * 1.25], [x0 + mx * .9, H - my], [-w, -w * .6]])
       }
       let d = ''
+      const mouil = []
       segs.forEach(([a, b, k], s) => {
         const cls = q ? ` class="s${s + 1}" pathLength="1"` : ''
         d += `<path${cls} d="${wob(a, b, k)}" stroke-width="${sw.toFixed(2)}" stroke-opacity=".92"/>`
         d += `<path${cls} d="${wob([a[0] + off, a[1] + off], [b[0] + off, b[1] + off], k)}" stroke-width="${(sw * .35).toFixed(2)}" stroke-opacity=".5"/>`
+        // v2 (C9) : l'encre fraîche brille, un trait clair sur le trait (tracé avec lui), qui sèche ensuite
+        if (q) mouil.push(`<path${cls} d="${wob([a[0] - off * .5, a[1] - off * .5], [b[0] - off * .5, b[1] - off * .5], k)}" stroke-width="${(sw * .28).toFixed(2)}"/>`)
       })
       const svg = document.createElementNS(NS, 'svg')
       svg.setAttribute('class', q ? 'xx xq' : 'xx'); if (q) svg.id = 'xq'
       svg.setAttribute('viewBox', `0 0 ${W.toFixed(1)} ${H.toFixed(1)}`)
       svg.innerHTML = d
       c.appendChild(svg)
+      // v2 (C9) : un svg à part par brillant, voisin de la croix (calque composé : son fondu ne repeint pas le mur)
+      mouil.forEach(p => {
+        const m = document.createElementNS(NS, 'svg')
+        m.setAttribute('class', 'mouil'); m.setAttribute('viewBox', svg.getAttribute('viewBox')); m.innerHTML = p
+        c.appendChild(m)
+      })
       if (q) last = { x: c.offsetLeft, y: c.offsetTop, segs }
     })
     // la main : la pointe du feutre (1,2 ; 0,6 cqw dans son dessin) suit les deux traits de la croix
@@ -726,7 +911,46 @@
     })
   })()
 
-  // ── doigts repliés sur le bord gauche du téléphone (main droite, vue subjective — comme au prologue) ──
+  // ── v2 (C9) : les punaises éclosent en bokeh quand le mur se floute : un disque par punaise du liège, à sa place (ses
+  // décalages jusqu'au liège, sans la petite rotation de sa fiche, que le flou efface) ──
+  ;(function bokeh() {
+    const wall = $('wall'), u = $('st').clientWidth / 100, b = $('epi-bokeh')
+    wall.querySelectorAll('.pin').forEach(p => {
+      let x = p.offsetLeft + p.offsetWidth / 2, y = p.offsetTop + p.offsetHeight / 2
+      for (let e = p.offsetParent; e && e !== wall; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop }
+      const i = document.createElement('i')
+      if (p.classList.contains('y')) i.className = 'y'
+      else if (p.classList.contains('w')) i.className = 'w'
+      if (u) { i.style.left = (x / u).toFixed(2) + 'cqw'; i.style.top = (y / u).toFixed(2) + 'cqw' }
+      b.appendChild(i)
+    })
+  })()
+
+  // ── v2 (C9) : le liège a vécu : de vieux trous de punaises, par deux ou trois (une note piquée, repiquée), tirés par
+  // leur propre graine (unités du liège : 1 = 1 cqw) ──
+  ;(function trous() {
+    const g = K.graine(2611), svg = $('epi-trous')
+    for (let n = 0; n < 6; n++) {
+      const cx = 3 + g() * 86, cy = 2 + g() * 42, k = 2 + Math.floor(g() * 2)
+      for (let j = 0; j < k; j++) {
+        const c = document.createElementNS(NS, 'circle')
+        c.setAttribute('cx', (cx + (g() - 0.5) * 1.6).toFixed(2)); c.setAttribute('cy', (cy + (g() - 0.5) * 1.2).toFixed(2))
+        c.setAttribute('r', (0.13 + g() * 0.06).toFixed(3))
+        svg.appendChild(c)
+      }
+    }
+  })()
+
+  // ── v2 (C9) : la trace de la voix (comme au prologue B), sur quatre largeurs de fenêtre dont la dernière reprend la
+  // première (le balayage boucle sans couture), amplitudes tirées par leur propre graine ──
+  ;(function trace() {
+    const g = K.graine(4211), FEN = 60, PAS = 2, ys = []
+    for (let x = 0; x < 3 * FEN; x += PAS) ys.push(8 + (g() * 2 - 1) * 7 * Math.abs(Math.sin(x / 6)) ** 1.5)
+    for (let i = 0; i <= FEN / PAS; i++) ys.push(ys[i])
+    $('epi-oscw').setAttribute('d', ys.map((y, i) => `${i ? 'L' : 'M'}${i * PAS} ${y.toFixed(2)}`).join(' '))
+  })()
+
+  // ── doigts repliés sur le bord gauche du téléphone (main droite, vue subjective, comme au prologue) ──
   ;[[196, 46, 46], [246, 46, 43], [296, 44, 45], [344, 38, 50]].forEach(([y, hgt, xo]) => {
     const p = document.createElementNS(NS, 'path'), a = y - hgt / 2, b = y + hgt / 2
     p.setAttribute('d', `M82 ${a} C62 ${a - 3} ${xo} ${a + 6} ${xo} ${y} C${xo} ${b - 6} 60 ${b + 2} 82 ${b} C88 ${b - 4} 88 ${a + 4} 82 ${a} Z`)
@@ -748,32 +972,108 @@
   const clock = K => { $('pht').textContent = '00:00'; for (let s = 1; s <= 60; s++) K.at(s * 1000, () => { if (!isEnd()) $('pht').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60) }) }
   const EXP = 18 * 3600 + 12 * 60 + 44                                     // jusqu'à minuit : « demain, il n'existera plus »
   const hms = v => [Math.floor(v / 3600), Math.floor(v / 60) % 60, v % 60].map(pad).join(':')
-  const expiry = K => { $('phx').textContent = hms(EXP); for (let s = 1; s <= 30; s++) K.at(s * 1000, () => { if (!isEnd()) $('phx').textContent = hms(EXP - s) }) }
-  const buzz = K => { [0, .42].forEach(d => { K.snd.tone(52, 'sawtooth', .3, .07, d); K.snd.noise(.3, .05, 170, 'lowpass', d) }) }
   const click = K => K.snd.tone(2600, 'square', .018, .05)
+
+  // ── v2 (C9) : dessins menés par K.anim (exacts au gel), remis à leur départ par reset ──
+  const reduit = () => K.$('st').classList.contains('k-reduced')
+  // le compte à rebours à chiffres qui roulent : une colonne par chiffre ; celui qui change monte et laisse la place au
+  // suivant (220 ms, courbe de sortie) ; sauts simples en effets atténués
+  const colonnes = texte => { $('phx').innerHTML = [...texte].map(c => (/\d/.test(c) ? `<span class="rl"><span class="rs"><i>${c}</i></span></span>` : c)).join('') }
+  const roule = (K, texte) => {
+    const cols = $('phx').querySelectorAll('.rl')
+    ;[...texte].filter(c => /\d/.test(c)).forEach((c, n) => {
+      const rs = cols[n].firstElementChild, avant = rs.lastElementChild.textContent
+      if (avant === c) return
+      rs.innerHTML = `<i>${avant}</i><i>${c}</i>`
+      K.anim(k => {
+        if (k < 1) { rs.style.transform = `translateY(${(-50 * k).toFixed(2)}%)`; return }
+        rs.innerHTML = `<i>${c}</i>`; rs.style.transform = ''
+      }, 220, { attenue: 'fin', courbe: 'sortie' })
+    })
+  }
+  const expiry = K => { colonnes(hms(EXP)); for (let s = 1; s <= 30; s++) K.at(s * 1000, () => { if (!isEnd()) roule(K, hms(EXP - s)) }) }
+  // le cadre d'expiration s'érode morceau par morceau (ordre tiré par sa graine), du numéro affiché à l'appel terminé
+  // (temps vrai : le cadre dit le temps qui reste à la ligne) ; un seul tracé, dont les tirets sont les morceaux restants
+  const MORCEAUX = 24
+  const ORDRE = (() => { const g = K.graine(1812), o = [...Array(MORCEAUX).keys()]; for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(g() * (i + 1)); [o[i], o[j]] = [o[j], o[i]] } return o })()
+  const erode = k => {
+    const parti = new Set(ORDRE.slice(0, Math.floor(k * MORCEAUX + 1e-9))), cadre = $('epi-cadre').firstElementChild
+    if (!parti.size) { cadre.style.strokeDasharray = ''; return }
+    const runs = []
+    let vu = !parti.has(0), n = 0
+    if (!vu) runs.push(0)
+    for (let i = 0; i < MORCEAUX; i++) { const v = !parti.has(i); if (v === vu) n++; else { runs.push(n); n = 1; vu = v } }
+    runs.push(n)
+    if (runs.length % 2) runs.push(0)
+    cadre.style.strokeDasharray = runs.join(' ')
+  }
+  // durée de l'érosion : de 1 400 ms d'« il disparaît » à la fin de « dors » (le séquenceur : 350 + 62 par signe, puis post)
+  const DISPARAIT = 'Moi, je disparais. Ce numéro n\'existera plus demain.', DORS = 'Dors, mon vieux. Tu l\'as mérité.'
+  const parle = (say, post = 350) => 350 + 62 * say.length + post
+  const ERODE_MS = parle(DISPARAIT) - 1400 + parle(DORS, 700)
+  // au vibreur (deux vibrations par vibreur), la lumière de l'écran sur le gant gonfle de 20 % ; en atténué, une
+  // pulsation lente, une par vibreur (la seconde vibration, 420 ms après, n'en donne pas)
+  let derniere = -Infinity
+  const gonfle = k => {
+    const b = Math.sin(Math.PI * k), e = $('epi-lueur').firstElementChild
+    e.style.transform = `scale(${(1 + 0.2 * b).toFixed(4)})`; e.style.opacity = (0.85 + 0.15 * b).toFixed(3)
+  }
+  const vibre = K => {
+    const lent = reduit(), t = performance.now()
+    if (lent && t - derniere < 500) return
+    derniere = t
+    K.anim(gonfle, lent ? 560 : 260, { courbe: 'douce' })
+  }
+  const buzz = K => { [0, .42].forEach(d => { K.snd.tone(52, 'sawtooth', .3, .07, d); K.snd.noise(.3, .05, 170, 'lowpass', d) }); vibre(K); K.at(420, () => vibre(K)) }
+  // l'encre de chaque trait de la dernière croix sèche en 1,5 s, une fois le trait tracé
+  const seche = (K, i) => { const g = $('fQ').querySelectorAll('svg.mouil')[i]; K.anim(k => { g.style.opacity = (1 - k).toFixed(3) }, 1500, { courbe: 'douce' }) }
+  // un trait au marqueur, tracé (soulignement, flèche)
+  const trait = id => k => { $(id).style.strokeDashoffset = (1 - k).toFixed(4) }
+  // le chariot de l'imprimante, juste après le dernier signe tapé (une cellule de Courier : 0,75 cqw ; 50 signes en
+  // 1,5 s, au temps vrai), qui s'efface la ligne finie ; jamais en atténué (attenue: 'fin' le pose effacé)
+  const chariot = k => { const c = $('epi-char'); c.style.transform = `translateX(${(0.75 + 37.5 * k).toFixed(3)}cqw)`; c.style.opacity = k < 1 ? '1' : '0' }
+  // « ANTON » se dissout lettre par lettre, de gauche à droite, chacune en montant un peu ; un seul fondu en atténué
+  const dissout = K => {
+    const e = $('phn'), lt = [...e.textContent].map(c => { const s = document.createElement('span'); s.className = 'lt'; s.textContent = c; return s })
+    e.textContent = ''; lt.forEach(s => e.appendChild(s))
+    const n = lt.length, r = reduit()
+    K.anim((k, o) => lt.forEach((s, i) => {
+      const p = Math.min(1, Math.max(0, (k - i / (n + 2)) * (n + 2) / 3))
+      s.style.opacity = (1 - o * p).toFixed(3)
+      if (!r) s.style.transform = `translateY(${(-0.3 * p).toFixed(3)}em)`
+    }), 900, { attenue: 'fondu', courbe: 'douce' })
+  }
 
   // ── la séquence : construite à partir de la variante (relue à chaque bascule) ──
   function makeBeats() {
     const port = LIBRES
       ? { label: 'les quatorze · libres', say: 'Et les quatorze du port… ils s\'en sont sortis. Grâce à toi.',
           cues: [[0, K => { K.on('clip1', 'back'); K.snd.paper() }], [250, K => { K.on('clip2'); K.snd.paper(); K.snd.slap() }],
-            [2300, K => { K.on('ink2'); K.snd.marker() }], [3300, K => K.snd.ping()]] }
+            [2300, K => { K.on('ink2'); K.snd.marker() }], [3300, K => K.snd.ping()],
+            // v2 : le ciel de la photo se réchauffe en 3 s
+            [250, K => K.anim(k => { $('epi-chaud').style.opacity = k.toFixed(3) }, 3000, { courbe: 'douce' })]] }
       : { label: 'les quatorze · enfermés', say: 'Les quatorze du port… on ne saura jamais. Le conteneur est parti.',
           cues: [[0, K => { K.on('clip1', 'back'); K.snd.paper() }], [250, K => { K.on('mani'); K.snd.paper(); K.snd.slap() }],
             [800, K => K.type('mkt', 'MSKU 441907-3 · PARTI 06:10 · DESTINATION INCONNUE', 1500, true)], [900, K => K.on('ship', 'go')],
-            [2300, K => K.on('mkey', 'hl')], [2700, K => { K.on('mstamp'); K.snd.stamp(); K.glitch(140, .5) }]] }
+            [2300, K => K.on('mkey', 'hl')], [2700, K => { K.on('mstamp'); K.snd.stamp(); K.glitch(140, .5) }],
+            // v2 : le chariot de l'imprimante accompagne la ligne clé
+            [800, K => K.anim(chariot, 1500, { attenue: 'fin', courbe: 'lineaire' })]] }
     return [
-      // 1 — POV : le mur du prologue, toutes les fiches barrées sauf « ? »
+      // 1 · POV : le mur du prologue, toutes les fiches barrées sauf « ? »
       { label: 'le mur', min: 3300, cues: [
           [100, K => K.crt()], [350, K => { K.on('povA'); K.snd.sweep() }], [500, K => K.on('bdolly', 'go')],
           [800, K => { K.on('hud'); K.type('hudt', 'LENDEMAIN DE LA FÊTE · 05:46', 900, true) }], [2700, K => K.glitch(160, .4)]] },
-      // 2 — « C'est fini » : travelling avant sur la fiche « ? »
+      // 2 · « C'est fini » : travelling avant sur la fiche « ? »
       { label: 'le dernier', who: 'VIKTOR', pre: 150, say: 'C\'est fini. Le dernier est tombé.',
-        cues: [[0, K => { calm(.8)(); K.on('bdolly', 'q'); K.snd.sweep() }]] },
-      // 3 — la main gantée trace la dernière croix au marqueur (la réplique reste lisible pendant le premier trait)
+        cues: [[0, K => { calm(.8)(); K.on('bdolly', 'q'); K.snd.sweep() }],
+          // v2 : la caméra d'épaule passe à mi-amplitude
+          [0, K => K.on('povA', 'pose')]] },
+      // 3 · la main gantée trace la dernière croix au marqueur (la réplique reste lisible pendant le premier trait)
       { label: 'la dernière croix', min: 3200, cues: [
           [0, K => { K.on('mhand'); K.on('xq') }], [780, K => K.snd.marker()], [1500, K => { K.$('sub').textContent = '' }], [1560, K => K.snd.marker()],
-          [2350, click], [2700, K => K.on('mhw', 'out')]] },
+          [2350, click], [2700, K => K.on('mhw', 'out')],
+          // v2 : l'encre de chaque trait sèche une fois le trait tracé
+          [1350, K => seche(K, 0)], [2130, K => seche(K, 1)]] },
       // 4 : le téléphone vibre dans la main, Anton appelle depuis son numéro jetable du prologue
       { label: 'le téléphone', min: 3400, cues: [
           [0, K => K.on('povA', 'dof')],
@@ -783,27 +1083,38 @@
           [2950, K => { K.off('rig', 'press'); K.off('ph', 'ring'); K.on('ph', 'ans'); K.on('radio'); K.snd.beep(1320); clock(K) }], [3100, calm(.6)]] },
       { label: 'anton', say: 'J\'ai vu les infos. Le réseau est mort, Viktor.',
         cues: [[350, K => K.type('phn', '« ANTON »', 520, true)], [1200, K => K.type('phi', 'IDENTITÉ INCONNUE', 650, true)]] },
-      // 5 — la presse : la police se donne le beau rôle
+      // 5 · la presse : la police se donne le beau rôle
       { label: 'la presse', say: 'Les flics ramassent les miettes. Ils se donnent même le beau rôle.',
-        cues: [[0, K => K.on('rig', 'side')], [250, K => { K.on('clip1'); K.snd.paper(); K.snd.slap() }], [2700, K => { K.on('ink1'); K.snd.marker() }]] },
-      // 6 — les quatorze du port (variante)
+        cues: [[0, K => K.on('rig', 'side')], [250, K => { K.on('clip1'); K.snd.paper(); K.snd.slap() }], [2700, K => { K.on('ink1'); K.snd.marker() }],
+          // v2 : Ken Burns vers le visage du policier (fixe en atténué) ; après le cercle, un soulignement, puis une flèche
+          [250, K => K.anim(k => { $('epi-kb').style.transform = `scale(${(1 + 0.12 * k).toFixed(4)})` }, 4500, { attenue: 'fin', courbe: 'douce' })],
+          [3500, K => { K.anim(trait('epi-souligne'), 450, { courbe: 'douce' }); K.snd.marker() }],
+          [4000, K => { K.anim(trait('epi-fleche'), 500, { courbe: 'douce' }); K.snd.marker() }]] },
+      // 6 · les quatorze du port (variante)
       port,
-      // 7 — Anton disparaît
-      { label: 'il disparaît', say: 'Moi, je disparais. Ce numéro n\'existera plus demain.',
+      // 7 · Anton disparaît
+      { label: 'il disparaît', say: DISPARAIT,
         cues: [[0, K => { ['clip1', 'clip2', 'mani'].forEach(id => K.on(id, 'out')); K.off('rig', 'side'); K.snd.paper() }],
-          [1400, K => { K.on('ph', 'exp'); expiry(K); K.snd.beep(900) }], [1900, K => K.type('phi', 'LIGNE ÉPHÉMÈRE', 500, true)], [2200, calm(.4)]] },
-      { label: 'dors', say: 'Dors, mon vieux. Tu l\'as mérité.', post: 700 },
-      // 8 — appel terminé ; on se retourne vers l'étagère
+          [1400, K => { K.on('ph', 'exp'); expiry(K); K.snd.beep(900) }], [1900, K => K.type('phi', 'LIGNE ÉPHÉMÈRE', 500, true)], [2200, calm(.4)],
+          // v2 : le cadre d'expiration s'érode jusqu'à l'appel terminé
+          [1400, K => K.anim(erode, ERODE_MS, { courbe: 'lineaire' })]] },
+      { label: 'dors', say: DORS, post: 700 },
+      // 8 · appel terminé ; on se retourne vers l'étagère
       { label: 'appel terminé', min: 2700, cues: [
           [0, K => { K.on('ph', 'end'); K.off('radio'); K.snd.beep(620); K.snd.beep(620, .2); K.snd.beep(620, .4) }],
           [1300, K => { K.$('sub').textContent = ''; K.on('rig', 'down'); K.on('povA', 'pan'); K.on('povB'); K.$('hudt').textContent = ''; calm(.15)() }],
-          [2000, K => K.type('hudt', '06:02 · LE JOUR SE LÈVE', 800, true)]] },
-      // 9 — le cadre, debout, au matin (la réplique reste à l'écran jusqu'au fondu de la fin)
+          [2000, K => K.type('hudt', '06:02 · LE JOUR SE LÈVE', 800, true)],
+          // v2 : « ANTON » se dissout
+          [300, dissout]] },
+      // 9 · le cadre, debout, au matin (la réplique reste à l'écran jusqu'au fondu de la fin)
       { label: 'le cadre', who: 'VIKTOR', pre: 600, say: 'Pour ma femme. Ma fille. Et tous les autres.', post: 900,
         cues: [[0, K => { K.on('carry'); K.snd.paper() }], [500, K => { K.on('povB', 'sun'); K.on('dollyB'); calm(0)() }],
-          [1250, K => K.snd.tone(150, 'sine', .14, .35)], [1800, K => { K.on('hfB', 'out'); K.on('hfT', 'out') }]] },
+          [1250, K => K.snd.tone(150, 'sine', .14, .35)], [1800, K => { K.on('hfB', 'out'); K.on('hfT', 'out') }],
+          // v2 : les carreaux de lumière dérivent de 0,8 cqw (immobiles en atténué) ; le verre attrape le soleil une fois
+          [500, K => { if (!reduit()) K.anim(k => { document.querySelector('.epi .lit').style.transform = `translate(${(-0.48 * k).toFixed(3)}cqw, ${(0.64 * k).toFixed(3)}cqw)` }, 9000, { courbe: 'douce' }) }],
+          [3200, K => K.anim(k => { $('epi-eclat').firstElementChild.style.transform = `translateX(${(-100 + 200 * k).toFixed(2)}%)` }, 800, { attenue: 'fin', courbe: 'douce' })]] },
       { label: 'le matin', min: 2600 },
-      // 10 — fin douce : fondu, carton-titre, noir
+      // 10 · fin douce : fondu, carton-titre, noir
       { label: 'fin', min: 6200, cues: [
           [0, K => { K.$('sub').textContent = ''; K.music(null) }], [300, K => K.on('fade')],
           [2600, K => { K.off('hud'); K.title() }], [5000, K => K.black()]] },
@@ -812,13 +1123,23 @@
 
   const CFG = {
     music: 'somber',
-    stateClasses: ['go', 'q', 'dof', 'pan', 'ring', 'ans', 'exp', 'end', 'press', 'down', 'back', 'hl', 'sun'],
+    stateClasses: ['go', 'q', 'dof', 'pan', 'ring', 'ans', 'exp', 'end', 'press', 'down', 'back', 'hl', 'sun',
+      'calm1', 'calm2', 'calm3', 'pose'],
     // À chaque relance (Rejouer, Variante, son, boucle) : retour instantané au plan large d'ouverture.
     // Sans k-preload, les transitions repartiraient à l'envers (étagère, panoramique, travelling sur « ? »).
     reset: () => {
       CALM = 1
       const st = $('st'); st.classList.add('k-preload'); void st.offsetWidth
       requestAnimationFrame(() => requestAnimationFrame(() => st.classList.remove('k-preload')))
+      // v2 : dessins remis à leur départ
+      derniere = -Infinity
+      $('fQ').querySelectorAll('svg.mouil').forEach(g => { g.style.opacity = '' })
+      const lueur = $('epi-lueur').firstElementChild; lueur.style.transform = ''; lueur.style.opacity = ''
+      for (const id of ['epi-kb', 'epi-char', 'epi-chaud']) { $(id).style.transform = ''; $(id).style.opacity = '' }
+      for (const id of ['epi-souligne', 'epi-fleche']) $(id).style.strokeDashoffset = ''
+      $('epi-cadre').firstElementChild.style.strokeDasharray = ''
+      $('epi-eclat').firstElementChild.style.transform = ''
+      document.querySelector('.epi .lit').style.transform = ''
     },
     beats: makeBeats(),
   }
