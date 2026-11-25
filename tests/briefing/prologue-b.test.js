@@ -765,6 +765,27 @@ describe('B19 : la tournée du réticule', () => {
   }
   const a = (pts, t) => pts.find(([u]) => u === t)[1]
 
+  it('le réticule ne paraît jamais sur le « ? » avant sa tournée, même entre deux tâches, avec ou sans l\'option', async () => {
+    // .ret.q pose l'arrivée (pose de repos) ; le premier dessin de la tournée le ramène sur MARKOV. Faits dans deux
+    // tâches, le navigateur peut peindre entre les deux une image du réticule sur le « ? ». Le MutationObserver est
+    // servi entre deux tâches (les faux minuteurs rendent la main aux microtâches après chaque minuteur) : là où une
+    // image peut se peindre, il relève la place du réticule.
+    // témoin : la scène de C8 (f9264f5), où .q et la tournée partent de deux repères au même instant
+    for (const reducedMotion of [false, true]) {
+      const m = await monter({ reducedMotion })
+      await vi.advanceTimersByTimeAsync(TOUR - 100)
+      const vus = []
+      const obs = new MutationObserver(() => vus.push([Math.round(performance.now() - m.t0), centreRet(m)]))
+      obs.observe(m.$('#ret'), { attributes: true, attributeFilter: ['class', 'style'] })
+      await vi.advanceTimersByTimeAsync(200)
+      obs.disconnect()
+      expect(m.handle.kit.errors).toEqual([])
+      m.handle.cancel()
+      expect(vus.length, 'le réticule ne part pas').toBeGreaterThan(0)
+      for (const [t, p] of vus) expect(dist(p, DOSSIERS[0]), `${reducedMotion ? 'atténué, ' : ''}à ${t} ms : ${JSON.stringify(p)}`).toBeLessThan(2)
+    }
+  })
+
   it('gelé à mi-tournée (1 300 ms après le départ), le réticule est sur le 3e dossier, VOSKO', async () => {
     // témoin : la diagonale de la v1 (left et top en transition), entière au gel : le réticule y est déjà sur le « ? »
     const p = await gele(TOUR + TOUR_MS / 2, centreRet)
@@ -860,16 +881,23 @@ describe('B20 : le réticule se referme sur le trait du titre, SNIPER lettre par
 
   const lettres = m => [...m.root.querySelectorAll('#title .t2 span')].map(s => opacite(s) ?? +getComputedStyle(s).opacity)
 
-  it('SNIPER se révèle lettre par lettre, de gauche à droite, une fois le trait tiré', async () => {
+  it('SNIPER se révèle lettre par lettre, de gauche à droite, pendant que le réticule se referme', async () => {
     const m = await monter()
     expect(m.$('#title .t2').textContent).toBe('SNIPER')
     m.handle.cancel()
-    expect(await gele(TITRE + 300, lettres)).toEqual([0, 0, 0, 0, 0, 0])
-    const milieu = await gele(TITRE + 650, lettres)
-    expect(milieu[0]).toBe(1)
-    expect(milieu[5]).toBe(0)
+    expect(await gele(TITRE + 50, lettres)).toEqual([0, 0, 0, 0, 0, 0])
+    const milieu = await gele(TITRE + 300, lettres)
+    expect(milieu[0], JSON.stringify(milieu)).toBe(1)
+    expect(milieu[5], JSON.stringify(milieu)).toBe(0)
     expect(milieu.every((o, i) => i === 0 || o <= milieu[i - 1]), JSON.stringify(milieu)).toBe(true)
     expect(await gele(TITRE + 1200, lettres)).toEqual([1, 1, 1, 1, 1, 1])
+  })
+
+  it('SNIPER est entier quand le titre a fini de paraître (fondu de 0,6 s du kit), comme dans la v1 : lisible 740 ms avant le noir', async () => {
+    // Dans la v1, le mot paraissait avec le titre et y était entier à la fin de son fondu (1 350 ms de B20), 750 ms
+    // avant le noir (K.black à 2 100 ms). Témoin : la scène de C8 (f9264f5), lettres parties à 1 170 ms, mot entier à
+    // 1 670 ms, lisible 430 ms (remarque de la relecture de C8).
+    expect(await gele(TITRE + 610, lettres)).toEqual([1, 1, 1, 1, 1, 1])
   })
 
   it('le style de base des lettres de SNIPER est leur pose de repos (visibles) : le script les cache au titre, puis les révèle', () => {
@@ -880,12 +908,13 @@ describe('B20 : le réticule se referme sur le trait du titre, SNIPER lettre par
     expect(opacites.filter(o => o < 1), 'lettres cachées par la feuille').toEqual([])
   })
 
-  it('effets atténués : SNIPER paraît d\'un seul fondu', async () => {
-    const pendant = await gele(TITRE + 550, lettres, true)
+  it('effets atténués : SNIPER paraît d\'un seul fondu, avec le titre (aucun réticule à attendre)', async () => {
+    // témoin : la scène de C8 (f9264f5), où le fondu partait à 1 170 ms comme les lettres, rien de SNIPER à 900 ms
+    const pendant = await gele(TITRE + 150, lettres, true)
     expect(pendant).toHaveLength(6)
     expect(new Set(pendant).size, JSON.stringify(pendant)).toBe(1)
     expect(pendant[0]).toBeGreaterThan(0)
     expect(pendant[0]).toBeLessThan(1)
-    expect(await gele(TITRE + 1200, lettres, true)).toEqual([1, 1, 1, 1, 1, 1])
+    expect(await gele(TITRE + 350, lettres, true)).toEqual([1, 1, 1, 1, 1, 1])
   })
 })

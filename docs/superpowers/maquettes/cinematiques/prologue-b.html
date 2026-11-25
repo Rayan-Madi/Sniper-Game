@@ -928,14 +928,16 @@
     e.style.transform = `translate(${x.toFixed(3)}cqw, ${y.toFixed(3)}cqw) scale(${(1.74 * (1 - k) + 0.05 * k).toFixed(4)})`
     e.style.opacity = (k < 0.7 ? 1 : (1 - k) / 0.3).toFixed(3)
   }
-  // SNIPER : caché quand le titre paraît (sa pose de repos, dans la feuille, est visible), puis chaque lettre monte de
-  // 0,35 cqw en paraissant, 200 ms, une toutes les 60 ms ; en atténué, le mot d'un seul fondu
+  // SNIPER, lancé quand le titre paraît : caché (sa pose de repos, dans la feuille, est visible), puis chaque lettre
+  // monte de 0,35 cqw en paraissant, 200 ms, une toutes les 60 ms, la première 100 ms après le titre : le mot est
+  // entier quand le fondu du titre (0,6 s) s'achève, comme dans la v1, pendant que le réticule se referme ; en atténué,
+  // le mot d'un seul fondu, avec le titre (aucun réticule à attendre)
   const lettresSniper = () => [...$('title').querySelectorAll('.t2 span')]
-  const cacheSniper = () => lettresSniper().forEach(s => { s.style.opacity = '0' })
   const sniper = K => {
     const ls = lettresSniper()
+    ls.forEach(s => { s.style.opacity = '0' })
     if (reduit()) { K.anim((k, o) => ls.forEach(s => { s.style.opacity = o.toFixed(3) }), 300, { attenue: 'fondu', courbe: 'douce' }); return }
-    ls.forEach((s, i) => K.at(60 * i, () => K.anim(k => {
+    ls.forEach((s, i) => K.at(100 + 60 * i, () => K.anim(k => {
       s.style.opacity = k.toFixed(3); s.style.transform = `translateY(${(0.35 * (1 - k)).toFixed(3)}cqw)`
     }, 200, { courbe: 'sortie' })))
   }
@@ -1098,16 +1100,16 @@
       { label: 'la vengeance', who: 'VIKTOR', pre: 600, post: 800, say: 'Ils voulaient mon silence. Ils auront ma vengeance.',
         cues: [
           [0, K => { K.$('sub').textContent = ''; K.off('rig') }],
-          [450, K => { K.on('bdolly', 'q'); K.on('ret', 'q'); K.snd.sweep() }],
-          [1100, H], [2050, H], [3000, H], [3500, G(220, .75)], [3900, H],
-          // v2 : le réticule fait la tournée des dossiers
-          [450, tournee]] },
+          // v2 : le réticule fait la tournée des dossiers, lancée dans le repère même qui pose son arrivée (q) : le
+          // premier dessin le garde sur MARKOV avant que le navigateur ne peigne
+          [450, K => { K.on('bdolly', 'q'); K.on('ret', 'q'); K.snd.sweep(); tournee(K) }],
+          [1100, H], [2050, H], [3000, H], [3500, G(220, .75)], [3900, H]] },
       // 10 · carton-titre
       { label: 'carton-titre', min: 3300, cues: [
           [0, K => { K.$('sub').textContent = ''; K.music(null); K.lost(500) }],
           [500, K => K.on('sBoard', 'out')], [750, K => K.title()], [2100, K => K.black()],
-          // v2 : le réticule se referme sur le trait qui s'étire, puis SNIPER lettre par lettre
-          [750, K => { cacheSniper(); K.anim(referme, 800, { attenue: 'fin', courbe: 'douce' }) }], [1170, sniper]] },
+          // v2 : le réticule se referme sur le trait qui s'étire, SNIPER paraît lettre par lettre
+          [750, K => { K.anim(referme, 800, { attenue: 'fin', courbe: 'douce' }); sniper(K) }]] },
     ],
   })
 </script>
