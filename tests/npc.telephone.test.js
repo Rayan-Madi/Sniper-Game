@@ -257,6 +257,35 @@ describe('en fuite, le bras quitte l\'oreille au fil du fondu vers la course', (
   })
 })
 
+// Une menée sans durée (seconde relecture de 3b.5) : 3b.6 mène la pose en APPEL.poseS, qu'un réglage pourrait mettre à 0
+// (ou sous 0 par erreur). Sur une image sans temps (dt = 0), 0 / 0 donnait un poids NaN ; sous 0, le poids partait à
+// l'envers sans jamais finir. Une durée nulle ou négative mène la pose à son but d'un coup et finit la menée.
+describe('une menée de durée nulle ou négative mène la pose à son but d\'un coup', () => {
+  for (const dureeS of [0, -0.1]) {
+    it(`vers 0 en ${dureeS} s, téléphone à cacher : poids 0 dès l'image sans temps, téléphone caché, la menée finie`, () => {
+      const npc = pnj({ telephone: true })
+      run(npc, 0.5)
+      npc._menerPoseTelephone(0, dureeS, true)
+      npc.update(0)
+      expect(npc.poidsTelephone, 'le poids au but, jamais NaN').toBe(0)
+      expect(npc.telephone.visible, 'caché au but').toBe(false)
+      run(npc, 0.5)
+      expect(npc.poidsTelephone, 'la menée finie : le poids reste au but').toBe(0)
+    })
+    it(`vers 1 en ${dureeS} s (décrocher sans durée) : poids 1 dès l'image sans temps, la main à l'oreille`, () => {
+      const npc = pnj({ telephone: 'poche' })
+      run(npc, 0.5)
+      npc.telephone.visible = true
+      npc._menerPoseTelephone(1, dureeS)
+      npc.update(0)
+      expect(npc.poidsTelephone, 'le poids au but, jamais NaN').toBe(1)
+      casALOreille(npc)
+      run(npc, 0.5)
+      expect(npc.poidsTelephone, 'la menée finie : le poids reste au but').toBe(1)
+    })
+  }
+})
+
 describe('libération : coque, écran et halo à chaque PNJ', () => {
   // Le faux renderer garde la géométrie du modèle (partagée, jamais libérée) dès le premier dessin : Δ = 0 entre le
   // premier PNJ libéré et le dixième.

@@ -409,8 +409,10 @@ export class NPC {
 
   // La pose du téléphone menée vers vise (0 ou 1) en dureeS secondes de jeu, accélérée puis freinée (jamais d'un coup ni
   // à vitesse constante) ; arrivée à 0, le téléphone est caché si cacher. Avancée à chaque image par update, avant la
-  // pose du bras ; la fuite et la mort s'en servent (relecture de 3b.5), décrocher et raccrocher aussi (3b.6).
+  // pose du bras ; la fuite et la mort s'en servent (relecture de 3b.5), décrocher et raccrocher aussi (3b.6). Une durée
+  // nulle ou négative (un réglage mis à 0) mène au but d'un coup : sur une image sans temps, 0 / 0 rendrait le poids NaN.
   _menerPoseTelephone(vise, dureeS, cacher = false) {
+    if (!(dureeS > 0)) { this._finirPoseTelephone(vise, cacher); return }
     this._meneeTel = { de: this._poidsTel, vise, dureeS, cacher, t: 0 }
   }
 
@@ -421,8 +423,14 @@ export class NPC {
     const k = Math.min(1, m.t / m.dureeS)
     this._poidsTel = m.de + (m.vise - m.de) * k * k * (3 - 2 * k)
     if (k < 1 && this._poidsTel !== m.vise) return   // arrivée : k à 1, ou la courbe arrondie au but une image plus tôt
+    this._finirPoseTelephone(m.vise, m.cacher)
+  }
+
+  // La menée finie : le poids posé à son but, le téléphone caché si la pose finit à 0 et qu'il faut le cacher.
+  _finirPoseTelephone(vise, cacher) {
+    this._poidsTel = vise
     this._meneeTel = null
-    if (m.cacher && m.vise === 0) this.telephone.visible = false
+    if (cacher && vise === 0) this.telephone.visible = false
   }
 
   // Le téléphone lâché (la fuite) : l'appel coupé (écran et lueur éteints), le bras quitte l'oreille au fil du fondu
