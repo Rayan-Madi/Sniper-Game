@@ -117,12 +117,12 @@ describe('modelResources : ressources des modèles chargés, gardées pour la se
     const geometries = new Set(res.filter(r => r.isBufferGeometry)).size
     const textures = new Set(res.filter(r => r.isTexture)).size
     expect([geometries, textures]).toEqual([7 * 2, 7 * 3])   // faux modèle : deux maillages, trois textures
-    expect(characters.modelResources()).toEqual({ geometries, textures })
+    expect(characters.modelResources()).toMatchObject({ geometries, textures })
   })
 
   it('aucun modèle chargé : rien', async () => {
     await load({ models: false })
-    expect(characters.modelResources()).toEqual({ geometries: 0, textures: 0 })
+    expect(characters.modelResources()).toMatchObject({ geometries: 0, textures: 0 })
   })
 
   // Chaque modèle dessiné (teinte blanche, qui garde les matériaux du modèle, ou copiée), puis tous les PNJ libérés :
@@ -141,7 +141,8 @@ describe('modelResources : ressources des modèles chargés, gardées pour la se
     r.render(scene)
     for (const npc of npcs) npc.dispose()
     r.render(scene)
-    expect(r.info()).toEqual(characters.modelResources())
+    const { geometries, textures } = characters.modelResources()   // (et octets, champ du memtest : lot 5, G3)
+    expect(r.info()).toEqual({ geometries, textures })
   })
 })
 

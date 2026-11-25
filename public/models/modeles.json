@@ -1,5 +1,5 @@
 {
-  "etape": "a",
+  "etape": "b",
   "outils": {
     "@gltf-transform/core": "4.5.1",
     "@gltf-transform/extensions": "4.5.1",
@@ -12,9 +12,25 @@
       "keepAttributes": true,
       "keepSolidTextures": true
     },
+    "reorder": {
+      "target": "size"
+    },
+    "quantize": {
+      "pattern": "/^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR)(_\\d+)?$/",
+      "quantizationVolume": "mesh",
+      "quantizePosition": 14,
+      "quantizeTexcoord": 12,
+      "quantizeWeight": 8,
+      "quantizeColor": 8,
+      "normalizeWeights": true
+    },
     "meshopt": {
-      "methode": "QUANTIZE (aucun filtre, aucune quantification)",
-      "index": "INDICES"
+      "methode": "FILTER",
+      "index": "TRIANGLES",
+      "normales": "octaédriques, 8 bits",
+      "tangentes": "octaédriques, 8 bits",
+      "rotations": "quaternions, 16 bits",
+      "translations": "exponentiel, 12 bits"
     }
   },
   "reference": "gangster_man_01.glb",
@@ -46,8 +62,8 @@
         "sha256": "6e0ea4e4d04c8d0538f83009c480ee9bbd32679f56fc88b2a4841894cd14a905"
       },
       "sortie": {
-        "octets": 1592960,
-        "sha256": "057445b3b516984a6753db31cf9eadcc6f19e352643a5a5095c21e19e31f74a9"
+        "octets": 784784,
+        "sha256": "263545d8ec1894269d815684d4a0870b428d6ae1c4742fb5891d47587eb892fa"
       },
       "triangles": [
         54933
@@ -60,8 +76,8 @@
         "sha256": "38067191dc837f3390dde70f67221615ee60ffaf32b509636c02446a7bf6482e"
       },
       "sortie": {
-        "octets": 1383028,
-        "sha256": "74413010e89f0a70051d79866c7785520bf7264d268384b54576d002650d5738"
+        "octets": 570404,
+        "sha256": "058526874e03af83da2d7f4c81b9dbdbb8d272e12fd5cac5612c7371f02b8d3d"
       },
       "triangles": [
         11376
@@ -74,8 +90,8 @@
         "sha256": "4376368d241bd5a747efd4dc1359b40f69480b0173803df31c0fabdc3f90c1a7"
       },
       "sortie": {
-        "octets": 1381228,
-        "sha256": "d4f166cb80af52153817cc1d7b65c10c7cc28d71c99f261a16125467359d6299"
+        "octets": 652096,
+        "sha256": "7fa6f1522e160041d39e58e3478703ce24079ea5b3d77f723144ae53dd951be3"
       },
       "triangles": [
         50757
@@ -88,8 +104,8 @@
         "sha256": "a390e5ba83028d05d72d9c70bcfae941337d00a6c4fea83c021c3f2c4547aa57"
       },
       "sortie": {
-        "octets": 1482980,
-        "sha256": "6943dc621396b869a6842f4179374ef6211064f2d4cf921fe87999f9c774a22b"
+        "octets": 719612,
+        "sha256": "f161b7c490d20478969e92803904e5411a25fbbb78122ad30e1b7a2052e4f041"
       },
       "triangles": [
         46297
@@ -102,8 +118,8 @@
         "sha256": "1e643ca3456ffb9da5b4d43c46ce7da804fe7fe0152cc772696dedf93c3e55f2"
       },
       "sortie": {
-        "octets": 1160904,
-        "sha256": "5083bcc55561163b41deee9b79246d2bce931a572030283dc64022e3169a1acd"
+        "octets": 467328,
+        "sha256": "69415de961c352abe9096c54b257d43d8efeb382b4479469253e82600972ddc1"
       },
       "triangles": [
         42812
@@ -116,8 +132,8 @@
         "sha256": "3d2fc841df8bba2781f4a9fda62e4fef47a9fd42d9811541d82faaa7129d9274"
       },
       "sortie": {
-        "octets": 1425464,
-        "sha256": "f470f263f742cacb71458c88513eeea17d15c7a7aaad5c4078ca101adfca2ac7"
+        "octets": 678004,
+        "sha256": "17545a8480db159aae38cf3a335da50450487c14a72e50cf1adc87e2d4de895f"
       },
       "triangles": [
         52833
@@ -130,8 +146,8 @@
         "sha256": "07ad5d0d72f0678057e4775f86e9447166885720f17a5955ae9b090f7716ce9d"
       },
       "sortie": {
-        "octets": 1647628,
-        "sha256": "55ac9ef09e53d019ebeb9753bbb5c1c3f7386b4244546846439f39ebaddf1970"
+        "octets": 825916,
+        "sha256": "4683cc18cfd67b1f7fbc6e0f6e0c0e17c8cf5e6e0cad9428bb7aea422ad3dd53"
       },
       "triangles": [
         54871
@@ -144,8 +160,8 @@
         "sha256": "6e0ea4e4d04c8d0538f83009c480ee9bbd32679f56fc88b2a4841894cd14a905"
       },
       "sortie": {
-        "octets": 977460,
-        "sha256": "b43d34871de9d3bd1ff520bc3102eea773761e95c115ff66a59dafe54e49c84f"
+        "octets": 547316,
+        "sha256": "92bc329ae59ecf56475e871c7479819a0e3c71d41ba4a80523eac8e92b77abed"
       }
     }
   }

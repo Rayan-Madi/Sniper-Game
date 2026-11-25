@@ -153,7 +153,25 @@ describe('sharedResources', () => {
     const b = new THREE.Group()
     b.add(new THREE.Mesh(new THREE.SphereGeometry(), [new THREE.MeshBasicMaterial({ map: texture() }), new THREE.MeshBasicMaterial()]))
     markShared(a); markShared(b)
-    expect(sharedResources([a, b])).toEqual({ geometries: 2, textures: 3 })
+    expect(sharedResources([a, b])).toMatchObject({ geometries: 2, textures: 3 })
+  })
+
+  // Mémoire des modèles (spec du lot 5 §5 ; plan, tâche G3 : champ octetsModeles du memtest) : les octets des tableaux
+  // distincts des géométries partagées (attributs, tampons entrelacés, index), ce que le renderer envoie à la carte.
+  it('octets : chaque tableau des géométries partagées compté une fois, tampon entrelacé compris ; rien du reste', () => {
+    const boite = new THREE.BoxGeometry()   // 24 sommets : positions 288 o, normales 288, uv 192 ; 36 index sur 16 bits, 72
+    const entrelace = new THREE.BufferGeometry()
+    const tampon = new THREE.InterleavedBuffer(new Int16Array(4 * 10), 4)   // 10 sommets × 8 o : 80 o
+    entrelace.setAttribute('position', new THREE.InterleavedBufferAttribute(tampon, 3, 0, true))
+    entrelace.setAttribute('extra', new THREE.InterleavedBufferAttribute(tampon, 1, 3, false))   // même tampon
+    entrelace.setIndex(new THREE.BufferAttribute(new Uint32Array(12), 1))   // 48 o
+    const modele = new THREE.Group()
+    modele.add(new THREE.Mesh(boite, new THREE.MeshBasicMaterial()), new THREE.Mesh(boite, new THREE.MeshBasicMaterial()),
+      new THREE.Mesh(entrelace, new THREE.MeshBasicMaterial()))
+    markShared(modele)
+    const instance = new THREE.Group()
+    instance.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()))   // pas partagée
+    expect(sharedResources([modele, instance])).toEqual({ geometries: 2, textures: 0, octets: 288 + 288 + 192 + 72 + 80 + 48 })
   })
 
   it('ce qui n\'est pas marqué partagé ne compte pas', () => {
@@ -164,11 +182,11 @@ describe('sharedResources', () => {
     const tinted = model.material.clone()
     delete tinted.userData.shared
     root.add(new THREE.Mesh(model.geometry, tinted))
-    expect(sharedResources([root])).toEqual({ geometries: 1, textures: 1 })
+    expect(sharedResources([root])).toMatchObject({ geometries: 1, textures: 1 })
   })
 
   it('aucun arbre : rien', () => {
-    expect(sharedResources([])).toEqual({ geometries: 0, textures: 0 })
+    expect(sharedResources([])).toEqual({ geometries: 0, textures: 0, octets: 0 })
   })
 })
 

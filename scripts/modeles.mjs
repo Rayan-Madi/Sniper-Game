@@ -1,11 +1,12 @@
 // Pipeline des modèles (spec du lot 5 §3.3 ; plan, tâches G1, puis G2, G3 et N1), sur l'API de gltf-transform : jamais
 // « gltf-transform optimize », ni join, ni simplify du LOD0, ni resample, ni réencodage des textures (spec §2.1) ;
 // jamais un os ni un maillage renommé.
-// Usage : node scripts/modeles.mjs [--etape=a] [--a-blanc] [--sources=<dossier>] [--sortie=<dossier>]
+// Usage : node scripts/modeles.mjs [--etape=a|b] [--a-blanc] [--sources=<dossier>] [--sortie=<dossier>]
 //   sources : les 7 GLB d'origine, lus dans l'ordre de MODELS (src/characters.js) ; défaut modeles/sources/ (la tâche
 //             G2 les y déplace ; avant elle, --sources=public/models) ;
 //   sortie  : défaut public/models/ : les 7 GLB, animations/clips_mixamo.glb et le manifeste modeles.json ;
-//   --a-blanc : tout en mémoire, tailles et empreintes imprimées, rien d'écrit.
+//   --a-blanc : tout en mémoire, tailles et empreintes imprimées, rien d'écrit ;
+//   --etape : b par défaut depuis G3 (celle des modèles livrés), a pour l'étape sans perte.
 // Étape A, sans perte (la seule écrite à G1) :
 // 1. contrôle d'identité : les rotations des 18 clips communs (tous sauf Idle et Walk) sont identiques au bit près
 //    dans les 7 sources ; sinon arrêt, en nommant le modèle, le clip et l'os ;
@@ -13,9 +14,17 @@
 // 3. chaque modèle garde Idle et Walk entiers et, de chaque clip commun, la translation de ses hanches ;
 // 4. prune réglé (PRUNE_A), puis EXT_meshopt_compression sans filtre, index au bit près (MeshoptSansRotation).
 // Résultat du 24 novembre 2026 : 24 862 676 o de sources, 11 051 652 o en sortie (−55,5 %).
+// Étape B, perte contrôlée (tâche G3, spec §3.3, étape B), après les points 1 à 3 de l'étape A et le même prune :
+// reorder (cache de sommets puis ordre de lecture, cible « size ») ; quantize (QUANTIFICATION_B : positions sur 14
+// bits, coordonnées de texture sur 12, poids sur 8, indices d'os en u8 ; normales et tangentes laissées en flottants
+// pour le filtre octaédrique) ; puis EXT_meshopt_compression posée à la main en méthode FILTER : normales et tangentes
+// octaédriques sur 8 bits, rotations des clips en quaternions sur 16 bits, translations en exponentiel sur 12 bits,
+// index par le codec des triangles (l'ordre a changé de toute façon). Rien d'autre : les niveaux de détail (tâche N1)
+// viendront entre quantize et l'extension.
 // Lecture des sources de gltf-transform 4.5.1 (G1, pour G3 et N1) : la fonction meshopt() relance reorder (qui sépare
 // les sommets de primitives qui partagent leurs attributs avec des index différents) et quantize avant de poser
-// l'extension : l'étape B pose donc l'extension à la main (spec §3.3, étape B, point 4).
+// l'extension : l'étape B pose donc l'extension à la main (spec §3.3, étape B, point 4). Elle fait sinon ce que fait
+// meshopt() au niveau « high » (gltf-transform 4.5.1, functions/src/meshopt.ts) : mêmes étapes, même motif d'attributs.
 import { readFileSync } from 'node:fs'
 import * as fsPromesses from 'node:fs/promises'
 import { createHash } from 'node:crypto'
@@ -23,7 +32,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Document, Logger, NodeIO, PropertyType } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
-import { prune } from '@gltf-transform/functions'
+import { prune, reorder, quantize } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 
 export const REFERENCE = 'gangster_man_01.glb'
@@ -180,14 +189,58 @@ class MeshoptSansRotation extends EXTMeshoptCompression {
 // resample.
 export const PRUNE_A = { keepLeaves: true, keepAttributes: true, keepSolidTextures: true }
 
+// reorder de l'étape B : cible « size », celle de meshopt() (meilleure compression ; cache de sommets puis ordre de
+// lecture dans les deux cibles).
+export const REORDER_B = { target: 'size' }
+
+// quantize de l'étape B (spec §3.3, étape B, point 2 ; plan, G3). Le motif laisse NORMAL et TANGENT en flottants :
+// EXT_meshopt_compression les encode lui-même, en octaédrique sur 8 bits (méthode FILTER) ; les quantifier avant
+// ajouterait une seconde perte. Volume par maillage (défaut de gltf-transform) : chaque maillage a sa propre grille, et
+// son échelle et son décalage passent dans les matrices inverses de liaison de son squelette (copié par maillage).
+// Indices d'os en u8 dès que le squelette a 256 os au plus (quantize le fait de lui-même). Poids normalisés à 255 près
+// (sortPrimitiveWeights : la somme reste exacte, la pose de liaison aussi).
+export const QUANTIFICATION_B = {
+  pattern: /^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR)(_\d+)?$/,
+  quantizationVolume: 'mesh',
+  quantizePosition: 14,
+  quantizeTexcoord: 12,
+  quantizeWeight: 8,
+  quantizeColor: 8,
+  normalizeWeights: true,
+}
+
 // Prépare un Document à l'écriture, sur place. Étape 'a', sans perte : prune réglé, puis EXT_meshopt_compression,
 // requise, en méthode QUANTIZE de gltf-transform, qui n'applique aucun filtre (aucune quantification n'est faite avant :
-// le codec d'octets de meshopt rend attributs, index et animations au bit près). L'étape 'b' est la tâche G3.
+// le codec d'octets de meshopt rend attributs, index et animations au bit près). Étape 'b', perte contrôlée (tâche
+// G3) : le même prune, puis reorder et quantize s'il y a des maillages (le fichier des clips communs n'en a pas), puis
+// EXT_meshopt_compression, requise, en méthode FILTER, posée à la main (voir l'en-tête).
 export async function compresser(doc, { etape }) {
-  if (etape !== 'a') throw new Error(`étape ${etape} : seule l'étape a est écrite (l'étape b est la tâche G3 du plan)`)
+  if (etape !== 'a' && etape !== 'b') throw new Error(`étape inconnue : ${etape} (a ou b)`)
   await doc.transform(prune(PRUNE_A))
-  doc.createExtension(MeshoptSansRotation).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
+  if (etape === 'a') {
+    doc.createExtension(MeshoptSansRotation).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
+    return doc
+  }
+  if (doc.getRoot().listMeshes().length) {
+    await MeshoptEncoder.ready
+    await doc.transform(reorder({ encoder: MeshoptEncoder, ...REORDER_B }), quantize(QUANTIFICATION_B))
+  }
+  doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER })
   return doc
+}
+
+// Options d'une étape, telles que le manifeste les écrit
+function optionsDe(etape) {
+  if (etape === 'a') return { prune: PRUNE_A, meshopt: { methode: 'QUANTIZE (aucun filtre, aucune quantification)', index: 'INDICES' } }
+  return {
+    prune: PRUNE_A,
+    reorder: REORDER_B,
+    quantize: { ...QUANTIFICATION_B, pattern: String(QUANTIFICATION_B.pattern) },
+    meshopt: {
+      methode: 'FILTER', index: 'TRIANGLES', normales: 'octaédriques, 8 bits', tangentes: 'octaédriques, 8 bits',
+      rotations: 'quaternions, 16 bits', translations: 'exponentiel, 12 bits',
+    },
+  }
 }
 
 const OUTILS = ['@gltf-transform/core', '@gltf-transform/extensions', '@gltf-transform/functions', 'meshoptimizer']
@@ -223,7 +276,7 @@ export async function executer({ sources, sortie, etape = 'a', ecrire = false, f
   const manifeste = {
     etape,
     outils: Object.fromEntries(OUTILS.map(p => [p, versionDe(p)])),
-    options: { prune: PRUNE_A, meshopt: { methode: 'QUANTIZE (aucun filtre, aucune quantification)', index: 'INDICES' } },
+    options: optionsDe(etape),
     reference: REFERENCE,
     communs: [...COMMUNS],
     fichiers: Object.fromEntries(fichiers.map(f => [f.nom, f.nom === FICHIER_CLIPS
@@ -242,13 +295,13 @@ export async function ecrireSorties(sortie, { fichiers, manifeste }, fs = fsProm
   await fs.writeFile(join(sortie, 'modeles.json'), JSON.stringify(manifeste, null, 2) + '\n')
 }
 
-const USAGE = 'usage : node scripts/modeles.mjs [--etape=a] [--a-blanc] [--sources=<dossier>] [--sortie=<dossier>]'
+const USAGE = 'usage : node scripts/modeles.mjs [--etape=a|b] [--a-blanc] [--sources=<dossier>] [--sortie=<dossier>]'
 
-// Arguments. Défauts : étape a, sources dans modeles/sources/ (déplacées là par la tâche G2 ; avant elle,
-// --sources=public/models), sortie dans public/models/. Tout argument inconnu est refusé : une faute de frappe sur
-// --a-blanc ferait écrire.
+// Arguments. Défauts : étape b (depuis G3 : une commande nue ne réécrit pas les modèles livrés avec l'étape a), sources
+// dans modeles/sources/ (déplacées là par la tâche G2 ; avant elle, --sources=public/models), sortie dans
+// public/models/. Tout argument inconnu est refusé : une faute de frappe sur --a-blanc ferait écrire.
 export function lireArguments(argv) {
-  const args = { etape: 'a', aBlanc: false, sources: 'modeles/sources', sortie: 'public/models' }
+  const args = { etape: 'b', aBlanc: false, sources: 'modeles/sources', sortie: 'public/models' }
   for (const a of argv) {
     let m
     if (a === '--a-blanc') args.aBlanc = true

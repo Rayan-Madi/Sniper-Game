@@ -6,7 +6,8 @@ Ce dossier (public/models/) ne contient que des fichiers produits
 par le pipeline des modèles, scripts/modeles.mjs (gratuit, sur
 gltf-transform) : ne pas les éditer à la main.
 
-  - les 7 modèles .glb, compressés (EXT_meshopt_compression) ;
+  - les 7 modèles .glb, quantifiés et compressés (étape b :
+    KHR_mesh_quantization, EXT_meshopt_compression) ;
   - animations/clips_mixamo.glb : les rotations des 18 clips
     communs aux 7 modèles, une seule fois (chaque modèle ne garde
     que Idle, Walk et la translation de ses hanches) ;
@@ -36,8 +37,11 @@ AJOUTER OU REMPLACER UN PERSONNAGE (MIXAMO) :
    (Electron).
 
 4) Lance, à la racine du dépôt :
-      node scripts/modeles.mjs --etape=a --a-blanc   (essai, rien d'écrit)
-      node scripts/modeles.mjs --etape=a             (écrit ce dossier)
+      node scripts/modeles.mjs --a-blanc   (essai, rien d'écrit)
+      node scripts/modeles.mjs             (écrit ce dossier)
+   (étape b par défaut, celle des modèles du jeu ; --etape=a
+   donne l'étape sans perte, deux fois plus lourde, à ne pas
+   livrer)
    Le pipeline vérifie que les rotations des 18 clips communs du
    nouveau modèle sont identiques au bit près à celles des
    autres ; sinon il s'arrête en nommant le modèle, le clip et

@@ -44,7 +44,8 @@ export function seedOf(step) {
 
 // Compteurs du renderer (three r185 : renderer.info) et tas JS de Chrome (performance.memory), null ailleurs. models :
 // géométries et textures des modèles chargés (characters.js, modelResources), publiées avec le relevé : le critère
-// « partie complète » les ajoute au menu de départ (spec du lot 1, §6 reformulé le 9 octobre 2026, §8).
+// « partie complète » les ajoute au menu de départ (spec du lot 1, §6 reformulé le 9 octobre 2026, §8). octetsModeles :
+// les octets de leurs géométries (spec du lot 5 §5 : ≤ 9 Mo niveaux compris ; plan du lot 5, tâche G3).
 export function measure(info, memory, models) {
   return {
     geometries: info.memory.geometries,
@@ -54,6 +55,7 @@ export function measure(info, memory, models) {
     triangles: info.render.triangles,
     tasMo: memory ? Math.round(memory.usedJSHeapSize / 1e6) : null,
     ...(models ? { geometriesModeles: models.geometries, texturesModeles: models.textures } : {}),
+    ...(models && Number.isFinite(models.octets) ? { octetsModeles: models.octets } : {}),
   }
 }
 

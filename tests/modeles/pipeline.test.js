@@ -320,7 +320,10 @@ describe('garde-fous de l\'écriture', () => {
   })
 
   it('arguments : --a-blanc n\'écrit pas ; un argument inconnu (faute de frappe sur --a-blanc) est refusé', () => {
-    expect(lireArguments([])).toEqual({ etape: 'a', aBlanc: false, sources: 'modeles/sources', sortie: 'public/models' })
+    // étape b par défaut depuis G3 (spec §3.3 : « défaut une fois validée ») : une commande nue ne réécrit pas les
+    // modèles livrés avec l'étape a
+    expect(lireArguments([])).toEqual({ etape: 'b', aBlanc: false, sources: 'modeles/sources', sortie: 'public/models' })
+    expect(lireArguments(['--etape=a'])).toMatchObject({ etape: 'a' })
     expect(lireArguments(['--etape=a', '--a-blanc', '--sources=public/models'])).toEqual({ etape: 'a', aBlanc: true, sources: 'public/models', sortie: 'public/models' })
     expect(lireArguments(['--sortie=ailleurs'])).toMatchObject({ sortie: 'ailleurs' })
     for (const faux of [['--ablanc'], ['--a_blanc'], ['a-blanc'], ['--etape=c'], ['--etape'], ['--sources='], ['--sortie=']]) {

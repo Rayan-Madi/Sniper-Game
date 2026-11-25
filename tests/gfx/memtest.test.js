@@ -86,6 +86,16 @@ describe('measure : compteurs du renderer et tas JS', () => {
       geometriesModeles: 38, texturesModeles: 29,
     })
   })
+
+  // Mémoire des modèles (spec du lot 5 §5 : géométries ≤ 9 Mo niveaux compris ; plan, tâche G3) : les octets des
+  // géométries des modèles chargés (sharedResources de src/gfx/dispose.js), publiés avec le relevé.
+  it('publie les octets des géométries des modèles chargés (octetsModeles) quand on les lui donne', () => {
+    const info = { memory: { geometries: 447, textures: 32 }, programs: [], render: { calls: 540, triangles: 10506 } }
+    expect(measure(info, undefined, { geometries: 38, textures: 29, octets: 7123456 })).toEqual({
+      geometries: 447, textures: 32, programmes: 0, appels: 540, triangles: 10506, tasMo: null,
+      geometriesModeles: 38, texturesModeles: 29, octetsModeles: 7123456,
+    })
+  })
 })
 
 describe('runMemtest : monte, rend, mesure, publie', () => {
