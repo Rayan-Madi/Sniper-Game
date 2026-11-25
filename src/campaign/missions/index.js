@@ -12,11 +12,14 @@
 //   zone      { minX, maxX, minZ, maxZ } (m) : le rectangle où les PNJ apparaissent et marchent
 //   route     { z, depart, sens } : une route le long de X, à z ; un véhicule y entre à x = depart, vers +X (sens 1) ou
 //             vers -X (sens -1)
-//   places    { nom: { x, z, assise, debout } } : où une cible est posée ; assise : la hauteur du personnage assis (m),
-//             debout : [dx, dz], où il se tient une fois levé, depuis l'assise (m) ; les deux sont facultatifs
+//   places    { nom: { x, z, assise, debout, cap } } : où une cible est posée ; assise : la hauteur du personnage assis
+//             (m), debout : [dx, dz], où il se tient une fois levé, depuis l'assise (m), cap : vers où il regarde (rad,
+//             comme NPC : 0 regarde +Z) ; les trois sont facultatifs
 //   sorties   { nom: { x, z } } et abris { nom: { x, z } } : sorties et abris nommés (spec §2 f) ; aucun aujourd'hui
-// Chaque carte rend oeil, zone, places, sorties et abris (ces trois-là vides au besoin), plus les points et routes que
-// ses missions citent.
+//   zones     { nom: zone } : des zones nommées (tâche 3b.4 du lot 3), où apparaissent et marchent une cible, un garde
+//             ou les civils qui en citent une, hors des obstacles de la carte (src/campaign/apparitions.js)
+// Chaque carte rend oeil, zone, places, sorties et abris (ces trois-là vides au besoin), plus les points, routes et
+// zones nommées que ses missions citent (zones est facultatif).
 //
 // Champs d'une mission :
 //   numero       1 à 6 : l'ordre de la campagne, et sa carte, MAP_BUILDERS[numero - 1]
@@ -46,12 +49,20 @@
 //                modèle. Facultatifs : teinte (celle du modèle entier ; sans elle, aucune : la texture du portrait),
 //                teinteMaillage ({ maillage: teinte } : celle de ces maillages seulement, le polo de Marc), place (une
 //                ancre de places, où la cible est posée au lieu du hasard), routine ('telephone' : assise au téléphone,
-//                tant qu'elle ne fuit pas).
-//                gardes { nombre, modele, teinte } : leur nombre ; modele, le modèle de tous les gardes de la mission
-//                (et leur teinte, aucune sans elle), sinon un modèle tiré dans le pool des gardes.
-//                civils { nombre, danse, exclure } : un nombre, ou [min, max] tiré au hasard (nombreDeCivils) ; danse : la
-//                foule danse (la fête) ; exclure : les modèles écartés de leur tirage, les sosies des cibles (la règle
-//                « aucun modèle partagé » vaut par mission ; la foule de M6 partage exprès celui du commanditaire)
+//                tant qu'elle ne fuit pas), prenom (son prénom pour les messages d'échec et la radio, 'Luc' ; tâche
+//                3b.4), zone (une ancre de zones : la cible y apparaît, hors des obstacles, et y marche, au lieu de la
+//                zone de la mission ; tâche 3b.4).
+//                gardes { nombre, modele, teinte, entrees } : leur nombre ; modele, le modèle de tous les gardes de la
+//                mission (et leur teinte, aucune sans elle), sinon un modèle tiré dans le pool des gardes ; entrees,
+//                facultatif (tâche 3b.4) : une entrée par garde, dans l'ordre, de longueur nombre, [{ zone }] ; zone,
+//                facultative, une ancre de zones où ce garde apparaît, hors des obstacles, et marche ; un garde sans
+//                entrée ou sans zone apparaît dans la zone de la mission, comme avant. modele et teinte valent pour tous
+//                (src/campaign/apparitions.js, optionsDeGarde, nombreDeGardes).
+//                civils { nombre, danse, exclure, zone } : un nombre, ou [min, max] tiré au hasard (nombreDeCivils) ;
+//                danse : la foule danse (la fête) ; exclure : les modèles écartés de leur tirage, les sosies des cibles
+//                (la règle « aucun modèle partagé » vaut par mission ; la foule de M6 partage exprès celui du
+//                commanditaire) ; zone, facultative (tâche 3b.4) : une ancre de zones où ils apparaissent, hors des
+//                obstacles, et marchent
 //   allure       { cibles, gardes, imprevisibles } : le pas des PNJ (m/s), celui des cibles, que les civils suivent
 //                aussi, et celui des gardes ; imprevisibles : les cibles changent d'activité plus souvent (src/npc.js)
 //   marqueurs    le marqueur rouge au-dessus des cibles : en M1 seulement, le tutoriel (tâche A7). Sans marqueur, les
@@ -138,22 +149,28 @@ const FORMES = {
   point: a => Array.isArray(a) && a.length === 3 && a.every(fini),
   zone: a => !!a && ['minX', 'maxX', 'minZ', 'maxZ'].every(k => fini(a[k])) && a.minX < a.maxX && a.minZ < a.maxZ,
   place: a => !!a && fini(a.x) && fini(a.z) && (a.assise === undefined || fini(a.assise)) &&
-    (a.debout === undefined || (Array.isArray(a.debout) && a.debout.length === 2 && a.debout.every(fini))),
+    (a.debout === undefined || (Array.isArray(a.debout) && a.debout.length === 2 && a.debout.every(fini))) &&
+    (a.cap === undefined || fini(a.cap)),
   sortie: a => !!a && fini(a.x) && fini(a.z),
   abri: a => !!a && fini(a.x) && fini(a.z),
   route: a => !!a && fini(a.z) && fini(a.depart) && (a.sens === 1 || a.sens === -1),
 }
 const AVEC_ARTICLE = { point: 'un point', zone: 'une zone', place: 'une place', sortie: 'une sortie', abri: 'un abri', route: 'une route' }
 
-// Les ancres que cite la mission, dans l'ordre de ses champs : { champ, sorte, nom }, plus groupe (places, sorties ou
-// abris) pour une ancre rangée dans un groupe de la carte ; les autres sont à la racine de ses ancres.
+// Les ancres que cite la mission, dans l'ordre de ses champs : { champ, sorte, nom }, plus groupe (places, sorties,
+// abris ou zones) pour une ancre rangée dans un groupe de la carte ; les autres sont à la racine de ses ancres.
 export function ancresCitees(m) {
   const out = [{ champ: 'poste.oeil', sorte: 'point', nom: m.poste.oeil }]
   if (m.poste.regard) out.push({ champ: 'poste.regard', sorte: 'point', nom: m.poste.regard })
   out.push({ champ: 'zone', sorte: 'zone', nom: m.zone })
   m.casting.cibles.forEach((c, i) => {
     if (c.place) out.push({ champ: `casting.cibles[${i}].place`, sorte: 'place', groupe: 'places', nom: c.place })
+    if (c.zone) out.push({ champ: `casting.cibles[${i}].zone`, sorte: 'zone', groupe: 'zones', nom: c.zone })
   })
+  m.casting.gardes?.entrees?.forEach((e, i) => {
+    if (e?.zone) out.push({ champ: `casting.gardes.entrees[${i}].zone`, sorte: 'zone', groupe: 'zones', nom: e.zone })
+  })
+  if (m.casting.civils?.zone) out.push({ champ: 'casting.civils.zone', sorte: 'zone', groupe: 'zones', nom: m.casting.civils.zone })
   m.sorties.forEach((nom, i) => out.push({ champ: `sorties[${i}]`, sorte: 'sortie', groupe: 'sorties', nom }))
   m.abris.forEach((nom, i) => out.push({ champ: `abris[${i}]`, sorte: 'abri', groupe: 'abris', nom }))
   if (m.choixMoral) out.push({ champ: 'choixMoral.cadenas', sorte: 'point', nom: m.choixMoral.cadenas })
@@ -165,13 +182,13 @@ export function ancresCitees(m) {
 const LIEU = { 'poste.oeil': 'oeil', 'poste.regard': 'regard', zone: 'zone', 'choixMoral.cadenas': 'cadenas', 'convoi.route': 'route' }
 
 // Les lieux de la mission : les ancres qu'elle cite, prises telles quelles dans celles de sa carte (ancres).
-// { oeil, regard, zone, places, sorties, abris, cadenas, route } : places, sorties et abris ne gardent que les ancres
-// citées ; regard, cadenas et route valent null quand la mission n'en cite pas. Erreur, qui nomme la mission, le champ
-// et l'ancre, si une ancre citée manque à la carte ou n'a pas la forme de sa sorte.
+// { oeil, regard, zone, places, sorties, abris, zones, cadenas, route } : places, sorties, abris et zones ne gardent que
+// les ancres citées ; regard, cadenas et route valent null quand la mission n'en cite pas. Erreur, qui nomme la
+// mission, le champ et l'ancre, si une ancre citée manque à la carte ou n'a pas la forme de sa sorte.
 export function resoudreAncres(m, ancres) {
   const qui = `M${m.numero}`
   if (!ancres) throw new Error(`${qui} : la carte ne rend pas d'ancres`)
-  const lieux = { oeil: null, regard: null, zone: null, places: {}, sorties: {}, abris: {}, cadenas: null, route: null }
+  const lieux = { oeil: null, regard: null, zone: null, places: {}, sorties: {}, abris: {}, zones: {}, cadenas: null, route: null }
   const propre = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : undefined)
   for (const c of ancresCitees(m)) {
     const a = propre(c.groupe ? propre(ancres, c.groupe) : ancres, c.nom)

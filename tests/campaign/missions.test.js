@@ -49,12 +49,17 @@ const FORMES = {
   point: a => Array.isArray(a) && a.length === 3 && a.every(fini),
   zone: a => !!a && ['minX', 'maxX', 'minZ', 'maxZ'].every(k => fini(a[k])) && a.minX < a.maxX && a.minZ < a.maxZ,
   place: a => !!a && fini(a.x) && fini(a.z) && (a.assise === undefined || fini(a.assise)) &&
-    (a.debout === undefined || (Array.isArray(a.debout) && a.debout.length === 2 && a.debout.every(fini))),
+    (a.debout === undefined || (Array.isArray(a.debout) && a.debout.length === 2 && a.debout.every(fini))) &&
+    (a.cap === undefined || fini(a.cap)),
   sortie: a => !!a && fini(a.x) && fini(a.z),
   abri: a => !!a && fini(a.x) && fini(a.z),
   route: a => !!a && fini(a.z) && fini(a.depart) && (a.sens === 1 || a.sens === -1),
 }
-const GROUPES = { sorties: 'sortie', abris: 'abri', places: 'place' }
+// Les groupes d'ancres nommées d'une carte, et la sorte de leurs ancres. places, sorties et abris sont dans chaque carte
+// (vides au besoin) ; zones (tâche 3b.4 du lot 3 : la zone d'une cible, d'un garde ou des civils) est facultatif, dans
+// les seules cartes dont les missions en citent une.
+const GROUPES = { sorties: 'sortie', abris: 'abri', places: 'place', zones: 'zone' }
+const GROUPES_OBLIGATOIRES = ['places', 'sorties', 'abris']
 const AVEC_ARTICLE = { point: 'un point', zone: 'une zone', place: 'une place', sortie: 'une sortie', abri: 'un abri', route: 'une route' }
 
 // Source d'index.js, en fins de ligne LF comme le dépôt le stocke (sous Windows, core.autocrlf peut l'extraire en CRLF).
@@ -159,14 +164,22 @@ function defautsDeForme(m) {
   const teinte = v => v === undefined || fini(v)
   const parMaillage = v => v === undefined || (!!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 &&
     Object.entries(v).every(([k, t]) => nom(k) && fini(t)))
+  // Tâche 3b.4 : le prénom d'une cible et sa zone (une ancre du groupe zones), une entrée par garde (entrees, de la
+  // longueur de nombre, chacune avec sa zone au besoin), la zone des civils ; tous facultatifs.
+  const facultatif = v => v === undefined || nom(v)
+  const objet = v => !!v && typeof v === 'object' && !Array.isArray(v)
   exige(Array.isArray(c.cibles) && c.cibles.length > 0 && c.cibles.every(x => !!x && typeof x === 'object' &&
     nom(x.modele) && typeof x.femme === 'boolean' && teinte(x.teinte) && parMaillage(x.teinteMaillage) &&
-    (x.place === undefined || nom(x.place)) && (x.routine === undefined || x.routine === 'telephone')), 'casting.cibles')
+    facultatif(x.place) && (x.routine === undefined || x.routine === 'telephone') && facultatif(x.prenom) &&
+    facultatif(x.zone)), 'casting.cibles')
   const g = c.gardes || {}
-  exige(Number.isInteger(g.nombre) && g.nombre >= 0 && (g.modele === undefined || nom(g.modele)) && teinte(g.teinte), 'casting.gardes')
+  exige(Number.isInteger(g.nombre) && g.nombre >= 0 && (g.modele === undefined || nom(g.modele)) && teinte(g.teinte) &&
+    (g.entrees === undefined || (Array.isArray(g.entrees) && g.entrees.length === g.nombre &&
+      g.entrees.every(e => objet(e) && facultatif(e.zone)))), 'casting.gardes')
   const civ = c.civils || {}, n = civ.nombre
   exige((Number.isInteger(n) ? n >= 0 : Array.isArray(n) && n.length === 2 && n.every(Number.isInteger) && n[0] >= 0 &&
-    n[0] <= n[1]) && (civ.exclure === undefined || (Array.isArray(civ.exclure) && civ.exclure.every(nom))), 'casting.civils')
+    n[0] <= n[1]) && (civ.exclure === undefined || (Array.isArray(civ.exclure) && civ.exclure.every(nom))) &&
+    facultatif(civ.zone), 'casting.civils')
   const a = m.allure || {}
   exige(fini(a.cibles) && fini(a.gardes) && typeof a.imprevisibles === 'boolean', 'allure')
   exige(typeof m.marqueurs === 'boolean', 'marqueurs')
@@ -264,8 +277,28 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     ['des gardes comptés par un nombre seul (la forme d\'avant la tâche)', c => ({ ...c, gardes: 2 }), 'casting.gardes'],
     ['un modèle de gardes vide', c => ({ ...c, gardes: { nombre: 2, modele: '' } }), 'casting.gardes'],
     ['des exclus qui ne sont pas une liste', c => ({ ...c, civils: { ...c.civils, exclure: 'mafia_woman_02' } }), 'casting.civils'],
+    // Tâche 3b.4 : prénom, zones, entrées des gardes
+    ['un prénom vide', c => ({ ...c, cibles: [{ ...c.cibles[0], prenom: '' }] }), 'casting.cibles'],
+    ['une zone de cible qui n\'est pas un nom', c => ({ ...c, cibles: [{ ...c.cibles[0], zone: 3 }] }), 'casting.cibles'],
+    ['des entrées de gardes qui ne sont pas des objets', c => ({ ...c, gardes: { nombre: 1, entrees: [3] } }), 'casting.gardes'],
+    ['moins d\'entrées que de gardes', c => ({ ...c, gardes: { nombre: 2, entrees: [{}] } }), 'casting.gardes'],
+    ['plus d\'entrées que de gardes', c => ({ ...c, gardes: { nombre: 1, entrees: [{}, {}] } }), 'casting.gardes'],
+    ['des entrées qui ne sont pas une liste', c => ({ ...c, gardes: { nombre: 1, entrees: { zone: 'quai' } } }), 'casting.gardes'],
+    ['une zone d\'entrée vide', c => ({ ...c, gardes: { nombre: 1, entrees: [{ zone: '' }] } }), 'casting.gardes'],
+    ['une zone des civils vide', c => ({ ...c, civils: { ...c.civils, zone: '' } }), 'casting.civils'],
   ])('témoin : %s : relevé', (_, casting, attendu) => {
     expect(defautsDeForme({ ...MISSIONS[0], casting: casting(MISSIONS[0].casting) })).toEqual([attendu])
+  })
+
+  // La forme d'A6 sans entrées reste acceptée (les six missions du socle) ; la forme complète de 3b.4 aussi.
+  it('les champs de la tâche 3b.4, tels que les cartes réécrites les rempliront, sont acceptés', () => {
+    const c = MISSIONS[1].casting
+    expect(defautsDeForme({ ...MISSIONS[1], casting: { ...c,
+      cibles: c.cibles.map((x, i) => ({ ...x, prenom: ['Luc', 'Marc'][i], zone: 'encaissement' })),
+      gardes: { nombre: 2, modele: 'mafia_boss', entrees: [{}, { zone: 'trottoir' }] },
+      civils: { ...c.civils, zone: 'place' },
+    } })).toEqual([])
+    expect(defautsDeForme({ ...MISSIONS[0], casting: { ...MISSIONS[0].casting, gardes: { nombre: 0, entrees: [] } } })).toEqual([])
   })
 })
 
@@ -294,7 +327,9 @@ describe('les cartes ne disent que leur décor : sol, écho, pluie et ancres nom
     it(`M${i + 1} : ni poste, ni zone d'apparition, ni règle de jeu hors des ancres`, () => {
       expect(Object.keys(info).filter(k => !['groundY', 'acoustics', 'rain', 'ancres'].includes(k))).toEqual([])
       expect(info.ancres, 'la carte ne rend pas d\'ancres').toBeTruthy()
-      for (const g of Object.keys(GROUPES)) expect(typeof info.ancres[g], g).toBe('object')
+      for (const g of GROUPES_OBLIGATOIRES) expect(typeof info.ancres[g], g).toBe('object')
+      // zones est facultatif (aucune carte du socle n'en a) : s'il est là, c'est un groupe
+      if (info.ancres.zones !== undefined) expect(typeof info.ancres.zones, 'zones').toBe('object')
     })
 
     it(`M${i + 1} : chaque ancre a la forme d'une sorte connue`, () => {
@@ -357,13 +392,21 @@ describe('ancresCitees et resoudreAncres', () => {
     oeil: [1, 2, 3], regard: [4, 5, 6], autreOeil: [7, 8, 9], cadenas: [0, 1, 2],
     zone: { minX: -1, maxX: 1, minZ: -2, maxZ: 2 },
     route: { z: -4, depart: -55, sens: 1 },
-    places: { banc: { x: 1, z: 2, assise: 0.4, debout: [0, 0.5] }, chaise: { x: 3, z: 4 } },
+    places: { banc: { x: 1, z: 2, assise: 0.4, debout: [0, 0.5], cap: 1.5 }, chaise: { x: 3, z: 4 }, tabouret: { x: 5, z: 5, cap: NaN } },
     sorties: { porte: { x: 9, z: 9 }, ruelle: { x: -9, z: 9 } },
     abris: { igloo: { x: 0, z: -9 } },
+    zones: {
+      etal: { minX: 0, maxX: 2, minZ: -1, maxZ: 1 }, trottoir: { minX: -3, maxX: -2, minZ: 0, maxZ: 4 },
+      foule: { minX: 2, maxX: 6, minZ: 2, maxZ: 6 }, reserve: { minX: 8, maxX: 7, minZ: 7, maxZ: 8 },
+    },
   }
   const mission = {
     numero: 7, poste: { oeil: 'oeil', regard: 'regard' }, zone: 'zone',
-    casting: { cibles: [{ place: 'banc' }, {}, { place: 'chaise' }] },
+    casting: {
+      cibles: [{ place: 'banc' }, { zone: 'etal' }, { place: 'chaise' }],
+      gardes: { nombre: 2, entrees: [{}, { zone: 'trottoir' }] },
+      civils: { zone: 'foule' },
+    },
     sorties: ['ruelle'], abris: ['igloo'],
     choixMoral: { cadenas: 'cadenas' }, convoi: { route: 'route' },
   }
@@ -381,7 +424,10 @@ describe('ancresCitees et resoudreAncres', () => {
       { champ: 'poste.regard', sorte: 'point', nom: 'regard' },
       { champ: 'zone', sorte: 'zone', nom: 'zone' },
       { champ: 'casting.cibles[0].place', sorte: 'place', groupe: 'places', nom: 'banc' },
+      { champ: 'casting.cibles[1].zone', sorte: 'zone', groupe: 'zones', nom: 'etal' },
       { champ: 'casting.cibles[2].place', sorte: 'place', groupe: 'places', nom: 'chaise' },
+      { champ: 'casting.gardes.entrees[1].zone', sorte: 'zone', groupe: 'zones', nom: 'trottoir' },
+      { champ: 'casting.civils.zone', sorte: 'zone', groupe: 'zones', nom: 'foule' },
       { champ: 'sorties[0]', sorte: 'sortie', groupe: 'sorties', nom: 'ruelle' },
       { champ: 'abris[0]', sorte: 'abri', groupe: 'abris', nom: 'igloo' },
       { champ: 'choixMoral.cadenas', sorte: 'point', nom: 'cadenas' },
@@ -394,17 +440,18 @@ describe('ancresCitees et resoudreAncres', () => {
       oeil: [1, 2, 3], regard: [4, 5, 6], zone: ancres.zone,
       places: { banc: ancres.places.banc, chaise: ancres.places.chaise },
       sorties: { ruelle: ancres.sorties.ruelle }, abris: { igloo: ancres.abris.igloo },
+      zones: { etal: ancres.zones.etal, trottoir: ancres.zones.trottoir, foule: ancres.zones.foule },
       cadenas: [0, 1, 2], route: ancres.route,
     })
     const l = resoudreAncres({ ...mission, poste: { oeil: 'autreOeil', regard: 'regard' } }, ancres)
     expect(l.oeil).toBe(ancres.autreOeil)
   })
 
-  it('sans regard, cadenas ni convoi : null ; ni place, sortie ni abri cités : vides', () => {
+  it('sans regard, cadenas ni convoi : null ; ni place, sortie, abri ni zone cités : vides', () => {
     const simple = { numero: 7, poste: { oeil: 'oeil', regard: null }, zone: 'zone', casting: { cibles: [{}] }, sorties: [], abris: [] }
     expect(ancresCitees(simple).map(c => c.champ)).toEqual(['poste.oeil', 'zone'])
     expect(resoudreAncres(simple, ancres)).toEqual({ oeil: [1, 2, 3], regard: null, zone: ancres.zone, places: {}, sorties: {},
-      abris: {}, cadenas: null, route: null })
+      abris: {}, zones: {}, cadenas: null, route: null })
   })
 
   // Témoins du contrat : chaque défaut est refusé, avec la mission, le champ et l'ancre en cause.
@@ -418,6 +465,16 @@ describe('ancresCitees et resoudreAncres', () => {
     ['un point cité comme zone', { zone: 'oeil' }, /M7 : zone : l'ancre « oeil » n'a pas la forme d'une zone/],
     ['une route absente', { convoi: { route: 'piste' } }, /M7 : convoi\.route : l'ancre « piste » manque/],
     ['une place prise à la racine plutôt que dans places', { casting: { cibles: [{ place: 'cadenas' }] } }, /M7 : casting\.cibles\[0\]\.place : l'ancre « cadenas » manque/],
+    // Tâche 3b.4 : les zones nommées (cible, entrée de garde, civils), et le cap d'une place
+    ['une zone de cible absente', { casting: { cibles: [{ zone: 'quai' }] } }, /M7 : casting\.cibles\[0\]\.zone : l'ancre « quai » manque/],
+    ['une zone d\'entrée de garde absente', { casting: { cibles: [{}], gardes: { nombre: 1, entrees: [{ zone: 'quai' }] } } },
+      /M7 : casting\.gardes\.entrees\[0\]\.zone : l'ancre « quai » manque/],
+    ['une zone des civils absente', { casting: { cibles: [{}], civils: { zone: 'quai' } } }, /M7 : casting\.civils\.zone : l'ancre « quai » manque/],
+    ['une zone prise à la racine plutôt que dans zones', { casting: { cibles: [{ zone: 'zone' }] } }, /M7 : casting\.cibles\[0\]\.zone : l'ancre « zone » manque/],
+    ['une zone nommée qui n\'a pas la forme d\'une zone (minX après maxX)', { casting: { cibles: [{ zone: 'reserve' }] } },
+      /M7 : casting\.cibles\[0\]\.zone : l'ancre « reserve » n'a pas la forme d'une zone/],
+    ['une place au cap qui n\'est pas un nombre fini', { casting: { cibles: [{ place: 'tabouret' }] } },
+      /M7 : casting\.cibles\[0\]\.place : l'ancre « tabouret » n'a pas la forme d'une place/],
   ])('%s : erreur', (_, mutation, message) => {
     expect(() => resoudreAncres({ ...mission, ...mutation }, ancres)).toThrow(message)
   })

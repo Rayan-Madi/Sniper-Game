@@ -19,6 +19,12 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // Témoin : sur le main.js et les missions d'avant la tâche (commit 201da61), Markov n'a son modèle qu'une fois sur
 // trois environ, Verne jamais, et rien n'écarte les sosies (vus rouges). Plus bas, chaque pièce du câblage est retirée
 // du main.js d'aujourd'hui, et un test rougit.
+// Depuis la tâche 3b.4 du lot 3, mountLevel crée ses PNJ par les options de src/campaign/apparitions.js (optionsDeCible,
+// optionsDeGarde, optionsDeCivil, nombreDeGardes), qui entrent dans la portée avec getObstacles (src/maps/index.js) :
+// les vrais modules, les assertions inchangées. Les pièces du casting des cibles, des gardes et des civils y sont
+// passées : leurs témoins retirent la pièce d'une copie d'apparitions.js exécutée telle quelle
+// (tests/campaign/moduleModifie.js), qui prend la place du vrai module dans la portée. Témoin de l'adaptation : la
+// portée d'avant la tâche sur le main.js de la tâche, vue rouge (ReferenceError: optionsDeCible is not defined).
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -32,10 +38,12 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
 const { scene } = await import('../../src/scene.js')
 const characters = await import('../../src/characters.js')
 const { NPC, STATES } = await import('../../src/npc.js')
-const { MAP_BUILDERS, clearMap } = await import('../../src/maps/index.js')
+const { MAP_BUILDERS, clearMap, getObstacles } = await import('../../src/maps/index.js')
 const { withSeed } = await import('../../src/gfx/memtest.js')
 const { isShared } = await import('../../src/gfx/dispose.js')
 const { MISSIONS, missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../../src/campaign/missions/index.js')
+const APPARITIONS = await import('../../src/campaign/apparitions.js')
+const { moduleModifie } = await import('./moduleModifie.js')
 
 // Les cartes, construites une fois (hasard à graine) : mountLevel les reçoit telles quelles à chaque montage.
 const CARTES = MAP_BUILDERS.map((build, i) => withSeed(1000 + i, build))
@@ -50,8 +58,10 @@ afterAll(() => vi.restoreAllMocks())
 const fichier = url => url.split('/').pop().replace(/\.glb$/, '')
 
 // mountLevel exécuté tel quel, dans une portée faite de doublures (ce qui ne touche pas au casting : écho, profil de
-// caméra, lunette, cadenas, jeeps) et des vrais modules du casting.
-function monteur(source = MAIN_SRC, mission = null) {
+// caméra, lunette, cadenas, jeeps) et des vrais modules du casting ; apparitions : le module des options des PNJ (le
+// vrai, ou une copie fautive pour un témoin).
+function monteur(source = MAIN_SRC, mission = null, apparitions = APPARITIONS) {
+  const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = apparitions
   return executer(['mountLevel'], {
     removeMoralLock: () => {}, applyQuality: () => {},
     currentMission: null, missionFor: mission ? () => mission : missionFor,
@@ -64,6 +74,7 @@ function monteur(source = MAIN_SRC, mission = null) {
     setZoom: () => {}, setZero: () => {}, recoil: { reset() {} }, recoilOffset: null,
     mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
+    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles,
   }, source)
 }
 
@@ -76,8 +87,8 @@ function vu(npc) {
 }
 
 // n montages de la mission numero ; chacun relevé ({ cibles, gardes, civils }), puis ses PNJ libérés.
-function montages(numero, n, { source, mission } = {}) {
-  const s = monteur(source, mission)
+function montages(numero, n, { source, mission, apparitions } = {}) {
+  const s = monteur(source, mission, apparitions)
   const out = []
   for (let k = 0; k < n; k++) {
     s.poser({ npcs: [], targets: [], guards: [], civilians: [] })
@@ -150,43 +161,52 @@ describe('une mission qui cite un modèle que le jeu n\'a pas ne se monte pas', 
   })
 })
 
-// Témoins du câblage : chaque pièce retirée du main.js d'aujourd'hui fait rougir un des tests plus haut.
+// Témoins du câblage : chaque pièce retirée fait rougir un des tests plus haut. Depuis la tâche 3b.4, les pièces des
+// options des PNJ sont dans src/campaign/apparitions.js : sans(…) les retire d'une copie de ce module, exécutée telle
+// quelle (la chaîne relue telle qu'apparitions.js l'écrit, une fois exactement, sinon « témoin impossible »), qui
+// remplace le vrai dans la portée de mountLevel.
 describe('témoins du câblage de mountLevel', () => {
-  const sans = (avant, apres = '') => {
-    expect(MAIN_SRC.split(avant), `« ${avant} » absent de main.js, ou plusieurs fois : témoin impossible`).toHaveLength(2)
-    return MAIN_SRC.replace(avant, apres)
-  }
+  const sans = (avant, apres = '') => moduleModifie('src/campaign/apparitions.js', [avant, apres], { castingDesCivils })
   const CASTING_CIBLE = 'casting: { model: c.modele, strict: true, teinte: c.teinte ?? 0xffffff, teinteMaillage: c.teinteMaillage },'
 
   it('les cibles sans casting : Verne et Halder tirés dans le pool des cibles', () => {
-    const vus = montages(4, 10, { source: sans(CASTING_CIBLE) })
+    const vus = montages(4, 10, { apparitions: sans(CASTING_CIBLE) })
     expect(ecarts(4, vus).some(e => /^cible 0 : .* au lieu de mafia_woman_02$/.test(e))).toBe(true)
   })
 
   it('le casting des cibles sans strict : un modèle inconnu retombe en silence sur le pool des cibles', () => {
-    const source = sans(CASTING_CIBLE, CASTING_CIBLE.replace(' strict: true,', ''))
+    const apparitions = sans(CASTING_CIBLE, CASTING_CIBLE.replace(' strict: true,', ''))
     const faux = { ...MISSIONS[0], casting: { ...MISSIONS[0].casting, cibles: [{ ...MISSIONS[0].casting.cibles[0], modele: 'gangster_man_09' }] } }
-    expect(() => montages(1, 1, { source, mission: faux })).not.toThrow()
+    expect(() => montages(1, 1, { apparitions, mission: faux })).not.toThrow()
   })
 
   it('les cibles sans la teinte blanche par défaut : teintes tirées au hasard', () => {
-    const source = sans(CASTING_CIBLE, CASTING_CIBLE.replace(' teinte: c.teinte ?? 0xffffff,', ''))
-    expect(ecarts(1, montages(1, 10, { source })).some(e => /^cible 0 : teintes /.test(e))).toBe(true)
+    const apparitions = sans(CASTING_CIBLE, CASTING_CIBLE.replace(' teinte: c.teinte ?? 0xffffff,', ''))
+    expect(ecarts(1, montages(1, 10, { apparitions })).some(e => /^cible 0 : teintes /.test(e))).toBe(true)
   })
 
   it('sans le rôle d\'ombre donné : le commanditaire de M6 à l\'ombre des cibles', () => {
-    const source = sans("shadowRole: m.marqueurs ? 'cible' : 'civil',")
-    expect(ecarts(6, montages(6, 1, { source }))).toContain('cible 0 : ombre cible au lieu de civil')
+    const apparitions = sans("shadowRole: commun.marqueurs ? 'cible' : 'civil',")
+    expect(ecarts(6, montages(6, 1, { apparitions }))).toContain('cible 0 : ombre cible au lieu de civil')
   })
 
   it('les gardes sans le modèle de leur mission : ceux de M4 en mafia_henchman, sosies de Halder', () => {
-    const source = sans('casting: gardes.modele ? { model: gardes.modele, strict: true, teinte: gardes.teinte ?? 0xffffff } : null,')
-    expect(ecarts(4, montages(4, 3, { source }))).toContain('garde en mafia_henchman au lieu de mafia_boss')
+    const apparitions = sans('casting: gardes.modele ? { model: gardes.modele, strict: true, teinte: gardes.teinte ?? 0xffffff } : null,')
+    expect(ecarts(4, montages(4, 3, { apparitions }))).toContain('garde en mafia_henchman au lieu de mafia_boss')
   })
 
   it('les civils sans les exclusions de leur mission : les frères de M2 ont des sosies', () => {
-    const source = sans('casting: castingDesCivils(m),')
-    expect(ecarts(2, montages(2, 20, { source }))).toContain('civil en gangster_man_02, sosie écarté')
+    const apparitions = sans('casting: castingDesCivils(m),')
+    expect(ecarts(2, montages(2, 20, { apparitions }))).toContain('civil en gangster_man_02, sosie écarté')
+  })
+
+  // Le câblage de main.js lui-même : des options de cible écrites par-dessus celles d'apparitions.js (le casting perdu)
+  // font rougir, comme la pièce retirée du module.
+  it('mountLevel qui écrase le casting des options de cible : Verne tirée dans le pool des cibles', () => {
+    const avant = 'new NPC(optionsDeCible(c, i, lieux, commun))'
+    expect(MAIN_SRC.split(avant), `« ${avant} » absent de main.js, ou plusieurs fois : témoin impossible`).toHaveLength(2)
+    const source = MAIN_SRC.replace(avant, () => 'new NPC({ ...optionsDeCible(c, i, lieux, commun), casting: null })')
+    expect(ecarts(4, montages(4, 10, { source })).some(e => /^cible 0 : .* au lieu de mafia_woman_02$/.test(e))).toBe(true)
   })
 })
 

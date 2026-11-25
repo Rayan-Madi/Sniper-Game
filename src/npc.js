@@ -195,7 +195,10 @@ export class NPC {
   // exclure), que donne la mission ; sans lui, un modèle tiré dans le pool du rôle, comme la foule du PvP.
   // shadowRole : le rôle que montre son ombre ('cible', 'garde' ou 'civil' ; npcCastsShadow, src/gfx/quality.js) ; sans
   // lui, son rôle. female : le sexe du personnage de secours (modèle absent).
-  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone = false, standUp = null }) {
+  // cap : vers où il regarde au départ (rad, rotation du groupe : 0 regarde +Z, comme la marche). assise : la hauteur du
+  // groupe d'un personnage assis (m), posée au lieu de groundY (le canapé du commanditaire de M6) ; groundY reste le sol,
+  // où il se pose en se levant. Ni l'un ni l'autre ne tire au hasard (tâche 3b.4 du lot 3, src/campaign/apparitions.js).
+  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone = false, standUp = null, cap = 0, assise = null }) {
     this.groundY    = groundY
     this.isTarget   = isTarget
     this.isGuard    = isGuard
@@ -226,7 +229,8 @@ export class NPC {
     } else {
       this.mesh = makePerson(color, isTarget, isGuard, { hideMarker, hat, female })
     }
-    this.mesh.position.set(x, groundY, z)   // les pieds sur le sol de la carte, pas sous la dalle
+    this.mesh.position.set(x, assise ?? groundY, z)   // les pieds sur le sol de la carte, pas sous la dalle ; assis, à l'assise
+    this.mesh.rotation.y = cap
     // Ombre : le rôle que montre le personnage, donné par qui le crée, sinon son rôle ; jamais le pool de son modèle
     // (sans rôle donné, Verne, une cible au modèle du pool des civils, aurait l'ombre des cibles). Une cible sans
     // marqueur (de M2 à M6, tâche A7 du lot 3) reçoit celle des civils (main.js) : sinon son ombre la distinguerait des

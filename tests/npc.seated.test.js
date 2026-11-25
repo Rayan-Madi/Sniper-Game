@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
-import { MAIN_SRC, analyse } from './gfx/mainSource.js'
 import M6_MISSION from '../src/campaign/missions/m6.js'
+import { resoudreAncres, castingDesCivils } from '../src/campaign/missions/index.js'
+import * as APPARITIONS from '../src/campaign/apparitions.js'
+import { moduleModifie } from './campaign/moduleModifie.js'
 
 // Commanditaire de M6 (spec du lot 2, §3.7) : assis sur le canapé (clip Talk, une pose assise, le groupe posé à la
 // hauteur de l'assise de sa place), il ne danse jamais et reste assis tant qu'il négocie, même quand un tir le fait
@@ -211,14 +213,32 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
 })
 
 // Depuis la tâche A2 du lot 3, la place du commanditaire est une ancre de la carte (places.canape), que sa mission cite
-// (casting.cibles[0].place) ; avant, c'était le champ hiddenTarget de la carte. Témoin : sur le main.js d'avant la tâche
-// (commit 71edf6a), cette garde est rouge (aucune place prise dans les ancres).
-describe('câblage dans main.js : la cible posée à une place reçoit le pas de cette place', () => {
-  it('mountLevel passe le pas debout de sa place (une ancre de la carte) à la cible qui en a une, à elle seule', () => {
-    const a = analyse(MAIN_SRC)
-    const corps = a.source.slice(a.fns.get('mountLevel').start, a.fns.get('mountLevel').end)
-    const place = /const (\w+) = (\w+)\.place \? \w+\.places\[\2\.place\] : null/.exec(corps)
-    expect(place, 'la place de la cible, prise dans les lieux de la mission').toBeTruthy()
-    expect(corps).toMatch(new RegExp(`standUp:\\s*${place[1]}\\s*\\?\\s*${place[1]}\\.debout\\s*:\\s*null`))
+// (casting.cibles[0].place) ; avant, c'était le champ hiddenTarget de la carte. Depuis la tâche 3b.4, mountLevel crée
+// ses cibles par optionsDeCible (src/campaign/apparitions.js ; tests/campaign/main.apparitions.test.js) : la garde lit
+// ce que cette fonction rend pour la vraie mission de M6 sur sa vraie carte, au lieu du corps de mountLevel. Témoins :
+// sur le main.js d'avant la tâche A2 (commit 71edf6a), l'ancienne garde était rouge (aucune place prise dans les
+// ancres) ; ici, optionsDeCible sans standUp, copie fautive exécutée telle quelle (tests/campaign/moduleModifie.js).
+describe('la cible posée à une place reçoit le pas de cette place (optionsDeCible, tâche 3b.4)', () => {
+  // Le pas debout que reçoit chaque cible de M6 (et la même cible sans place), par les options d'apparitions.js.
+  const pas = A => {
+    const lieux = resoudreAncres(M6_MISSION, M6.ancres)
+    const commun = { random: () => 0.5, obstacles: [], groundY: M6.groundY, allure: M6_MISSION.allure, sideFlee: true,
+      marqueurs: false, civilColors: [0x7a6aaa] }
+    return M6_MISSION.casting.cibles.flatMap((c, i) => [
+      { attendu: c.place ? lieux.places[c.place].debout : null, recu: A.optionsDeCible(c, i, lieux, commun).standUp },
+      { attendu: null, recu: A.optionsDeCible({ ...c, place: undefined, routine: undefined }, i, lieux, commun).standUp },
+    ])
+  }
+
+  it('optionsDeCible passe le pas debout de sa place (une ancre de la carte) à la cible qui en a une, à elle seule', () => {
+    const vus = pas(APPARITIONS)
+    expect(M6_MISSION.casting.cibles.filter(c => c.place), 'une cible posée à une place en M6').toHaveLength(1)
+    expect(canape().debout, 'le canapé a un pas debout').toBeTruthy()
+    for (const v of vus) expect(v.recu).toEqual(v.attendu)
+  })
+
+  it('témoin : optionsDeCible sans standUp, le pas du canapé perdu', () => {
+    const fautive = moduleModifie('src/campaign/apparitions.js', ['standUp: place ? place.debout : null,', ''], { castingDesCivils })
+    expect(pas(fautive).some(v => JSON.stringify(v.recu) !== JSON.stringify(v.attendu))).toBe(true)
   })
 })

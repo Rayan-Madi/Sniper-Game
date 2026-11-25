@@ -3,8 +3,9 @@ import { initScene, scene, camera, renderer, ambient, sun, fill, applyRenderQual
 import { showScope, closeScope, hideScope, isVisible, isScopeReady, updateScope, getScopeFov, getScopeOpenness, setZoom, getZoom, getEffectiveZoom, setStress, setSteady, updateTremble, getTrembleOffset, getTrembleMrad, drawScope, resizeScope, shotGlow, setBoltProgress, setZero, setTelemetre } from './scope.js'
 import { NPC, STATES, setNpcShadows } from './npc.js'
 import { getStats, state as upgradeState, UPGRADES, saveProgress, loadProgress, resetProgress, markBriefingSeen, markPrologueSeen, resetCampaignFlags } from './upgrades.js'
-import { MAP_BUILDERS, buildMenuDecor, updateMapAmbient, makeJeep, isMapObject, solidMeshes, vitres, setSolidTint, clearMap } from './maps/index.js'
+import { MAP_BUILDERS, buildMenuDecor, updateMapAmbient, makeJeep, isMapObject, solidMeshes, vitres, setSolidTint, clearMap, getObstacles } from './maps/index.js'
 import { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } from './campaign/missions/index.js'
+import { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } from './campaign/apparitions.js'
 import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
 import { spawnTrail, retargetTrail, spawnImpact, spawnSpray, updateEffects, clearEffects, spawnBulletHole, clearBulletHoles } from './effects.js'
 import { settings, loadSettings, saveSettings, applySettings, sensMultiplier, invertY, resetPvpKeys, effectsReduced } from './settings.js'
@@ -649,79 +650,36 @@ function mountLevel(n) {
   setZero(m.zero)
   recoil.reset(); recoilOffset = { pitch: 0, yaw: 0 }   // cadrage de départ sans recul de la mission d'avant
 
-  const b = lieux.zone
   const groundY = mapGround()   // les pieds des PNJ sur la dalle du port, le tarmac, la route du convoi
-  const sideFlee = m.fuite === 'laterale'
 
-  // Spawner cibles : posée à sa place (le canapé du commanditaire de M6), sinon au hasard dans la zone. Chacune porte son
-  // indice dans casting.cibles (cibleId : la fiche du HUD et le dernier tir mortel la retrouvent par lui)
+  // Les PNJ de la mission : leurs options sortent de src/campaign/apparitions.js (tâche 3b.4 du lot 3), qui les pose
+  // chacun à sa place, dans sa zone nommée hors des obstacles de la carte, ou au hasard dans la zone de la mission (x puis
+  // z, comme avant : le hasard à graine des captures et du memtest ne bouge pas).
+  const commun = {
+    random: Math.random, obstacles: getObstacles(), groundY, allure: m.allure, sideFlee: m.fuite === 'laterale',
+    marqueurs: m.marqueurs,
+    civilColors: [0x7a6aaa, 0xaa7a3a, 0x3a7aaa, 0xaaaaaa, 0x6a9a6a, 0xaa5a8a, 0x5aaa8a, 0xccaa44],
+  }
+
+  // Cibles : chacune porte son indice dans casting.cibles (cibleId : la fiche du HUD et le dernier tir mortel la
+  // retrouvent par lui)
   for (const [i, c] of m.casting.cibles.entries()) {
-    const place = c.place ? lieux.places[c.place] : null
-    const telephone = c.routine === 'telephone'
-    const npc = new NPC({
-      isTarget: true,
-      color: 0xcc4422,
-      x: place ? place.x : b.minX + Math.random() * (b.maxX - b.minX),
-      z: place ? place.z : b.minZ + Math.random() * (b.maxZ - b.minZ),
-      groundY,
-      allure: m.allure,
-      bounds: b,
-      fleeSideways: sideFlee,
-      hideMarker: !m.marqueurs,
-      lockState: telephone ? STATES.PHONE : null,
-      onPhone: telephone,
-      standUp: place ? place.debout : null,   // en fuite, il se lève devant le canapé (src/maps/m6-fete.js)
-      // Son visage (spec du lot 3, §2 d) : le modèle de son portrait, cherché dans tous les pools, sans tirage ni
-      // retombée (une erreur si la mission cite un modèle que le jeu n'a pas), sans teinte sauf mention
-      casting: { model: c.modele, strict: true, teinte: c.teinte ?? 0xffffff, teinteMaillage: c.teinteMaillage },
-      // Sans marqueur (de M2 à M6, tâche A7), l'ombre des civils : une ombre que les civils n'ont pas la désignerait
-      shadowRole: m.marqueurs ? 'cible' : 'civil',
-      female: c.femme,   // le personnage de secours, sans modèle chargé
-    })
-    // Assis sur le canapé (la pose "Talk" est assise) → il se démarque des danseurs
-    if (place && place.assise !== undefined) npc.mesh.position.y = place.assise
+    const npc = new NPC(optionsDeCible(c, i, lieux, commun))
     npc.cibleId = i
     npcs.push(npc); targets.push(npc)
   }
 
-  // Spawner gardes : le modèle de la mission s'il y en a un (M4, mafia_boss : Halder a celui du pool des gardes), sinon
-  // un modèle tiré dans le pool des gardes
+  // Gardes : une entrée par garde au besoin (sa zone), le modèle de la mission pour tous
   const gardes = m.casting.gardes
-  for (let i = 0; i < gardes.nombre; i++) {
-    const npc = new NPC({
-      isGuard: true,
-      color: 0x334433,
-      x: b.minX + Math.random() * (b.maxX - b.minX),
-      z: b.minZ + Math.random() * (b.maxZ - b.minZ),
-      groundY,
-      allure: m.allure,
-      bounds: b,
-      fleeSideways: sideFlee,
-      casting: gardes.modele ? { model: gardes.modele, strict: true, teinte: gardes.teinte ?? 0xffffff } : null,
-    })
+  for (let i = 0; i < nombreDeGardes(gardes); i++) {
+    const npc = new NPC(optionsDeGarde(gardes, i, lieux, commun))
     npcs.push(npc); guards.push(npc)
   }
 
-  // Spawner civils innocents : tirer dessus, c'est l'échec. Les sosies des cibles sont écartés de leur tirage.
-  const civilColors = [0x7a6aaa, 0xaa7a3a, 0x3a7aaa, 0xaaaaaa, 0x6a9a6a, 0xaa5a8a, 0x5aaa8a, 0xccaa44]
-  const civils = m.casting.civils
-  const numCivils = nombreDeCivils(civils)
+  // Civils innocents : tirer dessus, c'est l'échec
+  const numCivils = nombreDeCivils(m.casting.civils)
   for (let i = 0; i < numCivils; i++) {
-    const npc = new NPC({
-      isTarget: false,
-      isGuard: false,
-      isCivilian: true,
-      color: civilColors[i % civilColors.length],
-      x: b.minX + Math.random() * (b.maxX - b.minX),
-      z: b.minZ + Math.random() * (b.maxZ - b.minZ),
-      groundY,
-      allure: m.allure,
-      bounds: b,
-      fleeSideways: sideFlee,
-      partyMode: !!civils.danse,   // à la fête, la foule danse
-      casting: castingDesCivils(m),
-      female: Math.random() < 0.5,   // mixité des civils
-    })
+    const npc = new NPC(optionsDeCivil(m, i, lieux, commun))
     npcs.push(npc); civilians.push(npc)
   }
 
