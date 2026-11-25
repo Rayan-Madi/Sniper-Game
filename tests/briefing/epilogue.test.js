@@ -631,10 +631,9 @@ describe('coût : ce qui ne se voit pas ne tourne pas', () => {
   it('ce qui bouge ou fond longtemps est un calque à part (will-change), hors des svg qu\'il repeindrait', async () => {
     const m = await monter({ params: { port: 'enfermes' } })
     const CALQUES = { '#epi-kb': 'transform', '#epi-lueur i': 'transform', '#epi-annot': 'transform', '#epi-char': 'transform',
-      '#epi-eclat i': 'transform', '#povB .lit': 'transform', '#epi-ombres': 'opacity', '#epi-chaud': 'opacity', '#phx': null }
+      '#epi-eclat i': 'transform', '#povB .lit': 'transform', '#epi-ombres': 'opacity', '#epi-chaud': 'opacity' }
     const manquants = []
     for (const [sel, prop] of Object.entries(CALQUES)) {
-      if (!prop) continue
       const e = m.$(sel)
       if (!e || !(getComputedStyle(e).willChange || '').includes(prop)) manquants.push(sel)
     }

@@ -164,20 +164,18 @@ export function start(K, ctx = {}) {
   const DISPARAIT = 'Moi, je disparais. Ce numéro n\'existera plus demain.', DORS = 'Dors, mon vieux. Tu l\'as mérité.'
   const parle = (say, post = 350) => 350 + 62 * say.length + post
   const ERODE_MS = parle(DISPARAIT) - 1400 + parle(DORS, 700)
-  // au vibreur (deux vibrations par vibreur), la lumière de l'écran sur le gant gonfle de 20 % ; en atténué, une
-  // pulsation lente, une par vibreur (la seconde vibration, 420 ms après, n'en donne pas)
-  let derniere = -Infinity
+  // au vibreur (deux vibrations par vibreur, à 0 et 420 ms), la lumière de l'écran sur le gant gonfle de 20 % ; en
+  // atténué, une pulsation lente, une par vibreur : la seconde vibration n'est pas armée (les vibreurs sont à 1,1 s
+  // d'écart, sur les minuteurs du kit comme le reste)
   const gonfle = k => {
     const b = Math.sin(Math.PI * k), e = $('epi-lueur').firstElementChild
     e.style.transform = `scale(${(1 + 0.2 * b).toFixed(4)})`; e.style.opacity = (0.85 + 0.15 * b).toFixed(3)
   }
-  const vibre = K => {
-    const lent = reduit(), t = performance.now()
-    if (lent && t - derniere < 500) return
-    derniere = t
-    K.anim(gonfle, lent ? 560 : 260, { courbe: 'douce' })
+  const vibre = K => K.anim(gonfle, reduit() ? 560 : 260, { courbe: 'douce' })
+  const buzz = K => {
+    [0, .42].forEach(d => { K.snd.tone(52, 'sawtooth', .3, .07, d); K.snd.noise(.3, .05, 170, 'lowpass', d) })
+    vibre(K); if (!reduit()) K.at(420, () => vibre(K))
   }
-  const buzz = K => { [0, .42].forEach(d => { K.snd.tone(52, 'sawtooth', .3, .07, d); K.snd.noise(.3, .05, 170, 'lowpass', d) }); vibre(K); K.at(420, () => vibre(K)) }
   // l'encre de chaque trait de la dernière croix sèche en 1,5 s, une fois le trait tracé
   const seche = (K, i) => { const g = $('fQ').querySelectorAll('svg.mouil')[i]; K.anim(k => { g.style.opacity = (1 - k).toFixed(3) }, 1500, { courbe: 'douce' }) }
   // un trait au marqueur, tracé (soulignement, flèche)
@@ -285,7 +283,6 @@ export function start(K, ctx = {}) {
       const st = $('st'); st.classList.add('k-preload'); void st.offsetWidth
       requestAnimationFrame(() => requestAnimationFrame(() => st.classList.remove('k-preload')))
       // v2 : dessins remis à leur départ
-      derniere = -Infinity
       $('fQ').querySelectorAll('svg.mouil').forEach(g => { g.style.opacity = '' })
       const lueur = $('epi-lueur').firstElementChild; lueur.style.transform = ''; lueur.style.opacity = ''
       for (const id of ['epi-kb', 'epi-char', 'epi-chaud']) { $(id).style.transform = ''; $(id).style.opacity = '' }
