@@ -10,14 +10,23 @@ import * as THREE from 'three'
 const nomDe = m => `${m.userData.surface || 'solide'} ${m.geometry?.type || m.type}`
 // Boîte englobante du maillage dans le monde, ses parents compris (les pièces d'une voiture dans leur groupe).
 const boiteDe = m => { m.updateWorldMatrix(true, false); return new THREE.Box3().setFromObject(m) }
+// Les maillages solides (userData.solid) d'une liste de maillages et de groupes, leurs enfants compris, chacun une fois,
+// comme solidMeshes() et solidHit : un groupe passé tel quel (une voiture, la racine d'une carte) n'est jamais ignoré ni
+// pris pour une seule boîte, et une vitre, un feuillage, une bâche qu'il porte ne comptent pas.
+const solidesDe = objets => {
+  const out = new Set()
+  for (const o of objets) o.traverse(m => { if (m.isMesh && m.userData.solid) out.add(m) })
+  return [...out]
+}
 
 // L'œil du poste : dans aucun solide, et aucun solide à moins de near + 0,1 m (spec du lot 3, Tests 3b), pour que le plan
 // proche de la caméra ne coupe rien. Par la boîte englobante du maillage dans le monde : exacte pour les boîtes non
 // fusionnées, que les cartes gardent près des postes (fusionnesPres). Un solide en anneau autour de l'œil, dont la boîte
-// contient l'œil sans que l'anneau l'approche, passe par oeilDegageParRayons (3c).
+// contient l'œil sans que l'anneau l'approche, passe par oeilDegageParRayons (3c). Les solides : maillages et groupes,
+// lus par solidesDe.
 export function oeilDegage(oeil, solides, near) {
   const p = new THREE.Vector3(...oeil), marge = near + 0.1, out = []
-  for (const m of solides) {
+  for (const m of solidesDe(solides)) {
     const d = boiteDe(m).distanceToPoint(p)
     if (d === 0) out.push(`œil dans un solide (${nomDe(m)})`)
     else if (d < marge) out.push(`solide à ${d.toFixed(2)} m de l'œil (${nomDe(m)}), moins de near + 0,1 = ${marge.toFixed(2)} m`)
@@ -25,12 +34,13 @@ export function oeilDegage(oeil, solides, near) {
   return out
 }
 
-// Un rayon de l'œil vers chaque point [x, y, z], contre les seuls maillages solides de la liste (une vitre, un feuillage,
-// une bâche ne coupent pas la ligne : la balle les traverse), jusqu'à 2 cm avant le point (ce qui est derrière lui, ou
-// le porte, ne compte pas). Un défaut par point coupé, qui nomme le point et la matière du premier solide rencontré.
+// Un rayon de l'œil vers chaque point [x, y, z], contre les seuls maillages solides de la liste et de ses groupes (une
+// vitre, un feuillage, une bâche ne coupent pas la ligne : la balle les traverse), jusqu'à 2 cm avant le point (ce qui
+// est derrière lui, ou le porte, ne compte pas). Un défaut par point coupé, qui nomme le point et la matière du premier
+// solide rencontré.
 export function lignesDeTir(oeil, points, maillages) {
   const o = new THREE.Vector3(...oeil), out = []
-  const solides = maillages.filter(m => m.userData.solid)
+  const solides = solidesDe(maillages)
   for (const m of solides) m.updateWorldMatrix(true, false)   // pièces des voitures dans leur groupe, comme solidHit
   for (const q of points) {
     const p = new THREE.Vector3(...q), d = p.distanceTo(o)
@@ -64,7 +74,7 @@ export function cheminsLibres(segments, obstacles, rayon = 0.35) {
     return true
   }
   return segments.flatMap(s => obstacles.filter(o => coupe(s.de, s.vers, o))
-    .map(o => `chemin « ${s.nom} » coupé par l'obstacle (${o.minX} ; ${o.minZ}) à (${o.maxX} ; ${o.maxZ})`).slice(0, 1))
+    .map(o => `chemin « ${s.nom} » coupé par l'obstacle (${o.minX.toFixed(2)} ; ${o.minZ.toFixed(2)}) à (${o.maxX.toFixed(2)} ; ${o.maxZ.toFixed(2)})`).slice(0, 1))
 }
 
 // Écart relatif de la distance de l'œil au point de référence [x, y, z] à la distance annoncée par Anton, en oblique
@@ -91,10 +101,11 @@ export function eclairement(lumieres, point) {
 }
 
 // Règle des postes (contraintes globales) : aucun solide fusionné (userData.fusionne, 3b.3) à moins de distance de
-// l'œil. La boîte d'une fusion couvre toutes ses pièces : oeilDegage n'y lirait plus où est le solide.
+// l'œil. La boîte d'une fusion couvre toutes ses pièces : oeilDegage n'y lirait plus où est le solide. Les solides :
+// maillages et groupes, lus par solidesDe.
 export function fusionnesPres(oeil, solides, distance = 3) {
   const p = new THREE.Vector3(...oeil), out = []
-  for (const m of solides) {
+  for (const m of solidesDe(solides)) {
     if (!m.userData.fusionne) continue
     const d = boiteDe(m).distanceToPoint(p)
     if (d < distance) out.push(`solide fusionné à ${d.toFixed(2)} m de l'œil (${nomDe(m)})`)

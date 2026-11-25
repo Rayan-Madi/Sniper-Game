@@ -12,6 +12,8 @@ import * as THREE from 'three'
 // - eclairement : ce que les lampes (PointLight) donnent à un point, en unités de three r185, comparable à l'intensité
 //   de la lumière ambiante de la carte (risque 3 du §5 : la nuit lisible sans marqueur) ;
 // - fusionnesPres : aucun solide fusionné à moins de 3 m de l'œil (sa boîte ne dirait plus où est le solide).
+// oeilDegage, lignesDeTir et fusionnesPres prennent des maillages et des groupes : un groupe compte par ses maillages
+// solides, un par un, comme pour solidMeshes() et solidHit.
 // Aucune carte n'y passe encore : chacune entre avec sa réécriture (tests/maps.postes.test.js : 3b.7, 3b.9, 3b.11).
 //
 // Témoins du plan (fonctions neuves : vus rouges sur une première version fautive du module, puis rejoués ici par des
@@ -23,6 +25,11 @@ import * as THREE from 'three'
 // au-delà du point (un mur derrière la cible la coupe) ; la distance à l'annonce prise à l'horizontale (M2 se juge en
 // oblique) ; la lampe prise à sa position locale (lampadaire dans son groupe) ; les parents d'un maillage ignorés (la
 // boîte d'un solide posé dans un groupe, le muret d'un groupe).
+// Témoins de la relecture : un groupe de la liste pris tel quel (ignoré par les lignes de tir et par les solides
+// fusionnés, pris pour une seule boîte par l'œil) ; un maillage non solide d'un groupe compté ; les bornes d'un obstacle
+// écrites brutes (0.30000000000000004) ; le bord de l'obstacle élargi pris dedans (inégalités larges, alors que le PNJ,
+// blocked() de src/npc.js, n'y est pas bloqué). Une copie fautive n'est rouge que sur l'échec d'une assertion : une
+// copie qui plante, ou dont le texte remplacé manque, fait échouer son test par son erreur.
 
 // src/maps/prims.js (solide, vitre) importe la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../src/scene.js', async () => {
@@ -46,6 +53,13 @@ const dansUnGroupe = (objet, [x, y, z]) => {
   g.position.set(x, y, z)
   g.add(objet)
   return objet
+}
+// Un groupe placé en (x ; y ; z) qui porte les objets (une voiture, la racine d'une carte), passé tel quel au contrôle.
+const groupe = ([x, y, z], ...objets) => {
+  const g = new THREE.Group()
+  g.position.set(x, y, z)
+  g.add(...objets)
+  return g
 }
 const lampe = (candelas, portee, [x, y, z]) => {
   const l = new THREE.PointLight(0xffffff, candelas, portee)
@@ -78,10 +92,18 @@ function casParents(c) {
   expect(c.oeilDegage(OEIL, [dansUnGroupe(boite(1, 1, 1, [0, 0, 0]), OEIL)], 0.1)).toEqual(['œil dans un solide (pierre BoxGeometry)'])
 }
 
+function casGroupeOeil(c) {
+  // Le groupe passé tel quel : ses maillages solides un par un, à leur place ; sa vitre, sur l'œil, ne compte pas.
+  expect(c.oeilDegage(OEIL, [groupe(OEIL, boite(1, 1, 1, [0, 0, 0]))], 0.1)).toEqual(['œil dans un solide (pierre BoxGeometry)'])
+  const verre = vitre(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.02), new THREE.MeshLambertMaterial()))
+  expect(c.oeilDegage(OEIL, [groupe(OEIL, verre, boite(1, 1, 1, [0, 0, -5]))], 0.1)).toEqual([])
+}
+
 describe('oeilDegage : l\'œil dans aucun solide, aucun solide à moins de near + 0,1 m', () => {
   it('œil dans une boîte ; boîte à 0,15 m sous l\'œil (moins de 0,2 m) ; à 0,25 m, dégagé', () => casOeil(controle))
   it('la marge suit le near de la mission, dans toutes les directions', () => casNear(controle))
   it('un solide dans un groupe est pris à sa place dans le monde', () => casParents(controle))
+  it('un groupe de la liste : ses maillages solides, ni sa boîte entière ni sa vitre', () => casGroupeOeil(controle))
   it('aucun solide : dégagé', () => expect(controle.oeilDegage(OEIL, [], 0.1)).toEqual([]))
 })
 
@@ -112,6 +134,15 @@ function casMuretDansUnGroupe(c) {
   // Le muret posé dans un groupe placé en z = -10 : coupé à sa place dans le monde.
   expect(c.lignesDeTir(OEIL_HAUT, [BAS], [dansUnGroupe(boite(4, 1, 0.6, [0, 0.5, 0]), [0, 0, -10])])).toHaveLength(1)
 }
+function casGroupeLignes(c) {
+  // Le groupe passé tel quel (z = -10), qui porte le muret et la vitre (en z = -18 dans le monde) : le muret coupe la
+  // ligne du point bas, la vitre ne coupe pas celle du point haut.
+  const vitreDuGroupe = carreau()
+  vitreDuGroupe.position.z += 10
+  const defauts = c.lignesDeTir(OEIL_HAUT, [HAUT, BAS], [groupe([0, 0, -10], boite(4, 1, 0.6, [0, 0.5, 0]), vitreDuGroupe)])
+  expect(defauts).toHaveLength(1)
+  expect(defauts[0]).toMatch(/^ligne de tir vers \(0\.00 ; 0\.30 ; -11\.00\) coupée à \d+\.\d\d m \(pierre BoxGeometry\)$/)
+}
 
 describe('lignesDeTir : aucun solide entre l\'œil et un point', () => {
   it('la vitre est bien sur la ligne du point haut (sans quoi son témoin ne prouverait rien)', () => {
@@ -123,6 +154,7 @@ describe('lignesDeTir : aucun solide entre l\'œil et un point', () => {
   it('un seul défaut, pour le point bas derrière le muret, qui nomme le point et la matière ; la vitre ne coupe pas', () => casLignes(controle))
   it('un solide derrière le point ne compte pas', () => casDerriere(controle))
   it('un solide dans un groupe est pris à sa place dans le monde', () => casMuretDansUnGroupe(controle))
+  it('un groupe de la liste : ses maillages solides comptent, sa vitre non', () => casGroupeLignes(controle))
   it('rien entre l\'œil et les points : aucun défaut', () => {
     expect(controle.lignesDeTir(OEIL_HAUT, [HAUT, BAS], [boite(4, 1, 0.6, [10, 0.5, -10])])).toEqual([])
   })
@@ -137,11 +169,27 @@ function casApparitions(c) {
   expect(c.apparitionsLibres([{ nom: 'a', x: 2.2, z: 1 }, { nom: 'b', x: 2.4, z: 1 }], OBSTACLE))
     .toEqual(['apparition « a » en (2.20 ; 1.00) dans un obstacle'])
 }
+// Sur le bord élargi (x = 2,35 ou -0,35, valeurs exactes en flottants : 2 + 0,35 === 2,35) : libre, comme pour
+// blocked() du PNJ (src/npc.js), aux inégalités strictes.
+function casBordApparition(c) {
+  expect(c.apparitionsLibres([{ nom: 'e', x: 2.35, z: 1 }, { nom: 'o', x: -0.35, z: 1 }], OBSTACLE)).toEqual([])
+}
+function casBordChemin(c) {
+  // Le long du bord élargi, en z = 2,35 puis en x = 2,35 : libre.
+  expect(c.cheminsLibres([{ nom: 'b1', de: [-1, 2.35], vers: [3, 2.35] }, { nom: 'b2', de: [2.35, -1], vers: [2.35, 3] }], OBSTACLE)).toEqual([])
+  // Jusqu'au bord élargi (x = -0,35), sans y entrer : libre.
+  expect(c.cheminsLibres([{ nom: 'b3', de: [-3, 1], vers: [-0.35, 1] }], OBSTACLE)).toEqual([])
+}
 function casChemins(c) {
   expect(c.cheminsLibres([{ nom: 's1', de: [-1, 1], vers: [3, 1] }], OBSTACLE))
-    .toEqual(['chemin « s1 » coupé par l\'obstacle (0 ; 0) à (2 ; 2)'])
+    .toEqual(['chemin « s1 » coupé par l\'obstacle (0.00 ; 0.00) à (2.00 ; 2.00)'])
   expect(c.cheminsLibres([{ nom: 's2', de: [-1, 2.4], vers: [3, 2.4] }], OBSTACLE)).toEqual([])
   expect(c.cheminsLibres([{ nom: 's3', de: [-1, 2.3], vers: [3, 2.3] }], OBSTACLE)).toHaveLength(1)
+}
+function casBornes(c) {
+  // Une borne calculée (0,1 + 0,2 = 0,30000000000000004) s'écrit 0.30.
+  expect(c.cheminsLibres([{ nom: 's6', de: [-1, 1], vers: [3, 1] }], [{ minX: 0.1 + 0.2, maxX: 2, minZ: 0, maxZ: 2 }]))
+    .toEqual(['chemin « s6 » coupé par l\'obstacle (0.30 ; 0.00) à (2.00 ; 2.00)'])
 }
 function casBoutDuChemin(c) {
   // Un segment qui finit à 0,1 m du bord élargi (x = -0,35), dans un sens puis dans l'autre : libre.
@@ -159,6 +207,7 @@ describe('apparitionsLibres : aucune apparition dans un obstacle élargi de 0,35
   it('le rayon se règle', () => {
     expect(controle.apparitionsLibres([{ nom: 'b', x: 2.4, z: 1 }], OBSTACLE, 0.5)).toHaveLength(1)
   })
+  it('sur le bord de l\'obstacle élargi : libre, comme pour le PNJ', () => casBordApparition(controle))
   it('aucun obstacle : libre', () => expect(controle.apparitionsLibres([{ nom: 'a', x: 1, z: 1 }], [])).toEqual([]))
 })
 
@@ -166,13 +215,15 @@ describe('cheminsLibres : la ligne droite d\'un PNJ hors des obstacles élargis 
   it('le segment qui traverse, celui qui passe au-dessus de l\'obstacle élargi, celui qui l\'effleure dedans', () => casChemins(controle))
   it('un segment qui finit, ou part, à 0,1 m du bord élargi : libre', () => casBoutDuChemin(controle))
   it('une diagonale qui frôle le coin élargi : libre ; une qui le coupe : un défaut', () => casDiagonales(controle))
+  it('le long du bord élargi, ou jusqu\'à lui : libre', () => casBordChemin(controle))
   it('un défaut par segment, même coupé par deux obstacles ; chaque segment compté', () => {
     const deux = [...OBSTACLE, { minX: 5, maxX: 6, minZ: 0, maxZ: 2 }]
     expect(controle.cheminsLibres([{ nom: 'long', de: [-1, 1], vers: [8, 1] }, { nom: 'court', de: [4, 1], vers: [7, 1] }], deux)).toEqual([
-      'chemin « long » coupé par l\'obstacle (0 ; 0) à (2 ; 2)',
-      'chemin « court » coupé par l\'obstacle (5 ; 0) à (6 ; 2)',
+      'chemin « long » coupé par l\'obstacle (0.00 ; 0.00) à (2.00 ; 2.00)',
+      'chemin « court » coupé par l\'obstacle (5.00 ; 0.00) à (6.00 ; 2.00)',
     ])
   })
+  it('les bornes de l\'obstacle lisibles, au centimètre, comme les autres défauts', () => casBornes(controle))
 })
 
 // ─── Distance à l'annonce ────────────────────────────────────────────
@@ -227,8 +278,15 @@ function casFusionnes(c) {
   expect(c.fusionnesPres(OEIL, [boite(1, 1, 1, [0, 2, -4], { fusionne: true })])).toEqual([])
 }
 
+function casGroupeFusionnes(c) {
+  // Le groupe passé tel quel, qui porte la boîte fusionnée à 1 m de l'œil : un défaut, qui nomme la boîte.
+  expect(c.fusionnesPres(OEIL, [groupe([0, 0, 0], boite(1, 1, 1, [0, 2, -1.5], { fusionne: true }))]))
+    .toEqual(['solide fusionné à 1.00 m de l\'œil (pierre BoxGeometry)'])
+}
+
 describe('fusionnesPres : aucun solide fusionné à moins de 3 m de l\'œil', () => {
   it('fusionné à 1 m : un défaut ; non fusionné à 1 m, ou fusionné à 3,5 m : aucun', () => casFusionnes(controle))
+  it('un groupe de la liste : ses maillages solides fusionnés comptent', () => casGroupeFusionnes(controle))
   it('la distance se règle', () => {
     expect(controle.fusionnesPres(OEIL, [boite(1, 1, 1, [0, 2, -4], { fusionne: true })], 4)).toHaveLength(1)
   })
@@ -242,7 +300,7 @@ describe('témoins rejoués : copies fautives de src/maps/controle.js', () => {
   const TEMOINS = [
     ['la marge de l\'œil prise à near seul', ['marge = near + 0.1', 'marge = near'], casOeil],
     ['la marge de l\'œil prise à near seul (near de la mission, côté)', ['marge = near + 0.1', 'marge = near'], casNear],
-    ['la ligne de tir lancée contre tous les maillages reçus', ['const solides = maillages.filter(m => m.userData.solid)', 'const solides = maillages'], casLignes],
+    ['la ligne de tir lancée contre tous les maillages reçus', ['const solides = solidesDe(maillages)', 'const solides = maillages'], casLignes],
     ['un rayon de 0 pour les apparitions', ['apparitionsLibres(points, obstacles, rayon = 0.35)', 'apparitionsLibres(points, obstacles, rayon = 0)'], casApparitions],
     ['un rayon de 0 pour les chemins', ['cheminsLibres(segments, obstacles, rayon = 0.35)', 'cheminsLibres(segments, obstacles, rayon = 0)'], casChemins],
     ['une décroissance en 1/d', ['d ** (l.decay ?? 2)', 'd ** 1'], casEclairement],
@@ -254,12 +312,31 @@ describe('témoins rejoués : copies fautives de src/maps/controle.js', () => {
     ['la lampe prise à sa position locale', ['l.getWorldPosition(pos)', 'pos.copy(l.position)'], casLampeDansUnGroupe],
     ['les parents d\'un solide ignorés (boîte)', ['{ m.updateWorldMatrix(true, false); return', '{ m.updateWorldMatrix(false, false); return'], casParents],
     ['les parents d\'un solide ignorés (ligne de tir)', ['for (const m of solides) m.updateWorldMatrix(true, false)', 'for (const m of solides) m.updateWorldMatrix(false, false)'], casMuretDansUnGroupe],
+    ['les groupes de la liste pris tels quels (œil)', ['o.traverse(m => {', '[o].forEach(m => {'], casGroupeOeil],
+    ['les groupes de la liste pris tels quels (ligne de tir)', ['o.traverse(m => {', '[o].forEach(m => {'], casGroupeLignes],
+    ['les groupes de la liste pris tels quels (solides fusionnés)', ['o.traverse(m => {', '[o].forEach(m => {'], casGroupeFusionnes],
+    ['un maillage non solide d\'un groupe compté', ['if (m.isMesh && m.userData.solid) out.add(m)', 'if (m.isMesh) out.add(m)'], casGroupeOeil],
+    ['un maillage non solide d\'un groupe compté (ligne de tir)', ['if (m.isMesh && m.userData.solid) out.add(m)', 'if (m.isMesh) out.add(m)'], casGroupeLignes],
+    ['les bornes de l\'obstacle écrites brutes', ['(${o.minX.toFixed(2)} ;', '(${o.minX} ;'], casBornes],
+    ['l\'apparition sur le bord élargi prise dedans', ['p.x > o.minX - rayon && p.x < o.maxX + rayon', 'p.x >= o.minX - rayon && p.x <= o.maxX + rayon'], casBordApparition],
+    ['le chemin le long du bord élargi pris dedans', ['if (p <= lo || p >= hi) return false', 'if (p < lo || p > hi) return false'], casBordChemin],
+    ['le chemin jusqu\'au bord élargi pris dedans', ['if (t0 >= t1) return false', 'if (t0 > t1) return false'], casBordChemin],
   ]
+  // Vrai quand une assertion du cas échoue sur la copie fautive. Une copie qui plante (TypeError, ReferenceError) n'est
+  // pas un rouge : son erreur remonte telle quelle, et le test le dit.
+  const rouge = f => {
+    try { f() } catch (e) { if (e?.name === 'AssertionError') return true; throw e }
+    return false
+  }
   it.each(TEMOINS)('%s : rouge', (_, remplacement, cas) => {
     const fautive = copie(remplacement)
-    expect(() => cas(fautive)).toThrow()
+    expect(rouge(() => cas(fautive))).toBe(true)
   })
   it('témoin des témoins : la copie neutre passe chaque cas', () => {
     for (const [, [avant], cas] of TEMOINS) cas(copie([avant, avant]))
+  })
+  it('témoin des témoins : une copie qui plante ne compte pas comme rouge, son erreur remonte', () => {
+    const plante = copie(['d ** (l.decay ?? 2)', 'd.ailleurs()'])
+    expect(() => rouge(() => casEclairement(plante))).toThrow(TypeError)
   })
 })

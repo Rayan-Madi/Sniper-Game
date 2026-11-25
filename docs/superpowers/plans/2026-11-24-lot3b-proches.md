@@ -185,6 +185,10 @@ export function fusionnerGeometries(geos, nom = '')   // position, normal, uv mi
 export function oeilDegage(oeil, solides, near) ; lignesDeTir(oeil, points, maillages) ; apparitionsLibres(points, obstacles,
   rayon = 0.35) ; cheminsLibres(segments, obstacles, rayon = 0.35) ; ecartALAnnonce(oeil, reference, annonce) ;
   eclairement(lumieres, point) ; fusionnesPres(oeil, solides, distance = 3)
+//   oeilDegage, lignesDeTir et fusionnesPres prennent des maillages et des groupes (relecture de 3b.2) : un groupe compte
+//   par ses maillages marqués userData.solid, un par un (solidesDe, comme solidMeshes() et solidHit) ; un maillage non
+//   solide ne compte jamais. oeilDegageParRayons (3c.6) lit ses solides par solidesDe, et l'anneau de son test passe par
+//   solide(). Les bornes d'un obstacle s'écrivent au centimètre dans un défaut de cheminsLibres.
 // tests/maps.postes.test.js (3b.7) : une entrée par mission réécrite (3c y ajoute M3 et M4, 3d M5)
 // src/campaign/apparitions.js (3b.4, 3b.6 ; pur)
 export const RAYON_PNJ = 0.35 ; libre(x, z, obstacles, rayon) ; pointDansZone(zone, random) ;
@@ -499,6 +503,7 @@ export function fusionnesPres(oeil, solides, distance = 3) {
 - **`eclairement`** borne la décroissance comme three, `1 / max(d^decay, 0,01)`, la fenêtre de portée à la distance réelle (le code ci-dessus bornait la distance à 0,1 m) : mêmes valeurs en décroissance 2. `fusionnesPres` ne calcule qu'une boîte par maillage. `nomDe` reste au niveau du module : `oeilDegageParRayons` (3c.6) s'en sert.
 - **Tests de plus que le plan** (42 cas en tout) : le near de la mission (0,5 en M3) et une face sur le côté de l'œil ; un solide, un muret et une lampe posés dans un groupe ; un mur derrière le point ; un segment qui finit ou part à 0,1 m du bord élargi, une diagonale qui frôle le coin élargi et une qui le coupe, un segment coupé par deux obstacles ; un écart négatif ; deux lampes, une hors de portée, une sur le point. Les six témoins du plan et sept de plus sont rejoués dans le fichier par des copies fautives du module (`moduleModifie`), avec la copie neutre : une tâche qui retouche `controle.js` (3c.5, 3c.6) garde ces textes ou met à jour les remplacements, que la copie neutre vérifie.
 - Suite complète : 2 375 tests verts, 135 fichiers (42 de plus). Build sans erreur, bundle principal à 845,81 kB comme au départ (le jeu n'importe pas `controle.js`) ; `poids.mjs --check --avec-enquete` vert (598 120 o). Aucune ressource créée ni rien de visible : ni memtest, ni capture.
+- [x] **Relecture (25 novembre 2026), remarques mineures corrigées** (spec §2, « Précisions de la tâche 3b.2 », dernier point) : `oeilDegage`, `lignesDeTir` et `fusionnesPres` lisent les groupes de la liste par leurs maillages solides (`solidesDe` ; un groupe était ignoré par les lignes de tir et les solides fusionnés, pris pour une seule boîte par l'œil) ; les bornes d'un obstacle s'écrivent au centimètre dans un défaut de `cheminsLibres` ; le bord exact de l'obstacle élargi est testé libre (apparition, chemin le long du bord ou jusqu'à lui), comme pour `blocked()` de `src/npc.js` ; une copie fautive rejouée n'est rouge que sur l'échec d'une assertion. 58 cas (16 de plus), neuf témoins rejoués de plus (23 en tout). Pour 3b.7, 3b.9, 3b.11 : `solidMeshes()` reste la liste à passer ; un groupe (les voitures d'une carte) peut s'y ajouter tel quel. Suite complète : 2 391 tests verts, 135 fichiers ; build sans erreur, bundle principal à 845,81 kB ; `poids.mjs --check --avec-enquete` vert (598 120 o).
 
 ### Tâche 3b.3 : primitives de décor (fenêtres fusionnées, lampe en candelas, panneau, blocs) [S]
 
