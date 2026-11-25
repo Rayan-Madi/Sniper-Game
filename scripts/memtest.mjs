@@ -73,7 +73,13 @@ export function checkMemtest(entries, { qualite } = {}) {
   const menu = get('menu'), retour = get('menu-campagne'), apresM6 = get('menu-m6'), final = get('menu-final')
   const g = retour?.geometriesModeles, t = retour?.texturesModeles
   const modeles = Number.isFinite(g) && Number.isFinite(t)
-  const identique = e => !!e && e.geometries === retour.geometries && e.textures === retour.textures
+  // Lot 5 (tâche N2) : avec les niveaux de détail, les géométries de modèle que le renderer garde dépendent des vues (une
+  // arène vue de près dessine un LOD0 que les missions, vues de loin, n'avaient pas dessiné). Quand les deux relevés disent
+  // combien il en a déjà dessiné (geometriesModelesDessinees), on compare les autres ; sinon, toutes.
+  const dessinees = e => Number.isFinite(e.geometriesModelesDessinees) && Number.isFinite(retour.geometriesModelesDessinees)
+  const horsModeles = (e, ref) => dessinees(e) ? e.geometries - e.geometriesModelesDessinees === ref.geometries - ref.geometriesModelesDessinees
+    : e.geometries === ref.geometries
+  const identique = e => !!e && horsModeles(e, retour) && e.textures === retour.textures
   out.push({
     critere: 'partie complète',
     ok: !!(menu && retour && modeles && retour.geometries * 100 <= menu.geometries * 102 + g * 100 &&
@@ -107,6 +113,36 @@ export function checkMemtest(entries, { qualite } = {}) {
     ok: !!tri && tri.triangles <= limit,
     detail: `${tri ? tri.triangles : 'absente'} ≤ ${limit === Infinity ? 'sans seuil en Haut' : limit} (qualité ${q})`,
   })
+  return out
+}
+
+// ─── Niveaux de détail des foules (spec du lot 5 §5 et §8, critères 5 à 7 ; plan du lot 5, tâche N2) ──────────────
+// À part de checkMemtest, dont les cinq critères gardent les annexes des lots 1 à 3, mesurées avant les niveaux.
+// Triangles au plus, par étape et par préréglage ; un préréglage absent d'une ligne n'y a pas de seuil (Haut partout,
+// Bas pour M6-x4 : la spec ne fixe que Moyen). M6 : la vue de départ ; M6-x4 : la même, lunette ×4 sur la piste
+// (src/gfx/memtest.js) ; pvp-1 : l'arène vue du nid du sniper (les cinq arènes sont identiques : critère PvP).
+export const TRIANGLES_NIVEAUX = {
+  M6: { bas: 0.8e6, moyen: 1.0e6, auto: 1.0e6 },
+  'M6-x4': { moyen: 1.0e6, auto: 1.0e6 },
+  'pvp-1': { bas: 1.2e6, moyen: 1.2e6, auto: 1.2e6 },
+}
+const NOMS_NIVEAUX = { M6: 'M6', 'M6-x4': 'M6-x4', 'pvp-1': 'l\'arène PvP' }
+// Chaque critère : { critere, ok, detail } ; une étape absente, en erreur ou sans triangles est un échec. Qualité
+// inconnue ou absente : Moyen, comme checkMemtest.
+export function checkNiveaux(entries, { qualite } = {}) {
+  const q = ['bas', 'moyen', 'auto', 'haut'].includes(qualite) ? qualite : 'moyen'
+  const out = []
+  for (const [etape, seuils] of Object.entries(TRIANGLES_NIVEAUX)) {
+    const max = seuils[q]
+    if (max === undefined) continue
+    const e = entries.find(x => x.etape === etape && !x.erreur)
+    const t = e && Number.isFinite(e.triangles) ? e.triangles : null
+    out.push({
+      critere: `triangles de ${NOMS_NIVEAUX[etape]} (niveaux de détail)`,
+      ok: t !== null && t <= max,
+      detail: `${e ? (t ?? 'triangles absents') : `${etape} absente`} ≤ ${max} (qualité ${q})`,
+    })
+  }
   return out
 }
 
@@ -307,6 +343,15 @@ async function main(argv) {
     for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}`)
     const n = crit.filter(c => !c.ok).length
     console.log(n ? `${n} seuil(s) dépassé(s) sur ${crit.length}` : `${crit.length} seuils tenus`)
+    ko += n
+  }
+
+  // --check : puis les seuils des niveaux de détail du lot 5 (checkNiveaux ; plan du lot 5, tâche N2)
+  if (opt('check')) {
+    const crit = checkNiveaux(dump.etapes, { qualite: result.qualite })
+    for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}`)
+    const n = crit.filter(c => !c.ok).length
+    console.log(n ? `${n} seuil(s) des niveaux dépassé(s) sur ${crit.length}` : `${crit.length} seuils des niveaux tenus`)
     ko += n
   }
   // --comparer=<annexe>.json : M6 (triangles, appels) à ±3 % de cette mesure des annexes (critère du lot 2, §5)

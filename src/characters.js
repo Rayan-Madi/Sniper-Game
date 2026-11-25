@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { chargeurGltf, outilsSquelette } from './gfx/gltf.js'
 import { prefixeDe, composerClips } from './gfx/clips.js'
 import { markShared, sharedResources } from './gfx/dispose.js'
+import { preparerNiveaux, enregistrerPersonnage, geometriesDeNiveau, compterDessinees } from './gfx/niveaux.js'
 import { progressOf } from './campaign/loading.js'
 
 // ─── Chargement de personnages 3D (.glb) ────────────────────────────
@@ -96,9 +97,16 @@ function modeleDeclare(nom) {
 // Ressources des modèles chargés (géométries et textures distinctes, marquées partagées) : le renderer les garde pour
 // la session dès qu'un personnage les a dessinées. Relevées par la route ?memtest=1 et publiées avec chaque relevé :
 // le critère « partie complète » les ajoute au menu de départ (spec du lot 1, §6 reformulé le 9 octobre 2026, §8), sans
-// nombre écrit en dur qu'un modèle ajouté ou compressé fausserait.
+// nombre écrit en dur qu'un modèle ajouté ou compressé fausserait. Les géométries des niveaux de détail
+// (src/gfx/niveaux.js) n'ont pas de place dans les scènes des modèles : elles sont comptées à part, partagées et gardées
+// comme celles du LOD0 dès qu'un personnage les a dessinées (plan du lot 5, tâche N2). dessinees : combien de ces
+// géométries le renderer a déjà dessinées (celles qu'il garde) ; avec les niveaux, cela dépend des vues.
 export function modelResources() {
-  return sharedResources(Object.values(cache).flat().map(p => p.scene))
+  const scenes = Object.values(cache).flat().map(p => p.scene)
+  const geometries = geometriesDeNiveau(scenes)
+  for (const s of scenes) s.traverse(o => { if (o.geometry) geometries.push(o.geometry) })
+  const niveaux = { traverse: f => { for (const geometry of geometries) f({ geometry }) } }
+  return { ...sharedResources([...scenes, niveaux]), dessinees: compterDessinees(geometries) }
 }
 
 // Liste des variantes d'un type, chacune avec sa config (héritée du type)
@@ -159,6 +167,9 @@ export function preloadCharacters() {
         const gltf = await (await chargeur).loadAsync(vcfg.url, suivre(f))
         const animations = composerClips(gltf.animations, await communs, prefixeDe(gltf.scene))
         cloneSkinned = (await outils).clone
+        // Niveaux de détail (src/gfx/niveaux.js), prêts avant qu'un personnage soit cloné. En échec : le modèle reste,
+        // au LOD0, et l'échec est écrit comme les autres (la fumée du livrable le compte).
+        await preparerNiveaux(gltf).catch(e => console.warn('[characters] échec', vcfg.url, '(niveaux de détail)', e))
         console.log('[characters] chargé:', type, vcfg.url)
         return { scene: prepareModel(gltf.scene), animations, cfg: vcfg }
       } catch (e) {
@@ -333,6 +344,9 @@ export function spawnCharacter(type, opts = {}) {
   // Pas d'animation fournie ET pas noRig ? On articule le squelette nous-mêmes.
   // (noRig = modèle réaliste laissé en pose statique propre)
   const rig = (!firstAction && !cfg.noRig) ? findBones(model) : null
+  // Inscrit au choix des niveaux de détail (src/gfx/niveaux.js), quel que soit son rôle : PNJ des missions, foule et
+  // avatar du PvP, tous par ici. Sans hauteur d'ajustement, il reste au LOD0.
+  enregistrerPersonnage(model, { hauteur: fit })
   return { model, mixer, actions, firstAction, rig, cfg }
 }
 

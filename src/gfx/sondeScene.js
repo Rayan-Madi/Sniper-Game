@@ -12,6 +12,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { zonesFromSkeleton } from '../shot/hitzones.js'
 import { BASE_FOV } from '../aim.js'
 import { mesureMasque, placesDuGroupe, capVers, plongeeDeg, pixelsAttendus } from './sonde.js'
+import { enregistrerPersonnage } from './niveaux.js'
 
 // Instant du clip Idle (s) où la pose des personnages est prise : debout, bras le long du corps.
 export const POSE_S = 0.5
@@ -46,6 +47,9 @@ export function personnageSonde(modele, { couche, ombre = false }) {
   model.scale.multiplyScalar((cfg.fitHeight || 1.8) / ((boite.max.y - boite.min.y) || 1))
   model.updateMatrixWorld(true)
   model.position.y -= new THREE.Box3().setFromObject(model).min.y
+  // Niveaux de détail choisis au rendu comme ceux d'un PNJ (src/gfx/niveaux.js ; lot 5, tâche N2) : la sonde mesure ce
+  // que le jeu dessine
+  enregistrerPersonnage(model, { hauteur: cfg.fitHeight || 1.8 })
   model.traverse(o => {
     if (!o.isMesh) return
     o.frustumCulled = false

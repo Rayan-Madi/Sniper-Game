@@ -12,7 +12,7 @@ describe('memtestSteps : la partie scriptée de la spec du lot 1 §4.1', () => {
     expect(names).toEqual([
       'menu', 'premiere-image', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'menu-campagne',
       'M6-1', 'M6-2', 'M6-3', 'M6-4', 'M6-5', 'M6-6', 'M6-7', 'M6-8', 'M6-9', 'M6-10', 'menu-m6',
-      'pvp-1', 'pvp-2', 'pvp-3', 'pvp-4', 'pvp-5', 'menu-final',
+      'pvp-1', 'pvp-2', 'pvp-3', 'pvp-4', 'pvp-5', 'menu-final', 'M6-x4',
     ])
   })
 
@@ -242,6 +242,117 @@ describe('checkMemtest : seuils du §6 de la spec', () => {
     expect(failed(checkMemtest(sansPvp))).toEqual(['PvP'])
     const erreur = [...good().slice(0, 3), { etape: 'M3', erreur: 'x' }]
     expect(failed(checkMemtest(erreur))).toEqual(['mesure complète', 'partie complète', '10 montages de M6', 'PvP', 'triangles de M6'])
+  })
+})
+
+// ─── Niveaux de détail des foules (spec du lot 5 §5 et §8, critères 5 à 7 ; plan du lot 5, tâche N2) ──────────────
+// Une étape neuve, M6-x4 : M6 montée comme l'étape M6 (même graine, même foule), vue de départ lunette ×4 sur la piste
+// (le regard de départ de M6 vise la piste de danse ; champ de 60 / 4 = 15°), après menu-final : les étapes et les
+// critères d'avant ne bougent pas. Trois seuils, à part de checkMemtest (ses cinq critères gardent les annexes des lots
+// 1 à 3, mesurées avant les niveaux) : triangles de M6 à la vue de départ (Bas ≤ 0,8 M, Moyen et Auto ≤ 1,0 M), de M6-x4
+// (Moyen et Auto ≤ 1,0 M), de l'arène PvP (≤ 1,2 M) ; aucun en Haut. --check les applique après ceux du lot 1.
+// Témoin : les mesures d'avant N2 (socle du lot 3 : M6 à 1,39 M en Moyen et 1,30 M en Bas, arène à 2,75 M, pas d'étape
+// M6-x4) les dépassent.
+import { checkNiveaux, TRIANGLES_NIVEAUX } from '../../scripts/memtest.mjs'
+// (noms propres à ce bloc : d'autres blocs importent aussi de mainSource.js)
+import { MAIN_SRC as SOURCE_MAIN, analyse as analyseMain, callsInNode as appelsMain } from './mainSource.js'
+
+describe('niveaux de détail : l\'étape M6-x4 et les seuils du lot 5', () => {
+  const annexe = nom => JSON.parse(readFileSync(resolve(__dirname, '../../docs/superpowers/specs/annexes', nom), 'utf8'))
+  const failed = r => r.filter(c => !c.ok).map(c => c.critere)
+  const avec = (M6, x4, pvp) => [{ etape: 'M6', triangles: M6 }, { etape: 'M6-x4', triangles: x4 }, { etape: 'pvp-1', triangles: pvp }]
+  const CRITERES = ['triangles de M6 (niveaux de détail)', 'triangles de M6-x4 (niveaux de détail)', 'triangles de l\'arène PvP (niveaux de détail)']
+
+  it('M6-x4 : M6 montée comme l\'étape M6, même graine, lunette ×4 (champ de 15°), après menu-final', () => {
+    const steps = memtestSteps()
+    const x4 = steps.find(s => s.etape === 'M6-x4')
+    expect(x4).toEqual({ etape: 'M6-x4', type: 'mission', n: 6, fov: 15 })
+    expect(steps.at(-1)).toBe(x4)
+    expect(seedOf(x4)).toBe(seedOf(steps.find(s => s.etape === 'M6')))
+    expect(steps.filter(s => s.fov !== undefined)).toEqual([x4])
+    // pas un des montages répétés de M6 (critère « 10 montages de M6 ») : il ne compte pas parmi eux
+    const repetes = steps.filter(s => /^M\d+-\d+$/.test(s.etape))
+    expect(repetes).toHaveLength(10)
+  })
+
+  it('seuils : M6 Bas ≤ 0,8 M, Moyen et Auto ≤ 1,0 M ; M6-x4 Moyen et Auto ≤ 1,0 M ; arène ≤ 1,2 M ; aucun en Haut', () => {
+    expect(TRIANGLES_NIVEAUX).toEqual({
+      M6: { bas: 0.8e6, moyen: 1.0e6, auto: 1.0e6 },
+      'M6-x4': { moyen: 1.0e6, auto: 1.0e6 },
+      'pvp-1': { bas: 1.2e6, moyen: 1.2e6, auto: 1.2e6 },
+    })
+    expect(checkNiveaux(avec(1e6, 1e6, 1.2e6), { qualite: 'moyen' }).map(c => c.critere)).toEqual(CRITERES)
+    expect(failed(checkNiveaux(avec(1e6, 1e6, 1.2e6), { qualite: 'moyen' }))).toEqual([])
+    expect(failed(checkNiveaux(avec(1e6 + 1, 1e6 + 1, 1.2e6 + 1), { qualite: 'moyen' }))).toEqual(CRITERES)
+    expect(failed(checkNiveaux(avec(1e6 + 1, 1e6 + 1, 1.2e6 + 1), { qualite: 'auto' }))).toEqual(CRITERES)
+    expect(failed(checkNiveaux(avec(0.8e6, 5e6, 1.2e6), { qualite: 'bas' }))).toEqual([])   // M6-x4 sans seuil en Bas
+    expect(failed(checkNiveaux(avec(0.8e6 + 1, 0, 1.2e6 + 1), { qualite: 'bas' }))).toEqual([CRITERES[0], CRITERES[2]])
+    expect(checkNiveaux(avec(5e6, 5e6, 5e6), { qualite: 'haut' })).toEqual([])
+    expect(failed(checkNiveaux(avec(1e6 + 1, 0, 0)))).toEqual([CRITERES[0]])   // sans qualité : Moyen, comme checkMemtest
+  })
+
+  it('étape absente, en erreur ou sans triangles : échec, jamais un succès par défaut', () => {
+    expect(failed(checkNiveaux([], { qualite: 'moyen' }))).toEqual(CRITERES)
+    expect(failed(checkNiveaux([{ etape: 'M6', erreur: 'x' }, { etape: 'M6-x4', triangles: null }, { etape: 'pvp-1' }], { qualite: 'moyen' })))
+      .toEqual(CRITERES)
+  })
+
+  it('témoin : les mesures d\'avant N2 (socle du lot 3, Moyen et Bas) dépassent les seuils', () => {
+    const moyen = annexe('2026-11-24-memtest-socle-lot3.json'), bas = annexe('2026-11-24-memtest-socle-lot3-bas.json')
+    expect(failed(checkNiveaux(moyen.etapes, { qualite: moyen.qualite }))).toEqual(CRITERES)
+    expect(failed(checkNiveaux(bas.etapes, { qualite: bas.qualite }))).toEqual([CRITERES[0], CRITERES[2]])
+  })
+
+  // La route ?memtest=1 (main.js) monte chaque étape : une étape qui porte un champ de vision le pose sur la caméra après
+  // la vue de départ de la mission (aimMissionCamera), sinon M6-x4 serait la vue de départ à 60°. main.js ne s'importe
+  // pas sous jsdom : la garde lit le source.
+  const fautesRoute = source => {
+    const a = analyseMain(source)
+    const appels = appelsMain(a, a.program)
+    const vise = appels.filter(c => c.callee === 'aimMissionCamera').map(c => c.end)
+    const pose = source.search(/camera\.fov = step\.fov/)
+    const out = []
+    if (pose < 0) out.push('camera.fov = step.fov absent')
+    else if (!vise.some(fin => fin < pose && !source.slice(fin, pose).includes('} else if'))) out.push('camera.fov = step.fov hors de l\'étape mission, après aimMissionCamera()')
+    else if (!/camera\.fov = step\.fov[^\n]*camera\.updateProjectionMatrix\(\)/.test(source)) out.push('projection non mise à jour')
+    return out
+  }
+  it('main.js : l\'étape mission de la route pose le champ de l\'étape, après la vue de départ', () => {
+    expect(fautesRoute(SOURCE_MAIN)).toEqual([])
+  })
+
+  // Critère « partie complète » avec les niveaux : les géométries de modèle que le renderer garde dépendent des vues (une
+  // arène vue de près dessine un LOD0 que les missions, vues de loin, n'avaient jamais dessiné : 447 géométries au retour
+  // de campagne, 452 au menu final, mesure de N2 en Moyen). La route publie celles qu'il a déjà dessinées
+  // (geometriesModelesDessinees, src/characters.js, modelResources) ; les retours au menu se comparent sans elles. Sans ce
+  // nombre d'un côté (annexes des lots 1 à 3), la règle d'avant : géométries identiques.
+  it('measure publie les géométries de modèle déjà dessinées (geometriesModelesDessinees) quand on les lui donne', () => {
+    const info = { memory: { geometries: 452, textures: 32 }, programs: [], render: { calls: 540, triangles: 10506 } }
+    expect(measure(info, undefined, { geometries: 100, textures: 29, octets: 7e6, dessinees: 43 })).toEqual({
+      geometries: 452, textures: 32, programmes: 0, appels: 540, triangles: 10506, tasMo: null,
+      geometriesModelesDessinees: 43, geometriesModeles: 100, texturesModeles: 29, octetsModeles: 7e6,
+    })
+  })
+
+  it('partie complète : un retour au menu peut garder de plus les géométries de modèle dessinées depuis, et rien d\'autre', () => {
+    const base = { geometries: 500, textures: 40, programmes: 20, appels: 300, triangles: 900000, tasMo: 80,
+      geometriesModeles: 100, texturesModeles: 29, geometriesModelesDessinees: 30 }
+    const good = () => memtestSteps().map(s => ({ etape: s.etape, ...base }))
+    const set = (entries, etape, patch) => entries.map(e => e.etape === etape ? { ...e, ...patch } : e)
+    const partie = r => r.find(c => c.critere === 'partie complète').ok
+    expect(partie(checkMemtest(good()))).toBe(true)
+    // le menu final garde 5 géométries de plus : 5 géométries de modèle dessinées pour la première fois dans l'arène
+    expect(partie(checkMemtest(set(good(), 'menu-final', { geometries: 505, geometriesModelesDessinees: 35 })))).toBe(true)
+    expect(partie(checkMemtest(set(good(), 'menu-m6', { geometries: 502, geometriesModelesDessinees: 32 })))).toBe(true)
+    // une de plus qui n'est pas d'un modèle (une fuite) : échec
+    expect(partie(checkMemtest(set(good(), 'menu-final', { geometries: 505, geometriesModelesDessinees: 34 })))).toBe(false)
+    expect(partie(checkMemtest(set(good(), 'menu-m6', { geometries: 501 })))).toBe(false)
+    // textures toujours identiques
+    expect(partie(checkMemtest(set(good(), 'menu-final', { textures: 41, geometriesModelesDessinees: 30 })))).toBe(false)
+    // le nombre absent d'un côté : la règle d'avant (géométries identiques)
+    const sans = set(good(), 'menu-final', { geometries: 505, geometriesModelesDessinees: undefined })
+    expect(partie(checkMemtest(sans))).toBe(false)
+    expect(partie(checkMemtest(set(good(), 'menu-final', { geometriesModelesDessinees: undefined })))).toBe(true)
   })
 })
 

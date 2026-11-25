@@ -37,6 +37,7 @@ import { createStatsPanel, statsRequested } from './gfx/stats.js'
 import { PRESETS, presetFor, createResolutionController, npcCastsShadow } from './gfx/quality.js'
 import { onPixelRatioChange } from './gfx/pixelRatio.js'
 import { applyCameraProfile } from './gfx/cameraProfile.js'
+import { poserCrochetNiveaux } from './gfx/niveaux.js'
 import { stopInvestigation } from './prologue/stop.js'
 import { startWhenReady, waitForCharacters, createLoadingScreen, watchContextLoss, makeModal } from './campaign/loading.js'
 import { prepareDuringBriefing, afterPaint } from './campaign/prepare.js'
@@ -160,6 +161,7 @@ const loadingScreen = createLoadingScreen(document.getElementById('loading-scree
 initScene()
 loadSettings()
 applyQuality()       // préréglage graphique avant la première image (densité de pixels, ombres)
+poserCrochetNiveaux(scene, renderer, { preReglage: () => settings.graphics })   // niveaux de détail (gfx/niveaux.js)
 loadProgress()        // reprend l'histoire là où le joueur s'était arrêté
 const charactersLoading = preloadCharacters()   // charge les .glb configurés (rien si aucun), voir characters.js
 buildMenuDecor()      // décor vivant derrière le menu principal (caméra qui dérive ; src/maps/menu.js)
@@ -1957,6 +1959,7 @@ if (import.meta.env.DEV) {
           clearEntities()   // comme launchLevel puis startLevel
           mountLevel(step.n)
           aimMissionCamera()
+          if (step.fov) { camera.fov = step.fov; camera.updateProjectionMatrix() }   // M6-x4 : la lunette (lot 5, N2)
         } else if (step.type === 'pvp') {
           if (round) releaseRoundScene()   // fin de la manche précédente (endRound)
           const arena = buildRoundScene(seedOf(step), 'sniper')

@@ -3,11 +3,13 @@
 // d'une même mission identiques, le relevé des compteurs du renderer et le déroulé. Sans requestAnimationFrame : il
 // ne tourne pas dans un onglet masqué ni sans interface. Les seuils sont dans scripts/memtest.mjs (Node).
 
-// menu → première image de M1 → M1 à M6 → menu → 10 montages de M6 → menu → 5 arènes PvP hors réseau → menu
+import { fovFor } from '../aim.js'
+
+// menu → première image de M1 → M1 à M6 → menu → 10 montages de M6 → menu → 5 arènes PvP hors réseau → menu → M6 ×4
 // premiere-image (spec du lot 1 §4.6) : la mission montée comme pendant son briefing, puis la durée de sa première
 // image. À froid, juste après le menu de départ, comme la première mission d'une session : aucun de ses shaders n'est
 // encore compilé. Elle tire le hasard de M1 : l'étape M1 qui suit dessine les mêmes modèles, ses compteurs ne changent pas.
-export function memtestSteps({ missions = 6, repeats = 10, arenas = 5, premiere = 1 } = {}) {
+export function memtestSteps({ missions = 6, repeats = 10, arenas = 5, premiere = 1, lunette = 4 } = {}) {
   const steps = [{ etape: 'menu', type: 'menu' }, { etape: 'premiere-image', type: 'premiere', n: premiere }]
   for (let n = 1; n <= missions; n++) steps.push({ etape: 'M' + n, type: 'mission', n })
   steps.push({ etape: 'menu-campagne', type: 'menu' })
@@ -15,6 +17,10 @@ export function memtestSteps({ missions = 6, repeats = 10, arenas = 5, premiere 
   steps.push({ etape: `menu-m${missions}`, type: 'menu' })
   for (let i = 1; i <= arenas; i++) steps.push({ etape: 'pvp-' + i, type: 'pvp', i })
   steps.push({ etape: 'menu-final', type: 'menu', apresPvp: true })
+  // Niveaux de détail (spec du lot 5 §5, critère 6 du §8 ; plan du lot 5, tâche N2) : la dernière mission à sa vue de
+  // départ, lunette ouverte au zoom `lunette` (M6 : sur la piste de danse, champ de 60 / 4 = 15°), après menu-final pour
+  // ne rien changer aux étapes ni aux critères d'avant. fov : le champ que la route pose sur la caméra (main.js).
+  if (lunette) steps.push({ etape: `M${missions}-x${lunette}`, type: 'mission', n: missions, fov: fovFor(lunette, true) })
   return steps
 }
 
@@ -56,6 +62,8 @@ export function measure(info, memory, models) {
     tasMo: memory ? Math.round(memory.usedJSHeapSize / 1e6) : null,
     ...(models ? { geometriesModeles: models.geometries, texturesModeles: models.textures } : {}),
     ...(models && Number.isFinite(models.octets) ? { octetsModeles: models.octets } : {}),
+    // celles que le renderer a déjà dessinées, donc gardées (lot 5, tâche N2 : avec les niveaux, cela dépend des vues)
+    ...(models && Number.isFinite(models.dessinees) ? { geometriesModelesDessinees: models.dessinees } : {}),
   }
 }
 
