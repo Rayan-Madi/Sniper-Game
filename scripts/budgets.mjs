@@ -51,5 +51,5 @@ export const INTERDITS_VISES = [
 
 // Modules de INTERDITS_VISES déjà sortis du démarrage (vide au départ du lot 5, tâche E0). G2 : le chargeur des modèles
 // (GLTFLoader, et BufferGeometryUtils qu'il importe), SkeletonUtils et le décodeur meshopt, importés à la demande par
-// src/gfx/gltf.js.
-export const INTERDITS_AU_DEMARRAGE = ['three/examples/jsm/loaders/GLTFLoader', 'SkeletonUtils', 'BufferGeometryUtils', 'meshopt_decoder']
+// src/gfx/gltf.js. J1 : « ?raw », les feuilles des cinématiques et de l'enquête importées en ?inline (minifiées au build).
+export const INTERDITS_AU_DEMARRAGE = ['three/examples/jsm/loaders/GLTFLoader', 'SkeletonUtils', 'BufferGeometryUtils', 'meshopt_decoder', '?raw']

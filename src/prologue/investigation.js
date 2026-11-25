@@ -4,7 +4,7 @@
 // l'appel (spec docs/superpowers/specs/2026-10-04-enquete-design.md, tâche 6 du plan 3). La fin, une fois les 6 indices
 // trouvés, le maintien pour écouter, REPOSER et le coup de pouce : spec docs/superpowers/specs/2026-10-11-enquete-fin-design.md.
 import * as THREE from 'three'
-import css from './enquete.css?raw'
+import css from './enquete.css?inline'   // le texte de la feuille, minifié au build (?raw le gardait tel quel)
 import { CLUES, PHONE } from './clues.js'
 import { createInvestigationState, ENDING } from './state.js'
 import { createFpsController } from './fpsController.js'

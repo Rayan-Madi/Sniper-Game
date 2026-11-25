@@ -311,6 +311,19 @@ describe('playCinematic', () => {
       expect(document.querySelectorAll('#k-kit-css')).toHaveLength(1)   // idempotent
     })
 
+    // Tâche J1 du lot 5 : la feuille du kit passe de ?raw à ?inline (minifiée au build) ; ensureKitStyle ne change pas.
+    // Non-régression, verte avant comme après, vue rouge par mutation (garde de ensureKitStyle retirée : deux balises).
+    it('deux cinématiques de suite : une seule balise <style> du kit, gardée de l\'une à l\'autre', async () => {
+      const premiere = await playCinematic('test', {})
+      const style = document.getElementById('k-kit-css')
+      expect(style).not.toBeNull()
+      premiere.cancel()
+      await playCinematic('test', {})
+      expect(document.querySelectorAll('#k-kit-css')).toHaveLength(1)
+      expect(document.getElementById('k-kit-css')).toBe(style)
+      expect(document.head.querySelectorAll('style').length).toBe(2)   // le kit et la feuille de la scène en cours
+    })
+
     it('un chargement qui échoue recache le conteneur, puis relance l\'erreur', async () => {
       let fail
       registerScene('echec', () => new Promise((_, reject) => { fail = () => reject(new Error('réseau')) }))

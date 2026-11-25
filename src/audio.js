@@ -1,7 +1,7 @@
 // Sons synthétiques via Web Audio API — pas de fichiers externes
 import { SON, PLUIE } from './shot/tuning.js'
 import { impulseResponse } from './shot/acoustics.js'
-import { createRain } from './prologue/ambience.js'
+import { createRain } from './sons/pluie.js'
 
 let ctx = null
 let master = null
@@ -276,8 +276,8 @@ export function updateStressAudio(dt, stress, scoped) {
 
 // ─── Ambiance de mission (nappe grave discrète pendant le gameplay) ────
 let ambTimer = null, ambGain = null
-// Pluie de la mission du port (spec du lot 2, §3.5) : celle de l'enquête (createRain), démarrée et coupée avec la
-// nappe, en fondu aux deux bouts ; niveau et montée réglés dans src/shot/tuning.js (PLUIE).
+// Pluie de la mission du port (spec du lot 2, §3.5) : celle de l'enquête (createRain, src/sons/pluie.js), démarrée et
+// coupée avec la nappe, en fondu aux deux bouts ; niveau et montée réglés dans src/shot/tuning.js (PLUIE).
 let rain = null
 
 // rain : la carte a sa pluie (le port, maps.js) ; REVOIR LE BRIEFING la coupe avec la nappe, le retour la relance.

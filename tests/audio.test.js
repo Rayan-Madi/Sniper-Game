@@ -588,4 +588,59 @@ describe('pluie du port (M3)', () => {
     expect(Math.exp(-(ms / 1000) / fondu[3]), "niveau restant à l'arrêt de la source").toBeLessThanOrEqual(1e-3 + 1e-12)
     expect(ms / 1000, 'coupée avec la nappe').toBeLessThanOrEqual(1.2 + 0.01)
   })
+
+  // Tâche J1 du lot 5 : la pluie quitte l'ambiance de l'enquête pour src/sons/pluie.js, même graine, même bruit.
+  // Empreinte relevée dans Chrome avant le déplacement (port et enquête, 48 kHz : 288 000 échantillons, FNV-1a des bits
+  // du canal) ; non-régression, verte avant comme après, vue rouge par mutation de la graine.
+  it("même graine, même bruit : à 48 kHz, 6 s d'échantillons dont l'empreinte est celle relevée dans Chrome avant J1", async () => {
+    const audio = await import('../src/audio.js')
+    const ctx = audio.audioContext()
+    ctx.sampleRate = 48000
+    created.length = 0
+    audio.startMissionAmbience({ rain: true })
+    const [src] = pluies()
+    expect(src).toBeDefined()
+    const bruit = src.buffer.getChannelData(0)
+    expect(bruit.length).toBe(288000)
+    expect(Array.from(bruit.slice(0, 4))).toEqual([0.5157279968261719, -0.1628197878599167, -0.24342080950737, 0.4465349316596985])
+    expect(empreinte(bruit)).toBe('faa8ad3d')
+    audio.stopMissionAmbience()
+  })
+})
+
+// FNV-1a sur les bits des échantillons (Float32Array), comme le relevé fait dans Chrome.
+function empreinte(echantillons) {
+  const mots = new Uint32Array(echantillons.slice().buffer)
+  let h = 0x811c9dc5
+  for (let i = 0; i < mots.length; i++) h = Math.imul(h ^ mots[i], 0x01000193)
+  return (h >>> 0).toString(16)
+}
+
+// Tâche J1 du lot 5 (spec docs/superpowers/specs/2026-10-28-lot5-poids-design.md §3.6, ligne 1) : audio.js, au démarrage,
+// importait createRain de l'ambiance de l'enquête, qui tirait le son et le kit des cinématiques (src/briefing/sound.js,
+// kit.js) : sans ce lien, kit et scènes peuvent sortir du démarrage (tâche J2). Lecture des sources, de proche en proche.
+describe('imports de src/audio.js', () => {
+  const RACINE = resolve(__dirname, '..')
+  // import … from '…', import '…' et export … from '…' (les import() à la demande ne comptent pas)
+  const statiques = texte => [...texte.matchAll(/^\s*(?:import|export)\s(?:[^;'"`]*?\sfrom\s*)?['"]([^'"]+)['"]/gm)].map(m => m[1])
+  function fermeture(depart) {
+    const vus = new Set(), pile = [depart]
+    while (pile.length) {
+      const fichier = pile.pop()
+      if (vus.has(fichier)) continue
+      vus.add(fichier)
+      for (const m of statiques(readFileSync(resolve(RACINE, fichier), 'utf8'))) {
+        if (m.startsWith('.')) pile.push(resolve(RACINE, fichier, '..', m).slice(RACINE.length + 1).replaceAll('\\', '/'))
+      }
+    }
+    return [...vus]
+  }
+
+  it('suit les imports de proche en proche (src/audio.js tire src/shot/acoustics.js et src/shot/tuning.js)', () => {
+    expect(fermeture('src/audio.js')).toEqual(expect.arrayContaining(['src/audio.js', 'src/shot/tuning.js', 'src/shot/acoustics.js']))
+  })
+
+  it("rien de l'enquête ni des cinématiques : aucun module de src/prologue/ ni de src/briefing/", () => {
+    expect(fermeture('src/audio.js').filter(f => /^src\/(prologue|briefing)\//.test(f))).toEqual([])
+  })
 })
