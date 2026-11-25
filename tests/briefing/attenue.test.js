@@ -57,6 +57,7 @@ const FAMILLES = {
   'lumière du matin': ['epi-breathe', 'epi-dust'],
   'lumière de la lampe': ['pro-dust'],
   'en train d\'écrire': ['pro-pts'],
+  'chenillard du tracé': ['m1-chen'],
   'M6 : tremblés, parasites, danse, cœur': ['m6-jit', 'm6-txj', 'm6-tl', 'm6-ta', 'm6-tb', 'm6-tc', 'k-grain', 'm6-dance', 'm6-hb'],
 }
 const familleDe = nom => Object.keys(FAMILLES).find(f => FAMILLES[f].includes(nom)) || 'autres'
