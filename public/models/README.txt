@@ -7,12 +7,15 @@ par le pipeline des modèles, scripts/modeles.mjs (gratuit, sur
 gltf-transform) : ne pas les éditer à la main.
 
   - les 7 modèles .glb, quantifiés et compressés (étape b :
-    KHR_mesh_quantization, EXT_meshopt_compression) ;
+    KHR_mesh_quantization, EXT_meshopt_compression), chacun avec
+    deux niveaux de détail plus légers (maillages « ...#n1 » et
+    « ...#n2 », qu'aucun nœud ne porte, sur les mêmes sommets) ;
   - animations/clips_mixamo.glb : les rotations des 18 clips
     communs aux 7 modèles, une seule fois (chaque modèle ne garde
     que Idle, Walk et la translation de ses hanches) ;
   - modeles.json : le manifeste (empreintes des sources et des
-    sorties, options, versions des outils).
+    sorties, options, versions des outils, triangles et erreurs
+    des niveaux de détail).
 
 Les modèles d'origine sont dans modeles/sources/ (jamais livrés
 avec le jeu). Le jeu les lit par src/gfx/gltf.js (chargeur et

@@ -22,11 +22,13 @@ import { executer } from '../../scripts/modeles.mjs'
 // - hanches et pieds à 1 mm près de ceux de la source sur Idle, Talk, Sit, Crouch et Death à 0,3 s (0,01 mm à l'étape
 //   A, 1 mm à l'étape B : spec §7) ;
 // - une seule copie des rotations des 18 clips communs (dans clips_mixamo.glb) ; EXT_meshopt_compression requise
-//   partout, KHR_mesh_quantization dans les 7 modèles ; public/models/** sous 6,0 Mo sans niveaux (plan, G3), chaque
-//   modèle sous 1,1 Mo, les clips communs sous 0,7 Mo (spec §5) ; manifeste modeles.json de l'étape b, conforme aux
-//   empreintes des sources et des sorties, et rien d'autre dans public/models/ que ces fichiers ;
+//   partout, KHR_mesh_quantization dans les 7 modèles ; public/models/** sous 6,5 Mo niveaux de détail compris (spec
+//   §5 ; 6,0 Mo sans eux à G3), chaque modèle sous 1,1 Mo, les clips communs sous 0,7 Mo (spec §5) ; manifeste
+//   modeles.json de l'étape b, conforme aux empreintes des sources et des sorties, et rien d'autre dans public/models/
+//   que ces fichiers ;
 // - les fichiers livrés sont, à l'octet près, ceux que rend le pipeline (étape b, en mémoire, outils figés).
-// La fidélité de la géométrie (positions, normales, triangles, poses des sommets) est dans tests/modeles/fidelite.test.js.
+// La fidélité de la géométrie (positions, normales, triangles, poses des sommets) est dans tests/modeles/fidelite.test.js,
+// les niveaux de détail (tâche N1) dans tests/modeles/niveaux.test.js.
 //
 // Témoins rouges (rapports des tâches G2 et G3) : sorties où chaque modèle porte les hanches de gangster_man_01
 // (pipeline muté le temps du témoin) ; pistes communes renommées « mixamorig7… » pour tous (src/gfx/clips.js muté) :
@@ -158,11 +160,11 @@ describe('clips composés contre les sources', () => {
 describe('fichiers livrés', () => {
   const fichiers = () => readdirSync(SORTIES, { recursive: true }).map(f => f.replace(/\\/g, '/')).filter(f => f.endsWith('.glb')).sort()
 
-  it('public/models/ : les 7 modèles et clips_mixamo.glb, rien d\'autre ; total sous 6,0 Mo (étape B sans niveaux, plan G3)', () => {
+  it('public/models/ : les 7 modèles et clips_mixamo.glb, rien d\'autre ; total sous 6,5 Mo (étape B, niveaux de détail compris, spec §5)', () => {
     expect(fichiers()).toEqual([...NOMS, CLIPS].sort())
     const total = readdirSync(SORTIES, { recursive: true, withFileTypes: true }).filter(d => d.isFile())
       .reduce((s, d) => s + statSync(join(d.parentPath, d.name)).size, 0)
-    expect(total).toBeLessThanOrEqual(6.0e6)
+    expect(total).toBeLessThanOrEqual(6.5e6)
   })
 
   it('chaque modèle sous 1,1 Mo, les clips communs sous 0,7 Mo (spec §5)', () => {

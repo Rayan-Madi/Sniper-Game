@@ -31,6 +31,15 @@
       "tangentes": "octaédriques, 8 bits",
       "rotations": "quaternions, 16 bits",
       "translations": "exponentiel, 12 bits"
+    },
+    "niveaux": {
+      "parts": [
+        0.5,
+        0.15
+      ],
+      "plancher": 1000,
+      "cils": "/_Eyelashes$/ : vides au niveau 2",
+      "simplificateur": "MeshoptSimplifier.simplify, ErrorAbsolute, sans LockBorder ni limite d'erreur, en pose de liaison"
     }
   },
   "reference": "gangster_man_01.glb",
@@ -62,12 +71,236 @@
         "sha256": "6e0ea4e4d04c8d0538f83009c480ee9bbd32679f56fc88b2a4841894cd14a905"
       },
       "sortie": {
-        "octets": 784784,
-        "sha256": "263545d8ec1894269d815684d4a0870b428d6ae1c4742fb5891d47587eb892fa"
+        "octets": 864280,
+        "sha256": "b4cc443423e33674f8349dd92e100142ab81baac32a1dc6f6fdc0e51b9d556b5"
       },
       "triangles": [
-        54933
-      ]
+        54933,
+        28250,
+        8735
+      ],
+      "niveaux": {
+        "hauteur": 1.784,
+        "erreurs": [
+          0,
+          0.000712,
+          0.004321
+        ],
+        "ecarts": [
+          0,
+          0.001005,
+          0.004321
+        ],
+        "primitives": [
+          {
+            "maillage": "Ch33_Shoes",
+            "primitive": 0,
+            "triangles": [
+              4892,
+              2446,
+              730
+            ],
+            "erreurs": [
+              0,
+              0.000412,
+              0.001311
+            ],
+            "ecarts": [
+              0,
+              0.000662,
+              0.002199
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch33_Suit",
+            "primitive": 0,
+            "triangles": [
+              9969,
+              4983,
+              1495
+            ],
+            "erreurs": [
+              0,
+              0.000428,
+              0.001347
+            ],
+            "ecarts": [
+              0,
+              0.000763,
+              0.002351
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch33_Belt",
+            "primitive": 0,
+            "triangles": [
+              2328,
+              1163,
+              348
+            ],
+            "erreurs": [
+              0,
+              0.000095,
+              0.000339
+            ],
+            "ecarts": [
+              0,
+              0.000141,
+              0.000499
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch33_Shirt",
+            "primitive": 0,
+            "triangles": [
+              742,
+              742,
+              742
+            ],
+            "erreurs": [
+              0,
+              0,
+              0
+            ],
+            "ecarts": [
+              0,
+              0,
+              0
+            ],
+            "regles": [
+              "plancher",
+              "plancher"
+            ]
+          },
+          {
+            "maillage": "Ch33_Tie",
+            "primitive": 0,
+            "triangles": [
+              1172,
+              585,
+              174
+            ],
+            "erreurs": [
+              0,
+              0.000165,
+              0.000597
+            ],
+            "ecarts": [
+              0,
+              0.000194,
+              0.001023
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch33_Pants",
+            "primitive": 0,
+            "triangles": [
+              7100,
+              3550,
+              1064
+            ],
+            "erreurs": [
+              0,
+              0.000497,
+              0.001731
+            ],
+            "ecarts": [
+              0,
+              0.000819,
+              0.00297
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch33_Body",
+            "primitive": 0,
+            "triangles": [
+              18124,
+              9062,
+              2716
+            ],
+            "erreurs": [
+              0,
+              0.000193,
+              0.00071
+            ],
+            "ecarts": [
+              0,
+              0.000537,
+              0.001144
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch33_Eyelashes",
+            "primitive": 0,
+            "triangles": [
+              832,
+              832,
+              0
+            ],
+            "erreurs": [
+              0,
+              0,
+              0.004321
+            ],
+            "ecarts": [
+              0,
+              0,
+              0.004321
+            ],
+            "regles": [
+              "plancher",
+              "vide"
+            ]
+          },
+          {
+            "maillage": "Ch33_Hair",
+            "primitive": 0,
+            "triangles": [
+              9774,
+              4887,
+              1466
+            ],
+            "erreurs": [
+              0,
+              0.000712,
+              0.003558
+            ],
+            "ecarts": [
+              0,
+              0.001005,
+              0.004062
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          }
+        ]
+      }
     },
     "mafia_boss.glb": {
       "source": {
@@ -76,12 +309,75 @@
         "sha256": "38067191dc837f3390dde70f67221615ee60ffaf32b509636c02446a7bf6482e"
       },
       "sortie": {
-        "octets": 570404,
-        "sha256": "058526874e03af83da2d7f4c81b9dbdbb8d272e12fd5cac5612c7371f02b8d3d"
+        "octets": 571200,
+        "sha256": "ba84a2e3607341a08e8b32305f8dd3dadb41081ebd7866b800be389d25193070"
       },
       "triangles": [
+        11376,
+        11376,
         11376
-      ]
+      ],
+      "niveaux": {
+        "hauteur": 1.8322,
+        "erreurs": [
+          0,
+          0,
+          0
+        ],
+        "ecarts": [
+          0,
+          0,
+          0
+        ],
+        "primitives": [
+          {
+            "maillage": "vanguard_visor",
+            "primitive": 0,
+            "triangles": [
+              190,
+              190,
+              190
+            ],
+            "erreurs": [
+              0,
+              0,
+              0
+            ],
+            "ecarts": [
+              0,
+              0,
+              0
+            ],
+            "regles": [
+              "plancher",
+              "plancher"
+            ]
+          },
+          {
+            "maillage": "vanguard_Mesh",
+            "primitive": 0,
+            "triangles": [
+              11186,
+              11186,
+              11186
+            ],
+            "erreurs": [
+              0,
+              0,
+              0
+            ],
+            "ecarts": [
+              0,
+              0,
+              0
+            ],
+            "regles": [
+              "non réductible",
+              "non réductible"
+            ]
+          }
+        ]
+      }
     },
     "mafia_woman_01.glb": {
       "source": {
@@ -90,12 +386,190 @@
         "sha256": "4376368d241bd5a747efd4dc1359b40f69480b0173803df31c0fabdc3f90c1a7"
       },
       "sortie": {
-        "octets": 652096,
-        "sha256": "7fa6f1522e160041d39e58e3478703ce24079ea5b3d77f723144ae53dd951be3"
+        "octets": 725132,
+        "sha256": "a8353b07e88b5be1793cba2c5f0821b767955a6e866ea9dfed25b500dd374d41"
       },
       "triangles": [
-        50757
-      ]
+        50757,
+        25938,
+        7803
+      ],
+      "niveaux": {
+        "hauteur": 1.7642,
+        "erreurs": [
+          0,
+          0.000789,
+          0.003473
+        ],
+        "ecarts": [
+          0,
+          0.001227,
+          0.004383
+        ],
+        "primitives": [
+          {
+            "maillage": "Ch41_Body",
+            "primitive": 0,
+            "triangles": [
+              19897,
+              9948,
+              2983
+            ],
+            "erreurs": [
+              0,
+              0.000203,
+              0.000809
+            ],
+            "ecarts": [
+              0,
+              0.000549,
+              0.001353
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch41_Pants",
+            "primitive": 0,
+            "triangles": [
+              5419,
+              2708,
+              812
+            ],
+            "erreurs": [
+              0,
+              0.000504,
+              0.001577
+            ],
+            "ecarts": [
+              0,
+              0.000848,
+              0.002345
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch41_Shirt",
+            "primitive": 0,
+            "triangles": [
+              364,
+              364,
+              364
+            ],
+            "erreurs": [
+              0,
+              0,
+              0
+            ],
+            "ecarts": [
+              0,
+              0,
+              0
+            ],
+            "regles": [
+              "plancher",
+              "plancher"
+            ]
+          },
+          {
+            "maillage": "Ch41_Coat",
+            "primitive": 0,
+            "triangles": [
+              9757,
+              4876,
+              1462
+            ],
+            "erreurs": [
+              0,
+              0.000488,
+              0.001735
+            ],
+            "ecarts": [
+              0,
+              0.000831,
+              0.004383
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch41_Shoe",
+            "primitive": 0,
+            "triangles": [
+              2576,
+              1288,
+              386
+            ],
+            "erreurs": [
+              0,
+              0.000471,
+              0.001743
+            ],
+            "ecarts": [
+              0,
+              0.000637,
+              0.002622
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch41_Eyelashes",
+            "primitive": 0,
+            "triangles": [
+              768,
+              768,
+              0
+            ],
+            "erreurs": [
+              0,
+              0,
+              0.003362
+            ],
+            "ecarts": [
+              0,
+              0,
+              0.003362
+            ],
+            "regles": [
+              "plancher",
+              "vide"
+            ]
+          },
+          {
+            "maillage": "Ch41_Hair",
+            "primitive": 0,
+            "triangles": [
+              11976,
+              5986,
+              1796
+            ],
+            "erreurs": [
+              0,
+              0.000789,
+              0.003473
+            ],
+            "ecarts": [
+              0,
+              0.001227,
+              0.004189
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          }
+        ]
+      }
     },
     "mafia_henchman.glb": {
       "source": {
@@ -104,12 +578,75 @@
         "sha256": "a390e5ba83028d05d72d9c70bcfae941337d00a6c4fea83c021c3f2c4547aa57"
       },
       "sortie": {
-        "octets": 719612,
-        "sha256": "f161b7c490d20478969e92803904e5411a25fbbb78122ad30e1b7a2052e4f041"
+        "octets": 781348,
+        "sha256": "d6aa6e7318a12fb5e8e16f95afc49fcfd94a1804a5ba7693fd04e712356675f9"
       },
       "triangles": [
-        46297
-      ]
+        46297,
+        23148,
+        6937
+      ],
+      "niveaux": {
+        "hauteur": 1.8158,
+        "erreurs": [
+          0,
+          0.001384,
+          0.004288
+        ],
+        "ecarts": [
+          0,
+          0.002533,
+          0.008328
+        ],
+        "primitives": [
+          {
+            "maillage": "Ch15",
+            "primitive": 0,
+            "triangles": [
+              13456,
+              6728,
+              2018
+            ],
+            "erreurs": [
+              0,
+              0.001384,
+              0.004288
+            ],
+            "ecarts": [
+              0,
+              0.002533,
+              0.007274
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch15",
+            "primitive": 1,
+            "triangles": [
+              32841,
+              16420,
+              4919
+            ],
+            "erreurs": [
+              0,
+              0.000913,
+              0.004254
+            ],
+            "ecarts": [
+              0,
+              0.001698,
+              0.008328
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          }
+        ]
+      }
     },
     "gangster_man_02.glb": {
       "source": {
@@ -118,12 +655,144 @@
         "sha256": "1e643ca3456ffb9da5b4d43c46ce7da804fe7fe0152cc772696dedf93c3e55f2"
       },
       "sortie": {
-        "octets": 467328,
-        "sha256": "69415de961c352abe9096c54b257d43d8efeb382b4479469253e82600972ddc1"
+        "octets": 530520,
+        "sha256": "d79ac51797850cca9c2e268d7e72aacae5c9e272121c6f220b0fccf051153d3d"
       },
       "triangles": [
-        42812
-      ]
+        42812,
+        21821,
+        6289
+      ],
+      "niveaux": {
+        "hauteur": 1.764,
+        "erreurs": [
+          0,
+          0.000801,
+          0.002965
+        ],
+        "ecarts": [
+          0,
+          0.002999,
+          0.004218
+        ],
+        "primitives": [
+          {
+            "maillage": "Ch01_Body",
+            "primitive": 0,
+            "triangles": [
+              18800,
+              9400,
+              2819
+            ],
+            "erreurs": [
+              0,
+              0.00022,
+              0.000835
+            ],
+            "ecarts": [
+              0,
+              0.000575,
+              0.001281
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch01_Shirt",
+            "primitive": 0,
+            "triangles": [
+              11711,
+              5855,
+              1755
+            ],
+            "erreurs": [
+              0,
+              0.000503,
+              0.001824
+            ],
+            "ecarts": [
+              0,
+              0.000977,
+              0.00287
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch01_Sneakers",
+            "primitive": 0,
+            "triangles": [
+              4352,
+              2176,
+              648
+            ],
+            "erreurs": [
+              0,
+              0.000801,
+              0.002577
+            ],
+            "ecarts": [
+              0,
+              0.001127,
+              0.0038
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch01_Pants",
+            "primitive": 0,
+            "triangles": [
+              7117,
+              3558,
+              1067
+            ],
+            "erreurs": [
+              0,
+              0.000636,
+              0.002047
+            ],
+            "ecarts": [
+              0,
+              0.002999,
+              0.004218
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch01_Eyelashes",
+            "primitive": 0,
+            "triangles": [
+              832,
+              832,
+              0
+            ],
+            "erreurs": [
+              0,
+              0,
+              0.002965
+            ],
+            "ecarts": [
+              0,
+              0,
+              0.002965
+            ],
+            "regles": [
+              "plancher",
+              "vide"
+            ]
+          }
+        ]
+      }
     },
     "mafia_woman_02.glb": {
       "source": {
@@ -132,12 +801,190 @@
         "sha256": "3d2fc841df8bba2781f4a9fda62e4fef47a9fd42d9811541d82faaa7129d9274"
       },
       "sortie": {
-        "octets": 678004,
-        "sha256": "17545a8480db159aae38cf3a335da50450487c14a72e50cf1adc87e2d4de895f"
+        "octets": 754084,
+        "sha256": "b462f48930ed4c223d557c45f65d7c390c898e79f28f49ef6132f5651887a19d"
       },
       "triangles": [
-        52833
-      ]
+        52833,
+        26908,
+        8609
+      ],
+      "niveaux": {
+        "hauteur": 1.7517,
+        "erreurs": [
+          0,
+          0.000865,
+          0.004
+        ],
+        "ecarts": [
+          0,
+          0.001077,
+          0.004
+        ],
+        "primitives": [
+          {
+            "maillage": "Ch07_Heels",
+            "primitive": 0,
+            "triangles": [
+              5304,
+              2652,
+              794
+            ],
+            "erreurs": [
+              0,
+              0.000232,
+              0.000849
+            ],
+            "ecarts": [
+              0,
+              0.000338,
+              0.001606
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch07_Body",
+            "primitive": 0,
+            "triangles": [
+              18894,
+              9447,
+              2834
+            ],
+            "erreurs": [
+              0,
+              0.0002,
+              0.00078
+            ],
+            "ecarts": [
+              0,
+              0.000561,
+              0.001289
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch07_Pants",
+            "primitive": 0,
+            "triangles": [
+              7091,
+              3544,
+              1062
+            ],
+            "erreurs": [
+              0,
+              0.000473,
+              0.00141
+            ],
+            "ecarts": [
+              0,
+              0.000747,
+              0.002494
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch07_Suit",
+            "primitive": 0,
+            "triangles": [
+              9479,
+              4738,
+              1420
+            ],
+            "erreurs": [
+              0,
+              0.000446,
+              0.001377
+            ],
+            "ecarts": [
+              0,
+              0.000954,
+              0.002458
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch07_Shirt",
+            "primitive": 0,
+            "triangles": [
+              992,
+              992,
+              992
+            ],
+            "erreurs": [
+              0,
+              0,
+              0
+            ],
+            "ecarts": [
+              0,
+              0,
+              0
+            ],
+            "regles": [
+              "plancher",
+              "plancher"
+            ]
+          },
+          {
+            "maillage": "Ch07_Eyelashes",
+            "primitive": 0,
+            "triangles": [
+              1024,
+              512,
+              0
+            ],
+            "erreurs": [
+              0,
+              0.000134,
+              0.004
+            ],
+            "ecarts": [
+              0,
+              0.000162,
+              0.004
+            ],
+            "regles": [
+              "simplifiée",
+              "vide"
+            ]
+          },
+          {
+            "maillage": "Ch07_Hair",
+            "primitive": 0,
+            "triangles": [
+              10049,
+              5023,
+              1507
+            ],
+            "erreurs": [
+              0,
+              0.000865,
+              0.00292
+            ],
+            "ecarts": [
+              0,
+              0.001077,
+              0.003781
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          }
+        ]
+      }
     },
     "mafia_woman_03.glb": {
       "source": {
@@ -146,12 +993,167 @@
         "sha256": "07ad5d0d72f0678057e4775f86e9447166885720f17a5955ae9b090f7716ce9d"
       },
       "sortie": {
-        "octets": 825916,
-        "sha256": "4683cc18cfd67b1f7fbc6e0f6e0c0e17c8cf5e6e0cad9428bb7aea422ad3dd53"
+        "octets": 903788,
+        "sha256": "706098924cb71db1b67e91decb630761a91c9c672b2b6138a8a8d867bf0177db"
       },
       "triangles": [
-        54871
-      ]
+        54871,
+        27780,
+        8060
+      ],
+      "niveaux": {
+        "hauteur": 1.752,
+        "erreurs": [
+          0,
+          0.001311,
+          0.00648
+        ],
+        "ecarts": [
+          0,
+          0.001911,
+          0.008138
+        ],
+        "primitives": [
+          {
+            "maillage": "Ch22_Shirt",
+            "primitive": 0,
+            "triangles": [
+              8686,
+              4342,
+              1302
+            ],
+            "erreurs": [
+              0,
+              0.000318,
+              0.00117
+            ],
+            "ecarts": [
+              0,
+              0.000489,
+              0.00202
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch22_Pants",
+            "primitive": 0,
+            "triangles": [
+              7980,
+              3989,
+              1196
+            ],
+            "erreurs": [
+              0,
+              0.000625,
+              0.002007
+            ],
+            "ecarts": [
+              0,
+              0.00096,
+              0.002896
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch22_Body",
+            "primitive": 0,
+            "triangles": [
+              19167,
+              9582,
+              2875
+            ],
+            "erreurs": [
+              0,
+              0.00021,
+              0.000796
+            ],
+            "ecarts": [
+              0,
+              0.000605,
+              0.001291
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch22_Sneakers",
+            "primitive": 0,
+            "triangles": [
+              8004,
+              3998,
+              1141
+            ],
+            "erreurs": [
+              0,
+              0.00047,
+              0.001505
+            ],
+            "ecarts": [
+              0,
+              0.000891,
+              0.003047
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          },
+          {
+            "maillage": "Ch22_Eyelashes",
+            "primitive": 0,
+            "triangles": [
+              704,
+              704,
+              0
+            ],
+            "erreurs": [
+              0,
+              0,
+              0.00648
+            ],
+            "ecarts": [
+              0,
+              0,
+              0.00648
+            ],
+            "regles": [
+              "plancher",
+              "vide"
+            ]
+          },
+          {
+            "maillage": "Ch22_Hair",
+            "primitive": 0,
+            "triangles": [
+              10330,
+              5165,
+              1546
+            ],
+            "erreurs": [
+              0,
+              0.001311,
+              0.004949
+            ],
+            "ecarts": [
+              0,
+              0.001911,
+              0.008138
+            ],
+            "regles": [
+              "simplifiée",
+              "simplifiée"
+            ]
+          }
+        ]
+      }
     },
     "animations/clips_mixamo.glb": {
       "source": {

@@ -19,8 +19,10 @@
 // bits, coordonnées de texture sur 12, poids sur 8, indices d'os en u8 ; normales et tangentes laissées en flottants
 // pour le filtre octaédrique) ; puis EXT_meshopt_compression posée à la main en méthode FILTER : normales et tangentes
 // octaédriques sur 8 bits, rotations des clips en quaternions sur 16 bits, translations en exponentiel sur 12 bits,
-// index par le codec des triangles (l'ordre a changé de toute façon). Rien d'autre : les niveaux de détail (tâche N1)
-// viendront entre quantize et l'extension.
+// index par le codec des triangles (l'ordre a changé de toute façon). Entre quantize et l'extension, les niveaux de
+// détail (tâche N1, spec §3.4 ; genererNiveaux, plus bas) : deux maillages détachés par maillage dessiné, qui
+// reprennent ses sommets, et leurs erreurs relatives dans asset.extras.niveaux et le manifeste.
+// Résultat du 25 novembre 2026 : 5 245 460 o sans niveaux (G3), 5 677 668 o avec (N1), −77,2 % depuis les sources.
 // Lecture des sources de gltf-transform 4.5.1 (G1, pour G3 et N1) : la fonction meshopt() relance reorder (qui sépare
 // les sommets de primitives qui partagent leurs attributs avec des index différents) et quantize avant de poser
 // l'extension : l'étape B pose donc l'extension à la main (spec §3.3, étape B, point 4). Elle fait sinon ce que fait
@@ -30,10 +32,10 @@ import * as fsPromesses from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { Document, Logger, NodeIO, PropertyType } from '@gltf-transform/core'
+import { Document, Logger, NodeIO, Primitive, PropertyType } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { prune, reorder, quantize } from '@gltf-transform/functions'
-import { MeshoptEncoder } from 'meshoptimizer'
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
 export const REFERENCE = 'gangster_man_01.glb'
 export const COMMUNS = ['Run', 'Talk', 'Taunt', 'Point', 'Sit', 'Aim', 'React', 'Death', 'Look', 'Crouch', 'Wave', 'Punch',
@@ -209,11 +211,219 @@ export const QUANTIFICATION_B = {
   normalizeWeights: true,
 }
 
+// Niveaux de détail (spec du lot 5 §3.4 ; plan, tâche N1), générés après reorder et quantize (et après le prune que
+// quantize fait lui-même : un prune plus tard élaguerait les maillages qu'aucun nœud ne porte) :
+// - chaque maillage dessiné reçoit deux maillages détachés, « <maillage>#n1 » et « <maillage>#n2 », qu'aucun nœud ne
+//   porte, rangés après les maillages dessinés (dont les indices ne bougent pas) ; leurs primitives reprennent les
+//   accesseurs d'attributs, le matériau et le mode de celles du LOD0 et ne portent qu'un accesseur d'index neuf (aucun
+//   sommet neuf : le simplificateur n'en crée pas, poids et indices d'os restent valides) ;
+// - index d'un niveau : MeshoptSimplifier.simplify sur l'index du LOD0, sans LockBorder (vêtements ouverts), visant
+//   50 % puis 15 % de ses triangles, sans limite d'erreur, sur les positions de la pose de liaison (plus bas) ;
+// - plancher : une primitive de moins de 1 000 triangles n'est pas simplifiée (la chemise de 992 triangles de
+//   mafia_woman_02 s'écarterait de 45 mm au LOD2), ni celle que le simplificateur ne réduit pas (mafia_boss, soupe de
+//   triangles à arêtes vives) : leurs niveaux reprennent l'accesseur d'index du LOD0 (GLTFLoader en fait la même
+//   géométrie) ;
+// - cils (ChNN_Eyelashes) : vides au LOD2 (index de 0 élément : three ne les dessine pas, un appel de moins par
+//   personnage), traités comme le reste au LOD1. Écart à la spec, qui les vide aussi au LOD1 (plan, tâche N1) : leur
+//   retrait s'écarte de 5,2 à 11,4 mm de la peau (relevé de N1), trois à six fois l'erreur du LOD1 de leur modèle (1,3
+//   à 2,3 mm) ; vides au LOD1, ils disparaîtraient bien au-dessus du pixel, ou, leur écart compté, le LOD1 ne servirait
+//   plus (lunette ×4 de M6) ;
+// - erreur d'une primitive à un niveau (spec §3.4) : celle qu'estime le simplificateur (en mètres, ErrorAbsolute), ou,
+//   pour des cils vides, la plus grande distance d'un de leurs sommets à la surface des autres primitives du modèle ;
+//   rapportée à la hauteur du modèle en pose de liaison. Celle d'un niveau : la plus grande de ses primitives. Arrondies
+//   au millionième supérieur : [0, e1, e2] dans asset.extras.niveaux (que la tâche N2 lira) et dans le manifeste ;
+// - écart mesuré, à côté : la plus grande distance d'un sommet du LOD0 à la surface du niveau, en pose de liaison. Le
+//   simplificateur l'estime par ses quadriques et le sous-estime : de 1,2 à 2 fois en général, 4,7 fois pour deux
+//   sommets d'un passant de la ceinture de gangster_man_02 au LOD1 (relevé de N1). Rapporté et arrondi de même :
+//   asset.extras.ecartsNiveaux et le manifeste (« ecarts »), pour que N2 choisisse sur les captures lequel des deux
+//   suivre.
+// Pose de liaison : chaque position par la matrice de l'os 0 du squelette de son maillage (monde de l'os × matrice
+// inverse de liaison), une similitude qui porte aussi l'échelle et le décalage de quantize ; la même à 2e-4 près pour
+// tous les os des modèles simplifiés (relevé de N1 ; jusqu'à 1,5 % pour mafia_boss, sans effet : il n'est pas
+// réductible). Une seule matrice par maillage garde au bit près l'égalité des positions d'une couture d'UV, que le
+// simplificateur reconnaît à ce signe : elle reste soudée.
+export const NIVEAUX = { parts: [0.5, 0.15], plancher: 1000, cils: /_Eyelashes$/ }
+export const SUFFIXES_NIVEAUX = ['#n1', '#n2']
+const SANS_LIMITE = 1e9   // erreur visée par le simplificateur, en mètres : seule la part des triangles l'arrête
+const arrondi = e => Math.ceil(e * 1e6) / 1e6
+const RELEVES = new WeakMap()   // Document → relevé de genererNiveaux, que executer verse au manifeste
+
+function multiplier(a, b) {   // matrices 4 × 4 par colonnes (glTF)
+  const m = new Array(16).fill(0)
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) m[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]
+  return m
+}
+
+// Matrice de la pose de liaison d'un maillage : os 0 de son squelette, ou monde de son nœud s'il n'en a pas
+function matriceDeLiaison(mesh) {
+  const noeud = mesh.listParents().find(p => p.propertyType === PropertyType.NODE)
+  if (!noeud) throw new Error(`niveaux : le maillage ${mesh.getName()} n'est porté par aucun nœud`)
+  const skin = noeud.getSkin()
+  return skin ? multiplier(skin.listJoints()[0].getWorldMatrix(), skin.getInverseBindMatrices().getElement(0, [])) : noeud.getWorldMatrix()
+}
+
+function positionsDeLiaison(prim, m) {
+  const a = prim.getAttribute('POSITION'), n = a.getCount(), P = new Float32Array(n * 3), v = [0, 0, 0]
+  for (let i = 0; i < n; i++) {
+    a.getElement(i, v)
+    for (let r = 0; r < 3; r++) P[i * 3 + r] = m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] + m[12 + r]
+  }
+  return P
+}
+
+// Carré de la distance d'un point à un triangle (a, b, c : sommets de P) par son point le plus proche (Ericson,
+// « Real-Time Collision Detection », 5.1.5)
+function distance2Triangle(px, py, pz, P, a, b, c) {
+  const carre = (x, y, z) => x * x + y * y + z * z
+  const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2]
+  const abx = P[b * 3] - ax, aby = P[b * 3 + 1] - ay, abz = P[b * 3 + 2] - az
+  const acx = P[c * 3] - ax, acy = P[c * 3 + 1] - ay, acz = P[c * 3 + 2] - az
+  const apx = px - ax, apy = py - ay, apz = pz - az
+  const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz
+  if (d1 <= 0 && d2 <= 0) return carre(apx, apy, apz)
+  const bpx = px - P[b * 3], bpy = py - P[b * 3 + 1], bpz = pz - P[b * 3 + 2]
+  const d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz
+  if (d3 >= 0 && d4 <= d3) return carre(bpx, bpy, bpz)
+  const vc = d1 * d4 - d3 * d2
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); return carre(apx - v * abx, apy - v * aby, apz - v * abz) }
+  const cpx = px - P[c * 3], cpy = py - P[c * 3 + 1], cpz = pz - P[c * 3 + 2]
+  const d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz
+  if (d6 >= 0 && d5 <= d6) return carre(cpx, cpy, cpz)
+  const vb = d5 * d2 - d1 * d6
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); return carre(apx - w * acx, apy - w * acy, apz - w * acz) }
+  const va = d3 * d6 - d5 * d4
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
+    return carre(bpx - w * (P[c * 3] - P[b * 3]), bpy - w * (P[c * 3 + 1] - P[b * 3 + 1]), bpz - w * (P[c * 3 + 2] - P[b * 3 + 2]))
+  }
+  const den = 1 / (va + vb + vc), v = vb * den, w = vc * den
+  return carre(apx - abx * v - acx * w, apy - aby * v - acy * w, apz - abz * v - acz * w)
+}
+
+// Plus grande distance d'un sommet utilisé par `index` (positions P) à la surface des triangles de `surfaces`
+// ([{ P, index }], mises bout à bout). Les triangles sont rangés dans une grille de mailles de 1 cm (chacun dans toutes
+// les mailles que touche sa boîte) ; autour de chaque sommet, la recherche parcourt des couronnes de mailles de plus en
+// plus larges, jusqu'à ce que le triangle le plus proche trouvé le soit moins que le rayon parcouru : aucun autre ne
+// peut l'être plus.
+function eloignement(P, index, surfaces) {
+  const Q = new Float32Array(surfaces.reduce((s, x) => s + x.P.length, 0)), I = new Uint32Array(surfaces.reduce((s, x) => s + x.index.length, 0))
+  let decalage = 0, k = 0
+  for (const s of surfaces) {
+    Q.set(s.P, decalage * 3)
+    for (const v of s.index) I[k++] = v + decalage
+    decalage += s.P.length / 3
+  }
+  const M = 0.01, K = 4096, cle = (x, y, z) => ((x + K) * 2 * K + (y + K)) * 2 * K + (z + K), grille = new Map()
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3
+    const bas = [0, 1, 2].map(r => Math.floor(Math.min(Q[a + r], Q[b + r], Q[c + r]) / M))
+    const haut = [0, 1, 2].map(r => Math.floor(Math.max(Q[a + r], Q[b + r], Q[c + r]) / M))
+    for (let x = bas[0]; x <= haut[0]; x++) for (let y = bas[1]; y <= haut[1]; y++) for (let z = bas[2]; z <= haut[2]; z++) {
+      const cellule = grille.get(cle(x, y, z))
+      if (cellule) cellule.push(t)
+      else grille.set(cle(x, y, z), [t])
+    }
+  }
+  if (!grille.size) throw new Error('niveaux : aucune surface où mesurer un écart')
+  let max = 0
+  for (const i of new Set(index)) {
+    const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2]
+    const ix = Math.floor(px / M), iy = Math.floor(py / M), iz = Math.floor(pz / M)
+    let d2 = Infinity
+    for (let r = 0; ; r++) {
+      for (let x = ix - r; x <= ix + r; x++) for (let y = iy - r; y <= iy + r; y++) for (let z = iz - r; z <= iz + r; z++) {
+        if (Math.max(Math.abs(x - ix), Math.abs(y - iy), Math.abs(z - iz)) !== r) continue
+        const cellule = grille.get(cle(x, y, z))
+        if (cellule) for (const t of cellule) d2 = Math.min(d2, distance2Triangle(px, py, pz, Q, I[t], I[t + 1], I[t + 2]))
+      }
+      if (d2 < (r * M) ** 2) break
+    }
+    max = Math.max(max, d2)
+  }
+  return Math.sqrt(max)
+}
+
+// Ajoute les niveaux de détail à un Document quantifié (voir plus haut), sur place. Rend le relevé :
+// { hauteur (m, pose de liaison), erreurs: [0, e1, e2], ecarts: [0, m1, m2], triangles: [t0, t1, t2], primitives:
+// [{ maillage, primitive, triangles, erreurs, ecarts, regles }] } ; regles : pour les niveaux 1 et 2, « simplifiée »,
+// « plancher », « non réductible » ou « vide » (cils au LOD2). Un niveau qui reprend l'index du LOD0 ne s'écarte de rien.
+export async function genererNiveaux(doc) {
+  await MeshoptSimplifier.ready
+  const root = doc.getRoot()
+  const dessines = root.listMeshes()
+  if (dessines.some(m => SUFFIXES_NIVEAUX.some(s => m.getName().endsWith(s)))) throw new Error('niveaux : déjà générés')
+  const prims = dessines.flatMap(mesh => {
+    const m = matriceDeLiaison(mesh)
+    return mesh.listPrimitives().map((p, k) => {
+      if (p.getMode() !== Primitive.Mode.TRIANGLES || !p.getIndices() || p.listTargets().length) {
+        throw new Error(`niveaux : ${mesh.getName()} primitive ${k}, des triangles indexés sans cible de morphose sont attendus`)
+      }
+      return { mesh, k, p, P: positionsDeLiaison(p, m), index: p.getIndices().getArray() }
+    })
+  })
+  let bas = Infinity, haut = -Infinity
+  for (const { P } of prims) for (let i = 1; i < P.length; i += 3) { bas = Math.min(bas, P[i]); haut = Math.max(haut, P[i]) }
+  const hauteur = haut - bas
+
+  const primitives = prims.map(x => {
+    const { mesh, k, p, P, index } = x, lod0 = p.getIndices(), n = index.length / 3
+    const indexNeuf = tableau => doc.createAccessor().setType('SCALAR').setArray(tableau).setBuffer(lod0.getBuffer())
+    x.niveaux = [lod0]
+    const erreurs = [0], ecarts = [0], regles = []
+    NIVEAUX.parts.forEach((part, j) => {
+      let accesseur = lod0, erreur = 0, ecart = 0, regle
+      if (j === 1 && NIVEAUX.cils.test(mesh.getName())) {
+        accesseur = indexNeuf(new index.constructor(0))
+        erreur = ecart = eloignement(P, index, prims.filter(y => y !== x))
+        regle = 'vide'
+      } else if (n < NIVEAUX.plancher) regle = 'plancher'
+      else {
+        const [simplifie, e] = MeshoptSimplifier.simplify(new Uint32Array(index), P, 3, Math.floor(n * part) * 3, SANS_LIMITE, ['ErrorAbsolute'])
+        if (simplifie.length >= index.length) regle = 'non réductible'
+        else {
+          accesseur = indexNeuf(new index.constructor(simplifie))
+          erreur = e
+          ecart = eloignement(P, index, [{ P, index: simplifie }])
+          regle = 'simplifiée'
+        }
+      }
+      x.niveaux.push(accesseur)
+      erreurs.push(arrondi(erreur / hauteur))
+      ecarts.push(arrondi(ecart / hauteur))
+      regles.push(regle)
+    })
+    return { maillage: mesh.getName(), primitive: k, triangles: x.niveaux.map(a => a.getCount() / 3), erreurs, ecarts, regles }
+  })
+
+  for (const mesh of dessines) {
+    SUFFIXES_NIVEAUX.forEach((suffixe, j) => {
+      const niveau = doc.createMesh(mesh.getName() + suffixe)
+      for (const { p, niveaux } of prims.filter(x => x.mesh === mesh)) {
+        const q = doc.createPrimitive().setMode(p.getMode()).setMaterial(p.getMaterial()).setIndices(niveaux[j + 1])
+        for (const semantique of p.listSemantics()) q.setAttribute(semantique, p.getAttribute(semantique))
+        niveau.addPrimitive(q)
+      }
+    })
+  }
+  const auPire = champ => [0, 1, 2].map(j => Math.max(...primitives.map(p => p[champ][j])))
+  const erreurs = auPire('erreurs'), ecarts = auPire('ecarts')
+  const asset = root.getAsset()
+  asset.extras = { ...(asset.extras || {}), niveaux: erreurs, ecartsNiveaux: ecarts }
+  return {
+    hauteur: Math.round(hauteur * 1e4) / 1e4,
+    erreurs,
+    ecarts,
+    triangles: [0, 1, 2].map(j => primitives.reduce((s, p) => s + p.triangles[j], 0)),
+    primitives,
+  }
+}
+
 // Prépare un Document à l'écriture, sur place. Étape 'a', sans perte : prune réglé, puis EXT_meshopt_compression,
 // requise, en méthode QUANTIZE de gltf-transform, qui n'applique aucun filtre (aucune quantification n'est faite avant :
 // le codec d'octets de meshopt rend attributs, index et animations au bit près). Étape 'b', perte contrôlée (tâche
-// G3) : le même prune, puis reorder et quantize s'il y a des maillages (le fichier des clips communs n'en a pas), puis
-// EXT_meshopt_compression, requise, en méthode FILTER, posée à la main (voir l'en-tête).
+// G3) : le même prune, puis reorder, quantize et les niveaux de détail (tâche N1, genererNiveaux) s'il y a des
+// maillages (le fichier des clips communs n'en a pas), puis EXT_meshopt_compression, requise, en méthode FILTER, posée
+// à la main (voir l'en-tête).
 export async function compresser(doc, { etape }) {
   if (etape !== 'a' && etape !== 'b') throw new Error(`étape inconnue : ${etape} (a ou b)`)
   await doc.transform(prune(PRUNE_A))
@@ -224,6 +434,7 @@ export async function compresser(doc, { etape }) {
   if (doc.getRoot().listMeshes().length) {
     await MeshoptEncoder.ready
     await doc.transform(reorder({ encoder: MeshoptEncoder, ...REORDER_B }), quantize(QUANTIFICATION_B))
+    RELEVES.set(doc, await genererNiveaux(doc))
   }
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER })
   return doc
@@ -239,6 +450,10 @@ function optionsDe(etape) {
     meshopt: {
       methode: 'FILTER', index: 'TRIANGLES', normales: 'octaédriques, 8 bits', tangentes: 'octaédriques, 8 bits',
       rotations: 'quaternions, 16 bits', translations: 'exponentiel, 12 bits',
+    },
+    niveaux: {
+      parts: NIVEAUX.parts, plancher: NIVEAUX.plancher, cils: `${NIVEAUX.cils} : vides au niveau 2`,
+      simplificateur: 'MeshoptSimplifier.simplify, ErrorAbsolute, sans LockBorder ni limite d\'erreur, en pose de liaison',
     },
   }
 }
@@ -269,19 +484,33 @@ export async function executer({ sources, sortie, etape = 'a', ecrire = false, f
   const io = await ecrivain()
   const fichiers = []
   const ajouter = (nom, donnees) => fichiers.push({ nom, octets: donnees.byteLength, sha256: sha256(donnees), donnees })
-  for (const { nom, doc } of modeles) ajouter(nom, await io.writeBinary(await compresser(doc, { etape })))
+  const niveaux = new Map()   // étape b : nom → relevé des niveaux de détail
+  for (const { nom, doc } of modeles) {
+    ajouter(nom, await io.writeBinary(await compresser(doc, { etape })))
+    if (!RELEVES.has(doc)) continue
+    const releve = RELEVES.get(doc)
+    if (releve.triangles[0] !== tailles.get(nom).triangles) throw new Error(`niveaux : ${nom}, ${releve.triangles[0]} triangles au LOD0 pour ${tailles.get(nom).triangles} dans la source`)
+    niveaux.set(nom, releve)
+  }
   ajouter(FICHIER_CLIPS, await io.writeBinary(await compresser(clips, { etape })))
 
   const source = nom => { const s = lues.find(x => x.nom === nom); return { nom, octets: s.octets, sha256: s.sha256 } }
+  // Entrée d'un fichier : source et sortie ; pour un modèle, ses triangles (par niveau à l'étape b, avec le relevé des
+  // niveaux : hauteur, erreurs relatives, détail par primitive)
+  const entree = f => {
+    const sortie = { octets: f.octets, sha256: f.sha256 }
+    if (f.nom === FICHIER_CLIPS) return { source: source(REFERENCE), sortie }
+    if (!niveaux.has(f.nom)) return { source: source(f.nom), sortie, triangles: [tailles.get(f.nom).triangles] }
+    const { triangles, ...releve } = niveaux.get(f.nom)
+    return { source: source(f.nom), sortie, triangles, niveaux: releve }
+  }
   const manifeste = {
     etape,
     outils: Object.fromEntries(OUTILS.map(p => [p, versionDe(p)])),
     options: optionsDe(etape),
     reference: REFERENCE,
     communs: [...COMMUNS],
-    fichiers: Object.fromEntries(fichiers.map(f => [f.nom, f.nom === FICHIER_CLIPS
-      ? { source: source(REFERENCE), sortie: { octets: f.octets, sha256: f.sha256 } }
-      : { source: source(f.nom), sortie: { octets: f.octets, sha256: f.sha256 }, triangles: [tailles.get(f.nom).triangles] }])),
+    fichiers: Object.fromEntries(fichiers.map(f => [f.nom, entree(f)])),
   }
   const resultat = { fichiers, manifeste }
   if (ecrire) await ecrireSorties(sortie, resultat, fs)
