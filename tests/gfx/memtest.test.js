@@ -253,7 +253,7 @@ describe('checkMemtest : seuils du §6 de la spec', () => {
 // (Moyen et Auto ≤ 1,0 M), de l'arène PvP (≤ 1,2 M) ; aucun en Haut. --check les applique après ceux du lot 1.
 // Témoin : les mesures d'avant N2 (socle du lot 3 : M6 à 1,39 M en Moyen et 1,30 M en Bas, arène à 2,75 M, pas d'étape
 // M6-x4) les dépassent.
-import { checkNiveaux, TRIANGLES_NIVEAUX } from '../../scripts/memtest.mjs'
+import { checkNiveaux, TRIANGLES_NIVEAUX, tailleFenetre } from '../../scripts/memtest.mjs'
 // (noms propres à ce bloc : d'autres blocs importent aussi de mainSource.js)
 import { MAIN_SRC as SOURCE_MAIN, analyse as analyseMain, callsInNode as appelsMain } from './mainSource.js'
 
@@ -353,6 +353,39 @@ describe('niveaux de détail : l\'étape M6-x4 et les seuils du lot 5', () => {
     const sans = set(good(), 'menu-final', { geometries: 505, geometriesModelesDessinees: undefined })
     expect(partie(checkMemtest(sans))).toBe(false)
     expect(partie(checkMemtest(set(good(), 'menu-final', { geometriesModelesDessinees: undefined })))).toBe(true)
+  })
+
+  // Fenêtre de la mesure (relecture de N2) : avec les niveaux, les triangles dépendent de la hauteur du tampon. Le memtest
+  // mesure à 1 280 × 720 (fenêtre des annexes, 720 lignes en Moyen, 540 en Bas) ; --lignes=1080 mesure à 1 920 × 1 080,
+  // la résolution des budgets du lot 5 (spec §3.4, tableau « Effet attendu » : 1 080 lignes en Moyen, 810 en Bas). Une
+  // valeur illisible est refusée avant toute mesure, jamais ignorée (une mesure à 720 lignes prise pour une à 1 080).
+  it('--lignes : 1 280 × 720 par défaut, 16:9 à la hauteur demandée, valeur illisible refusée (null)', () => {
+    expect(tailleFenetre()).toBe('1280,720')
+    expect(tailleFenetre(null)).toBe('1280,720')
+    expect(tailleFenetre('1080')).toBe('1920,1080')
+    expect(tailleFenetre('720')).toBe('1280,720')
+    expect(tailleFenetre('1440')).toBe('2560,1440')
+    expect(tailleFenetre('2160')).toBe('3840,2160')
+    for (const v of [true, '', 'abc', '1080.5', '-1080', '0', '359', '2161', '1e3', ' 1080']) expect(tailleFenetre(v), String(v)).toBe(null)
+  })
+
+  it('scripts/memtest.mjs : Chrome ouvert à la fenêtre de --lignes dans les deux modes, valeur illisible refusée avant la mesure', () => {
+    const src = readFileSync(resolve(__dirname, '../../scripts/memtest.mjs'), 'utf8')
+    const corps = nom => src.slice(src.indexOf(`async function ${nom}(`), src.indexOf('\n}\n', src.indexOf(`async function ${nom}(`)))
+    // aucune fenêtre écrite en dur ; dumpMemtest et dumpMemtestTempsReel reçoivent la leur
+    expect(src).not.toMatch(/--window-size=\d/)
+    for (const nom of ['dumpMemtest', 'dumpMemtestTempsReel']) {
+      expect(corps(nom), nom).toMatch(/^async function \w+\(url, gl, fenetre = tailleFenetre\(\)\)/)
+      expect(corps(nom), nom).toContain('`--window-size=${fenetre}`')
+    }
+    const main = corps('main')
+    const lue = main.indexOf("const fenetre = tailleFenetre(opt('lignes'))")
+    const refus = main.search(/if \(!fenetre\) \{[^}]*return 2/)
+    const mesure = main.indexOf('measureWithRetry(')
+    expect(lue).toBeGreaterThan(0)
+    expect(refus).toBeGreaterThan(lue)
+    expect(mesure).toBeGreaterThan(refus)
+    expect(main).toContain('(tempsReel ? dumpMemtestTempsReel : dumpMemtest)(url, gl, fenetre)')
   })
 })
 

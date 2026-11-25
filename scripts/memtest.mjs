@@ -15,6 +15,8 @@
 //   --gpu         rendu sur la carte graphique au lieu de SwiftShader
 //   --sans-precompilation  l'étape premiere-image monte la mission sans compiler ses shaders, comme avant la tâche
 //                 L7 (mesure « avant » de la spec du lot 1 §4.6)
+//   --lignes=1080 fenêtre de Chrome en 16:9 à cette hauteur (360 à 2 160) au lieu de 1 280 × 720 : les triangles des
+//                 niveaux de détail en dépendent (lot 5, tailleFenetre) ; valeur illisible : code de sortie 2, rien de mesuré
 // Variables : CHROME (chemin de Chrome), BASE_URL (défaut http://localhost:5173/), BUDGET_MS (temps virtuel,
 // défaut 1 200 000).
 // Rendu SwiftShader par défaut : les durées n'y valent rien, seuls les compteurs (géométries, textures, programmes,
@@ -146,6 +148,17 @@ export function checkNiveaux(entries, { qualite } = {}) {
   return out
 }
 
+// Fenêtre de Chrome (relecture de N2) : avec les niveaux de détail, les triangles dépendent de la hauteur du tampon. Par
+// défaut 1 280 × 720, celle des annexes (720 lignes en Moyen, 540 en Bas) ; --lignes=1080 mesure à 1 920 × 1 080, la
+// résolution des budgets du lot 5 (spec §3.4, tableau « Effet attendu » : 1 080 lignes en Moyen, 810 en Bas), où M6-x4
+// dépasse son plafond avec les écarts mesurés (spec §11, décision 7). lignes : la valeur de l'option (absente : null),
+// un entier de 360 à 2 160 → 'largeur,hauteur' en 16:9 ; toute autre valeur → null, que main refuse avant la mesure.
+export function tailleFenetre(lignes = null) {
+  if (lignes === null) return '1280,720'
+  const h = typeof lignes === 'string' && /^\d+$/.test(lignes) ? +lignes : NaN
+  return h >= 360 && h <= 2160 ? `${Math.round(h * 16 / 9)},${h}` : null
+}
+
 // Critère de performance du lot 2 (spec du lot 2, §5) : triangles et appels de dessin de M6 à la vue de départ, à
 // ±tolerance de la même étape d'une mesure de référence (celle du lot 1). Chaque critère : { critere, ok, detail } ;
 // une étape M6 absente ou en erreur, d'un côté ou de l'autre, fait échouer les deux.
@@ -191,10 +204,10 @@ const GPU = ['--use-angle=d3d11', '--enable-gpu']
 // Chrome sans interface, profil jetable, rendu logiciel (ou carte graphique), --dump-dom : la page est sérialisée quand
 // le budget de temps virtuel est épuisé (les téléchargements le suspendent, la mesure elle-même n'en consomme presque
 // pas).
-async function dumpMemtest(url, gl) {
+async function dumpMemtest(url, gl, fenetre = tailleFenetre()) {
   const profile = mkdtempSync(join(tmpdir(), 'memtest-'))
   const args = ['--headless=new', ...gl, '--hide-scrollbars', '--mute-audio',
-    '--js-flags=--expose-gc', '--enable-precise-memory-info', `--user-data-dir=${profile}`, '--window-size=1280,720',
+    '--js-flags=--expose-gc', '--enable-precise-memory-info', `--user-data-dir=${profile}`, `--window-size=${fenetre}`,
     `--virtual-time-budget=${+process.env.BUDGET_MS || 1200000}`, '--dump-dom', url]
   const proc = spawn(CHROME, args, { stdio: ['ignore', 'pipe', 'ignore'] })
   let out = ''
@@ -238,10 +251,10 @@ function connect(url) {
 // DevTools, lue quand son titre dit la mesure finie ou en erreur (20 minutes au plus). Port choisi par Chrome
 // (--remote-debugging-port=0, relu dans DevToolsActivePort) : jamais un port fixe, qui pourrait désigner le navigateur
 // d'une autre session. Chrome est fermé et son profil supprimé dans tous les cas.
-async function dumpMemtestTempsReel(url, gl) {
+async function dumpMemtestTempsReel(url, gl, fenetre = tailleFenetre()) {
   const profile = mkdtempSync(join(tmpdir(), 'memtest-'))
   const proc = spawn(CHROME, ['--headless=new', ...gl, '--hide-scrollbars', '--mute-audio', '--js-flags=--expose-gc',
-    '--enable-precise-memory-info', `--user-data-dir=${profile}`, '--window-size=1280,720', '--remote-debugging-port=0',
+    '--enable-precise-memory-info', `--user-data-dir=${profile}`, `--window-size=${fenetre}`, '--remote-debugging-port=0',
     'about:blank'], { stdio: 'ignore' })
   const t0 = Date.now()
   let c = null, html = ''
@@ -292,11 +305,15 @@ async function main(argv) {
   const url = memtestUrl(base, { images, qualite, precompilation: !opt('sans-precompilation') })
   const tempsReel = !!opt('temps-reel')
   const gl = opt('gpu') ? GPU : SWIFTSHADER
-  const rendu = `${opt('gpu') ? 'carte graphique' : 'SwiftShader'} (Chrome sans interface, ${tempsReel ? 'temps réel' : 'temps virtuel'})`
+  // --lignes=<hauteur> : fenêtre de Chrome en 16:9 à cette hauteur (tailleFenetre ; relecture de N2), dite dans le relevé
+  const fenetre = tailleFenetre(opt('lignes'))
+  if (!fenetre) { console.error(`memtest : --lignes illisible (attendu : --lignes=<entier de 360 à 2160>, par exemple --lignes=1080) ; rien n'est mesuré`); return 2 }
+  const rendu = `${opt('gpu') ? 'carte graphique' : 'SwiftShader'} (Chrome sans interface, ${tempsReel ? 'temps réel' : 'temps virtuel'})` +
+    (opt('lignes') === null ? '' : `, fenêtre ${fenetre.replace(',', ' × ')}`)
 
   console.log(`memtest : ${url} (${rendu})`)
   // Sur un serveur froid, un nouvel essai (measureWithRetry) : la durée est celle de la dernière mesure, essais leur nombre
-  const { code, secondes, dump, essais } = await measureWithRetry(() => (tempsReel ? dumpMemtestTempsReel : dumpMemtest)(url, gl))
+  const { code, secondes, dump, essais } = await measureWithRetry(() => (tempsReel ? dumpMemtestTempsReel : dumpMemtest)(url, gl, fenetre))
   const result = {
     date: new Date().toISOString(), commit: gitState(repo), url, rendu,
     images, qualite: dump.qualite || qualite || null, duree_s: secondes, essais, etat: dump.title, etapes: dump.etapes,

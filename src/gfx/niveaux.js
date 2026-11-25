@@ -44,7 +44,9 @@ export function niveauPour(hauteurPx, erreurs, seuilPx, precedent = 0) {
 // Erreurs suivies : l'écart mesuré par le pipeline (asset.extras.ecartsNiveaux : plus grande distance d'un sommet du LOD0
 // à la surface du niveau, en pose de liaison), et non l'estimation du simplificateur (asset.extras.niveaux), qu'il
 // dépasse de 1,2 à 4,7 fois (plan du lot 5, N1, écart 2) : avec l'estimation, l'erreur réellement dessinée pourrait
-// passer le seuil, donc le pixel.
+// passer le seuil, donc le pixel (jusqu'à 3,7 fois le seuil, deux sommets de gangster_man_02 au LOD1). Prix : M6 lunette
+// ×4 en Moyen à 1 136 421 triangles à 1 080 lignes, au-dessus du plafond de 1,0 M (982 484 au memtest, 720 lignes) ;
+// 'niveaux' le tient (656 478). Choix soumis à Rayan : spec du lot 5 §11, décision 7.
 export const CHAMP_ERREURS = 'ecartsNiveaux'
 const NIVEAUX = 3
 
@@ -128,7 +130,10 @@ export function geometriesDeNiveau(racines) {
 // Chaque personnage cloné d'un modèle (spawnCharacter : PNJ des missions, foule et avatar du PvP ; la sonde de
 // lisibilité) s'inscrit une fois, sans rôle : le crochet le traite comme tous les autres. Fiche : ses maillages et leurs
 // niveaux, les erreurs de son modèle, sa hauteur d'ajustement (m), le centre de sa sphère dans le repère d'un de ses
-// maillages (le capteur) et son niveau de l'image d'avant (hystérésis). Le registre ne garde aucun personnage en vie :
+// maillages (le capteur) et son niveau de l'image d'avant (hystérésis : un seul par personnage, toutes caméras
+// confondues ; une scène rendue deux fois par image par deux caméras, une incrustation de la kill-cam du lot 4 par
+// exemple, ferait repartir chaque passe du niveau de l'autre : chaque passe reste juste, l'hystérésis s'affaiblit ; garder
+// alors un niveau d'avant par caméra). Le registre ne garde aucun personnage en vie :
 // références faibles, et fiches dans une WeakMap ; un PNJ libéré n'est plus dans aucune scène, le crochet l'ignore
 // jusqu'à ce que le ramasse-miettes l'emporte.
 const fiches = new WeakMap()
