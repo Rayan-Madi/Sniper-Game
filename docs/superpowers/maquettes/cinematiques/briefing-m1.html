@@ -18,10 +18,11 @@
 
   /* ══ v2 (cinématiques v2, spec §3.4 « M1 », tâche C10) ══ */
   /* T1 et T2 : incrustation REC en haut à gauche, une seconde par seconde (K.anim, 'lineaire' : un temps vrai), de
-     22:46:22 à 22:47:00, l'heure de la mission, atteinte au carton-titre. Voyant allumé fixe et fondu fini avant l'onde :
-     aucune animation de plus quand l'écoute en compte déjà une soixantaine (spec §3.6, D8) */
+     22:46:22 à 22:47:00, l'heure de la mission, atteinte au carton-titre. Voyant allumé fixe, paru d'un coup avec
+     l'interception : aucune animation de plus quand l'écoute en compte déjà une soixantaine (spec §3.6, D8) ; un fondu,
+     retardé à ×4 par l'image du montage, finissait sur le départ de l'onde */
   .m1 .m1-rec { position: absolute; left: 2cqw; top: 1.4cqw; z-index: 7; display: flex; gap: .7cqw; align-items: center; font-size: 1.2cqw;
-      letter-spacing: .22em; color: rgba(215,220,207,.75); text-shadow: none; opacity: 0; transition: opacity .2s; }
+      letter-spacing: .22em; color: rgba(215,220,207,.75); text-shadow: none; opacity: 0; }
   .m1 .m1-rec.on { opacity: 1; }
   .m1 .m1-rec b { font-weight: normal; color: #e04848; }
   /* cascade spectrale sous l'onde : une rangée par 120 ms de la voix, écrite d'après le message (pauses aux points),
@@ -36,21 +37,23 @@
       transform: scaleX(0) rotate(-.6deg); transition: transform .22s cubic-bezier(.2,.8,.2,1);
       -webkit-mask-image: var(--k-encre); mask-image: var(--k-encre); -webkit-mask-size: 10cqw 10cqw; mask-size: 10cqw 10cqw; }
   .m1 .m1-souls i.on { transform: scaleX(1) rotate(-.6deg); }
-  /* triangulation dans la marge droite : antennes et DÉCROCHÉ en T1 (muet), le point fixé au raccroché ; puis fixe */
-  .m1 .m1-tri { position: absolute; right: -14.2cqw; top: 3.2cqw; width: 13cqw; opacity: 0; transition: opacity .2s; }
+  /* triangulation dans la marge droite, dans le fondu du panneau : antennes et DÉCROCHÉ en T1 (muet), le point fixé au
+     raccroché, une fois l'onde retombée (ses 56 barres en transition : rien de plus sur elles, spec §3.6, D8), en 200 ms,
+     fini avant le glitch de T3 ; puis fixe */
+  .m1 .m1-tri { position: absolute; right: -14.2cqw; top: 3.2cqw; width: 13cqw; opacity: 0; }
   .m1 .m1-tri.on { opacity: 1; }
   .m1 .m1-tri svg { display: block; width: 12cqw; height: 9cqw; overflow: visible; }
   .m1 .m1-tri .tw path { fill: none; stroke: rgba(215,220,207,.55); stroke-width: 1; }
   .m1 .m1-tri .arc { fill: none; stroke: rgba(215,220,207,.45); stroke-width: .8; transform-box: view-box; opacity: 0; transform: scale(.6);
-      transition: opacity .2s, transform .28s cubic-bezier(.2,.8,.2,1); }
+      transition: opacity .12s, transform .2s cubic-bezier(.2,.8,.2,1); }
   .m1 .m1-tri.fixe .arc { opacity: 1; transform: none; }
   .m1.k-reduced .m1-tri .arc { transform: none; }
-  .m1 .m1-tri .pt { opacity: 0; transition: opacity .2s .2s; }
+  .m1 .m1-tri .pt { opacity: 0; transition: opacity .1s .1s; }
   .m1 .m1-tri.fixe .pt { opacity: 1; }
   .m1 .m1-tri .pt path, .m1 .m1-tri .pt circle { fill: none; stroke: #e04848; stroke-width: 1.2; }
   .m1 .m1-tri b { display: block; margin-top: .35cqw; font-weight: normal; font-size: .95cqw; letter-spacing: .05em; color: rgba(215,220,207,.72);
       text-shadow: none; white-space: nowrap; }
-  .m1 .m1-tri b + b { opacity: 0; transition: opacity .2s .2s; }
+  .m1 .m1-tri b + b { opacity: 0; transition: opacity .1s .1s; }
   .m1 .m1-tri.fixe b + b { opacity: 1; }
   /* ruban de télex dans la marge gauche (Anton signe « A. ») : imprimé après la frappe de la réplique, puis fixe */
   .m1 .m1-telex { position: absolute; left: -13.2cqw; top: 20.2cqw; width: 11.2cqw; padding: 1cqw .8cqw .45cqw; background-color: #bdb9ae;
@@ -343,11 +346,12 @@
     for (let i = 0; i < 12; i++) { const x = 46 + i * 4 + (g() - .5) * 1.2; l.push([x, 15 + 4 * (1 - ((x - 68) / 24) ** 2) + (g() - .5) * .5]) }
     return l
   })()
-  // passants : 10, dans la rue, en haut du marché et sur sa placette (graine propre), loin de la punaise et des autres
+  // passants : 10, dans la rue, en haut du marché et sur sa placette (graine propre), loin de la punaise et des autres,
+  // aucun dans la rue de la camionnette à la tête de la flèche de livraison (la flèche montre la camionnette)
   const PASSANTS = (() => {
     const g = K.graine(3101), l = []
     const libre = (x, y) => Math.hypot(x - PUNAISE[0], y - PUNAISE[1]) > 8 && Math.hypot(x - 45.9, y - 28.2) > 3.5 && Math.hypot(x - LAMPE_APPEL[0], y - LAMPE_APPEL[1]) > 3
-      && !(x > 15.5 && x < 27 && y > 46.7 && y < 53.7) && l.every(([a, b]) => Math.hypot(x - a, y - b) > 4)
+      && !(x > 14 && x < 32.5 && y > 45 && y < 55) && l.every(([a, b]) => Math.hypot(x - a, y - b) > 4)
     for (const [x0, x1, y0, y1, n] of [[6, 94, 46.8, 53.2, 5], [44, 70, 21.6, 26.4, 3], [74, 92, 26, 38, 2]]) {
       for (let i = 0, essais = 0; i < n && essais < 300; essais++) { const x = x0 + g() * (x1 - x0), y = y0 + g() * (y1 - y0); if (libre(x, y)) { l.push([x, y]); i++ } }
     }
@@ -458,14 +462,14 @@
     },
     beats: [
       { label: 'interception', min: 900, cues: [[100, K => K.crt()], [550, K => K.on('icpt')],
-          // v2 : le REC paraît avec l'image et compte jusqu'au carton-titre ; antennes et DÉCROCHÉ avant la voix
-          [550, K => { K.on('m1-rec'); K.anim(rec, REC_DUREE, { courbe: 'lineaire' }) }], [600, K => K.on('m1-tri')]] },
+          // v2 : le REC paraît avec l'image et compte jusqu'au carton-titre ; antennes et DÉCROCHÉ avec le panneau, avant la voix
+          [550, K => { K.on('m1-rec'); K.on('m1-tri'); K.anim(rec, REC_DUREE, { courbe: 'lineaire' }) }]] },
       { who: 'PHONE', say: LIGNE_TEL, post: 450, cues: [[1300, K => K.glitch(120, .45)],
           // v2 : pendant la frappe, seuls l'onde, la cascade et les mots soulignés bougent ; le télex s'imprime une fois
-          // la réplique tapée, le point se fixe au raccroché (fin de la voix)
+          // la réplique tapée, le point se fixe au raccroché, l'onde retombée (226 ms après la fin de la voix, 3 574 ms)
           [0, K => K.anim(cascade, voix(LIGNE_TEL), { courbe: 'lineaire', attenue: 'fondu' })],
           [600, K => K.on('m1-sl1')], [1450, K => K.on('m1-sl2')],
-          [2900, K => { K.on('m1-telex'); K.type('m1-telt', 'COPIE À A.', 400, true) }], [3580, K => K.on('m1-tri', 'fixe')]] },
+          [2900, K => { K.on('m1-telex'); K.type('m1-telt', 'COPIE À A.', 400, true) }], [3800, K => K.on('m1-tri', 'fixe')]] },
       { label: 'le dossier', pre: 500, min: 3000,
         say: 'Ça m\'a coûté cher, cette écoute. Markov, il y a une heure.',
         cues: [

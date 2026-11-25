@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { playCinematic, registerScene } from '../../src/briefing/index.js'
 import { estimate } from '../../src/briefing/kit.js'
-import { RACINE, KITS, TIRET_CADRATIN, lireScene, lireCss, contraste, sur } from './analyse-scenes.js'
+import { RACINE, KITS, TIRET_CADRATIN, lireScene, lireCss, decouper, contraste, sur } from './analyse-scenes.js'
 
 // M1, cinématiques v2 (spec §3.4, « M1 » ; plan, tâche C10) : ★ le plan se met à parler pendant la consigne (T7 à T9,
 // calés sur la réplique) ; l'écoute (REC, cascade sous l'onde, mots soulignés, triangulation, télex) ; le dossier prend
@@ -96,6 +96,11 @@ const declaree = (selecteur, propriete) => {
   expect(r.length, `${selecteur} { ${propriete} } absente`).toBeGreaterThan(0)
   return r.at(-1)[1]
 }
+// Fin d'une transition (raccourci `transition`, une ou plusieurs) : la plus tardive, durée et délai compris, en ms.
+const finTransition = valeur => Math.max(...decouper(valeur, ',').map(t => {
+  const [duree = 0, delai = 0] = (t.match(/(?<![\w.(,-])-?(?:\d+\.?\d*|\.\d+)m?s\b/g) || []).map(v => parseFloat(v) * (v.endsWith('ms') ? 1 : 1000))
+  return duree + delai
+}))
 const nombre = (valeur, unite) => {
   const m = String(valeur).match(new RegExp(`^(-?(?:\\d+\\.?\\d*|\\.\\d+))${unite}$`))
   expect(m, `« ${valeur} » : longueur en ${unite} attendue`).toBeTruthy()
@@ -257,6 +262,30 @@ describe('★ T7 à T9 : le plan se met à parler, calé sur la réplique', () =
     expect(declaree('.m1 .m1-anneaux circle', 'stroke')).toMatch(/^rgba\(215,\s*220,\s*207,\s*[.\d]+\)$/)
   })
 
+  it('aucun anneau de passant ne touche la livraison, sa flèche ni la camionnette : la flèche montre la camionnette, pas un passant', async () => {
+    const pts = d => [...d.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map(([, x, y]) => [+x, +y])
+    const lu = await lireGele(T8 + 2100 + 600, m => ({
+      pass: m.$$('#m1-pass circle').map(c => [+c.getAttribute('cx'), +c.getAttribute('cy')]),
+      r: Math.max(...m.$$('#m1-anneaux circle').map(c => +c.getAttribute('r'))),
+      tir: pts(m.$('#m1-livr .tir').getAttribute('d')), tete: pts(m.$('#m1-livr .fl').getAttribute('d')),
+      van: ['x', 'y', 'width', 'height'].map(a => +m.$('#m1-van rect').getAttribute(a)) }))
+    // distance d'un point à un segment ; le tracé pris par ses points (la courbe Q reste dans son polygone de contrôle)
+    const aSegment = ([x, y], [x1, y1], [x2, y2]) => {
+      const dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)))
+      return Math.hypot(x - x1 - k * dx, y - y1 - k * dy)
+    }
+    const aLigne = (p, l) => Math.min(...l.slice(1).map((b, i) => aSegment(p, l[i], b)))
+    const [vx, vy, vw, vh] = lu.van
+    const aVan = ([x, y]) => Math.hypot(Math.max(vx - x, 0, x - vx - vw), Math.max(vy - y, 0, y - vy - vh))
+    const marge = lu.r + 0.5
+    expect(lu.pass.length).toBeGreaterThanOrEqual(8)
+    for (const p of lu.pass) {
+      expect(aLigne(p, lu.tir), `passant ${p} sur la livraison`).toBeGreaterThan(marge)
+      expect(aLigne(p, [...lu.tete, lu.tete[0]]), `passant ${p} sur la flèche`).toBeGreaterThan(marge)
+      expect(aVan(p), `passant ${p} contre la camionnette`).toBeGreaterThan(marge)
+    }
+  })
+
   it('T9 : la note d\'honoraires glisse en travers des pièces (K.anim) ; OFFERT frappé (k-frappe, k-frappe-attenue en atténué) ; l\'onde de la punaise s\'arrête', async () => {
     const lire = m => ({ t: translation(m.$('#m1-note')), o: +m.$('#m1-note').style.opacity })
     const mi = await lireGele(T9 + 100 + 325, lire), fin = await lireGele(T9 + 1400, lire), att = await lireGele(T9 + 160, lire, true)
@@ -280,11 +309,27 @@ describe('T1 et T2 : l\'écoute', () => {
       expect(await rec(T10 + 112)).toEqual({ heure: '22:47:00', vue: 1 })
       expect((await rec(T10 + 112, true)).heure).toBe('22:47:00')
     })
-    it('voyant allumé fixe ; son fondu et celui de la triangulation finis avant que l\'onde ne parte (aucune animation de plus pendant l\'écoute, spec §3.6)', async () => {
+    it('elle garde 22:47:00 sur tout le titre, jusqu\'au noir (1 900 ms de T10)', async () => {
+      // relecture de C10 : l'heure affichée vaut le départ plus le temps écoulé, quelle que soit la durée du K.anim ; une
+      // durée plus longue (41 000 ms) passait le gel à 38 700 ms et comptait 22:47:01, 22:47:02 sur le titre
+      expect(await rec(T10 + 1812)).toEqual({ heure: '22:47:00', vue: 1 })
+      expect((await rec(T10 + 1812, true)).heure).toBe('22:47:00')
+    })
+    it('voyant allumé fixe ; REC et triangulation paraissent avec l\'interception, sans transition à elles : rien ne s\'ajoute à l\'onde qui part (spec §3.6, D8)', async () => {
+      // Relecture de C10 : leurs fondus de 0,2 s (550 et 600 ms) devaient finir avant l'onde (900 ms) ; à ×4, l'image du
+      // montage (jusqu'à 700 ms) retarde ces premiers repères, et les deux fondus finissaient sur le départ de l'onde :
+      // 67 animations en cours au premier relevé de l'onde, au-delà du maximum de la v1. Le REC paraît d'un coup, comme une
+      // incrustation de caméra ; la triangulation, dans le panneau de l'interception, paraît dans son fondu (celui de la v1).
       const vus = await relever(T2)
-      const duree = sel => { const m = declaree(sel, 'transition').match(/^opacity\s+(\d*\.?\d+)s$/); expect(m, `${sel} : transition`).toBeTruthy(); return +m[1] * 1000 }
-      expect(vus.get('m1-rec+on').t + duree('.m1 .m1-rec')).toBeLessThan(T2)
-      expect(vus.get('m1-tri+on').t + duree('.m1 .m1-tri')).toBeLessThan(T2)
+      expect(vus.get('m1-rec+on').t).toBe(vus.get('icpt+on').t)
+      expect(vus.get('m1-tri+on').t).toBe(vus.get('icpt+on').t)
+      const m0 = await monter()
+      expect(m0.$('#icpt #m1-tri'), 'triangulation dans le panneau de l\'interception').toBeTruthy()
+      m0.handle.cancel()
+      const propres = ['.m1 .m1-rec', '.m1 .m1-rec.on', '.m1 .m1-tri', '.m1 .m1-tri.on']
+      const transitions = regles.filter(r => r.selecteurs.some(s => propres.includes(s)))
+        .flatMap(r => r.declarations).filter(([p]) => /^transition/.test(p))
+      expect(transitions, 'transition propre au REC ou à la triangulation').toEqual([])
       const m = await gele(T2 + 500)
       expect(getComputedStyle(m.$('#m1-rec b')).animation || '').not.toMatch(/k-blink/)
       m.handle.cancel()
@@ -363,14 +408,24 @@ describe('T1 et T2 : l\'écoute', () => {
     m.handle.cancel()
   })
 
-  it('triangulation : antennes et DÉCROCHÉ en T1 (muet) ; le point se fixe au raccroché, RACCROCHÉ ; télex « COPIE À A. » après la frappe ; puis plus rien ne bouge', async () => {
+  it('triangulation : antennes et DÉCROCHÉ en T1 (muet) ; le point se fixe au raccroché, l\'onde retombée, RACCROCHÉ ; télex « COPIE À A. » après la frappe ; puis plus rien ne bouge', async () => {
     const vus = await relever(T3, { extra: m => ({ trans: m.$('#trans').textContent, onde: [...m.$('#wave').children].every(b => b.style.height === '6%') }) })
     const tri = vus.get('m1-tri+on'), fixe = vus.get('m1-tri+fixe'), telex = vus.get('m1-telex+on')
     expect(tri && tri.t, 'antennes').toBeGreaterThanOrEqual(550)
     expect(tri.t).toBeLessThan(T2)
     expect(fixe, 'point fixé').toBeDefined()
-    expect(Math.abs(fixe.t - (T2 + VOIX_TEL)), `fixé à ${fixe.t} ms`).toBeLessThanOrEqual(20)
+    expect(fixe.t, `fixé à ${fixe.t} ms, pendant la voix`).toBeGreaterThan(T2 + VOIX_TEL)
     expect(fixe.onde, 'au raccroché, l\'onde se tait').toBe(true)
+    // Relecture de C10 : à la fin de la voix, les 56 barres de l'onde retombent en une transition du kit (`.st .wave i`),
+    // comptées parmi les animations en cours (spec §3.6, D8 : m1 au plus au maximum de la v1, 63) ; fixé 6 ms après la
+    // voix, le point en posait 8 de plus sur elles (71 à ×4). Il se fixe donc l'onde retombée, avec une marge pour les
+    // images et les minuteurs ralentis (×4), et ses transitions finissent avant le glitch de T3 : vu fixe avant le repli.
+    const onde = finTransition(lireCss(KITS[0].css).regles.filter(r => r.selecteurs.includes('.st .wave i'))
+      .flatMap(r => r.declarations).filter(([p]) => p === 'transition').at(-1)[1])
+    expect(onde, 'transition de l\'onde du kit').toBeGreaterThan(0)
+    expect(fixe.t, `fixé à ${fixe.t} ms, l'onde retombant jusqu'à ${T2 + VOIX_TEL + onde} ms`).toBeGreaterThanOrEqual(T2 + VOIX_TEL + onde + 100)
+    const pose = Math.max(...['.m1 .m1-tri .arc', '.m1 .m1-tri .pt', '.m1 .m1-tri b + b'].map(s => finTransition(declaree(s, 'transition'))))
+    expect(fixe.t + pose, `transitions du point finies à ${fixe.t + pose} ms`).toBeLessThanOrEqual(T3)
     expect(telex && telex.t).toBeGreaterThanOrEqual(T2 + FRAPPE_TEL)
     expect(telex.trans).toBe(LIGNE_TEL)
     // puis restent fixes jusqu'au repli de l'interception (150 ms de T3)
