@@ -46,7 +46,8 @@ export function niveauPour(hauteurPx, erreurs, seuilPx, precedent = 0) {
 // dépasse de 1,2 à 4,7 fois (plan du lot 5, N1, écart 2) : avec l'estimation, l'erreur réellement dessinée pourrait
 // passer le seuil, donc le pixel (jusqu'à 3,7 fois le seuil, deux sommets de gangster_man_02 au LOD1). Prix : M6 lunette
 // ×4 en Moyen à 1 136 421 triangles à 1 080 lignes, au-dessus du plafond de 1,0 M (982 484 au memtest, 720 lignes) ;
-// 'niveaux' le tient (656 478). Choix soumis à Rayan : spec du lot 5 §11, décision 7.
+// 'niveaux' le tient (656 478). Spec du lot 5 §11, décision 7, retenue sur la recommandation (a) : le plafond se lit
+// au memtest, à 720 lignes ; 'niveaux' reste le repli si Rayan la reprend.
 export const CHAMP_ERREURS = 'ecartsNiveaux'
 const NIVEAUX = 3
 

@@ -151,12 +151,25 @@ export function checkNiveaux(entries, { qualite } = {}) {
 // Fenêtre de Chrome (relecture de N2) : avec les niveaux de détail, les triangles dépendent de la hauteur du tampon. Par
 // défaut 1 280 × 720, celle des annexes (720 lignes en Moyen, 540 en Bas) ; --lignes=1080 mesure à 1 920 × 1 080, la
 // résolution des budgets du lot 5 (spec §3.4, tableau « Effet attendu » : 1 080 lignes en Moyen, 810 en Bas), où M6-x4
-// dépasse son plafond avec les écarts mesurés (spec §11, décision 7). lignes : la valeur de l'option (absente : null),
-// un entier de 360 à 2 160 → 'largeur,hauteur' en 16:9 ; toute autre valeur → null, que main refuse avant la mesure.
+// passe 1,0 M avec les écarts mesurés : relevé pour information, le plafond se lit à 720 lignes (spec §8, critère 6, et
+// §11, décision 7). lignes : la valeur de l'option (absente : null), un entier de 360 à 2 160 → 'largeur,hauteur' en
+// 16:9 ; toute autre valeur → null (optionsFenetre en fait une erreur, que main imprime avant la mesure).
 export function tailleFenetre(lignes = null) {
   if (lignes === null) return '1280,720'
   const h = typeof lignes === 'string' && /^\d+$/.test(lignes) ? +lignes : NaN
   return h >= 360 && h <= 2160 ? `${Math.round(h * 16 / 9)},${h}` : null
+}
+
+// Lecture de --lignes dans argv (seconde relecture de N2 : hors de main, pour s'essayer par son comportement), selon la
+// règle des options de main (la première forme, « --lignes » ou « --lignes=<valeur> ») → { fenetre, mention } : la
+// fenêtre de Chrome et ce que le relevé en dit (rien sans --lignes, comme les mesures d'avant) ; une valeur absente ou
+// illisible → { erreur }, que main imprime avant de rendre 2, sans rien mesurer.
+export function optionsFenetre(argv) {
+  const a = argv.find(x => x === '--lignes' || x.startsWith('--lignes='))
+  const lignes = a === undefined ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true
+  const fenetre = tailleFenetre(lignes)
+  if (!fenetre) return { erreur: 'memtest : --lignes illisible (attendu : --lignes=<entier de 360 à 2160>, par exemple --lignes=1080) ; rien n\'est mesuré' }
+  return { fenetre, mention: lignes === null ? '' : `, fenêtre ${fenetre.replace(',', ' × ')}` }
 }
 
 // Critère de performance du lot 2 (spec du lot 2, §5) : triangles et appels de dessin de M6 à la vue de départ, à
@@ -305,11 +318,10 @@ async function main(argv) {
   const url = memtestUrl(base, { images, qualite, precompilation: !opt('sans-precompilation') })
   const tempsReel = !!opt('temps-reel')
   const gl = opt('gpu') ? GPU : SWIFTSHADER
-  // --lignes=<hauteur> : fenêtre de Chrome en 16:9 à cette hauteur (tailleFenetre ; relecture de N2), dite dans le relevé
-  const fenetre = tailleFenetre(opt('lignes'))
-  if (!fenetre) { console.error(`memtest : --lignes illisible (attendu : --lignes=<entier de 360 à 2160>, par exemple --lignes=1080) ; rien n'est mesuré`); return 2 }
-  const rendu = `${opt('gpu') ? 'carte graphique' : 'SwiftShader'} (Chrome sans interface, ${tempsReel ? 'temps réel' : 'temps virtuel'})` +
-    (opt('lignes') === null ? '' : `, fenêtre ${fenetre.replace(',', ' × ')}`)
+  // --lignes=<hauteur> : fenêtre de Chrome en 16:9 à cette hauteur (optionsFenetre ; relecture de N2), dite dans le relevé
+  const { fenetre, mention, erreur: lignesIllisibles } = optionsFenetre(argv)
+  if (lignesIllisibles) { console.error(lignesIllisibles); return 2 }
+  const rendu = `${opt('gpu') ? 'carte graphique' : 'SwiftShader'} (Chrome sans interface, ${tempsReel ? 'temps réel' : 'temps virtuel'})` + mention
 
   console.log(`memtest : ${url} (${rendu})`)
   // Sur un serveur froid, un nouvel essai (measureWithRetry) : la durée est celle de la dernière mesure, essais leur nombre

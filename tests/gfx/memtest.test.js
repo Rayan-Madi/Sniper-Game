@@ -253,9 +253,14 @@ describe('checkMemtest : seuils du §6 de la spec', () => {
 // (Moyen et Auto ≤ 1,0 M), de l'arène PvP (≤ 1,2 M) ; aucun en Haut. --check les applique après ceux du lot 1.
 // Témoin : les mesures d'avant N2 (socle du lot 3 : M6 à 1,39 M en Moyen et 1,30 M en Bas, arène à 2,75 M, pas d'étape
 // M6-x4) les dépassent.
-import { checkNiveaux, TRIANGLES_NIVEAUX, tailleFenetre } from '../../scripts/memtest.mjs'
-// (noms propres à ce bloc : d'autres blocs importent aussi de mainSource.js)
+import { checkNiveaux, TRIANGLES_NIVEAUX, tailleFenetre, optionsFenetre } from '../../scripts/memtest.mjs'
+// (noms propres à ce bloc : d'autres blocs importent aussi de mainSource.js, node:child_process, node:fs, node:os et
+// node:path)
 import { MAIN_SRC as SOURCE_MAIN, analyse as analyseMain, callsInNode as appelsMain } from './mainSource.js'
+import { spawnSync as lancerNode } from 'node:child_process'
+import { mkdtempSync as dossierJetable, readdirSync as lireDossier, rmSync as supprimer } from 'node:fs'
+import { tmpdir as dossierTemp } from 'node:os'
+import { join as joindre } from 'node:path'
 
 describe('niveaux de détail : l\'étape M6-x4 et les seuils du lot 5', () => {
   const annexe = nom => JSON.parse(readFileSync(resolve(__dirname, '../../docs/superpowers/specs/annexes', nom), 'utf8'))
@@ -369,23 +374,61 @@ describe('niveaux de détail : l\'étape M6-x4 et les seuils du lot 5', () => {
     for (const v of [true, '', 'abc', '1080.5', '-1080', '0', '359', '2161', '1e3', ' 1080']) expect(tailleFenetre(v), String(v)).toBe(null)
   })
 
-  it('scripts/memtest.mjs : Chrome ouvert à la fenêtre de --lignes dans les deux modes, valeur illisible refusée avant la mesure', () => {
-    const src = readFileSync(resolve(__dirname, '../../scripts/memtest.mjs'), 'utf8')
-    const corps = nom => src.slice(src.indexOf(`async function ${nom}(`), src.indexOf('\n}\n', src.indexOf(`async function ${nom}(`)))
-    // aucune fenêtre écrite en dur ; dumpMemtest et dumpMemtestTempsReel reçoivent la leur
-    expect(src).not.toMatch(/--window-size=\d/)
-    for (const nom of ['dumpMemtest', 'dumpMemtestTempsReel']) {
-      expect(corps(nom), nom).toMatch(/^async function \w+\(url, gl, fenetre = tailleFenetre\(\)\)/)
-      expect(corps(nom), nom).toContain('`--window-size=${fenetre}`')
+  // La ligne de commande (seconde relecture de N2 : la lecture de --lignes sort de main pour être essayée par son
+  // comportement, et non par le texte du script). argv → la fenêtre de Chrome et ce que le relevé en dit (rien sans
+  // --lignes : le « rendu » des mesures d'avant ne change pas), ou l'erreur que main imprime avant de rendre 2, sans rien
+  // mesurer. Comme ses autres options, main lit la première forme de l'option.
+  const ILLISIBLE = 'memtest : --lignes illisible (attendu : --lignes=<entier de 360 à 2160>, par exemple --lignes=1080) ; rien n\'est mesuré'
+  it('optionsFenetre : sans --lignes, 1 280 × 720 et rien de dit ; --lignes=<hauteur>, 16:9 dit dans le relevé', () => {
+    expect(optionsFenetre([])).toEqual({ fenetre: '1280,720', mention: '' })
+    expect(optionsFenetre(['--check', '--qualite=moyen', '--temps-reel'])).toEqual({ fenetre: '1280,720', mention: '' })
+    expect(optionsFenetre(['--check', '--lignes=1080', '--qualite=moyen'])).toEqual({ fenetre: '1920,1080', mention: ', fenêtre 1920 × 1080' })
+    expect(optionsFenetre(['--lignes=810'])).toEqual({ fenetre: '1440,810', mention: ', fenêtre 1440 × 810' })
+    // demandée, la fenêtre par défaut est dite aussi
+    expect(optionsFenetre(['--lignes=720'])).toEqual({ fenetre: '1280,720', mention: ', fenêtre 1280 × 720' })
+    // une option dont le nom commence pareil n'est pas --lignes ; l'option répétée : la première
+    expect(optionsFenetre(['--lignesx=1080'])).toEqual({ fenetre: '1280,720', mention: '' })
+    expect(optionsFenetre(['--lignes=1080', '--lignes=720'])).toEqual({ fenetre: '1920,1080', mention: ', fenêtre 1920 × 1080' })
+  })
+
+  // Une mesure à 720 lignes prise pour une à 1 080 : le défaut à éviter. Sans valeur (« --lignes », « --lignes 1080 »
+  // avec une espace, « --lignes= ») ou hors de 360 à 2 160, jamais la fenêtre par défaut.
+  it('optionsFenetre : --lignes sans valeur ou illisible, une erreur et aucune fenêtre', () => {
+    for (const argv of [['--lignes'], ['--check', '--lignes', '1080'], ['--lignes='], ['--lignes=abc'], ['--lignes=2161'],
+      ['--lignes=1080.5'], ['--lignes', '--lignes=1080']]) {
+      expect(optionsFenetre(argv), argv.join(' ')).toEqual({ erreur: ILLISIBLE })
     }
-    const main = corps('main')
-    const lue = main.indexOf("const fenetre = tailleFenetre(opt('lignes'))")
-    const refus = main.search(/if \(!fenetre\) \{[^}]*return 2/)
-    const mesure = main.indexOf('measureWithRetry(')
-    expect(lue).toBeGreaterThan(0)
-    expect(refus).toBeGreaterThan(lue)
-    expect(mesure).toBeGreaterThan(refus)
-    expect(main).toContain('(tempsReel ? dumpMemtestTempsReel : dumpMemtest)(url, gl, fenetre)')
+  })
+
+  // La vraie commande, lancée telle quelle. CHROME désigne un fichier absent et le dossier temporaire est celui de
+  // l'essai : même sans le refus, aucun Chrome ne part, et le profil que le script créerait reste dans ce dossier, où on
+  // le compte avant de le supprimer.
+  const SCRIPT_MEMTEST = resolve(__dirname, '../../scripts/memtest.mjs')
+  const lancerMemtest = (...args) => {
+    const temp = dossierJetable(joindre(dossierTemp(), 'lignes-memtest-'))
+    try {
+      const r = lancerNode(process.execPath, [SCRIPT_MEMTEST, ...args], {
+        encoding: 'utf8', timeout: 30000, windowsHide: true,
+        env: { ...process.env, CHROME: joindre(temp, 'chrome-absent.exe'), BASE_URL: 'http://127.0.0.1:9/', TEMP: temp, TMP: temp },
+      })
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr, profils: lireDossier(temp) }
+    } finally { supprimer(temp, { recursive: true, force: true }) }
+  }
+  it('la commande : « --lignes=abc » ou « --lignes » seul, rien n\'est mesuré, aucun Chrome, le message, code de sortie 2', () => {
+    for (const lignes of ['--lignes=abc', '--lignes']) {
+      const r = lancerMemtest('--check', '--qualite=moyen', lignes)
+      expect(r.stdout, lignes).not.toContain('memtest : http')   // la ligne qui ouvre une mesure
+      expect(r.profils, lignes).toEqual([])                       // aucun profil de Chrome créé
+      expect(r.stderr.trim(), lignes).toBe(ILLISIBLE)
+      expect(r.status, lignes).toBe(2)
+    }
+  }, 60000)
+
+  // Que Chrome reçoive bien cette fenêtre (dumpMemtest, dumpMemtestTempsReel) ne s'essaie qu'en le lançant : la mesure
+  // réelle à 1 080 lignes le montre (triangles d'une autre hauteur de tampon que celle des 720 lignes). Seule garde lue
+  // dans le texte, insensible aux noms et à la mise en forme : aucune fenêtre écrite en dur, qui rendrait --lignes muette.
+  it('scripts/memtest.mjs : aucune fenêtre de Chrome écrite en dur', () => {
+    expect(readFileSync(SCRIPT_MEMTEST, 'utf8')).not.toMatch(/--window-size=\d/)
   })
 })
 
