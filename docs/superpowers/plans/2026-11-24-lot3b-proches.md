@@ -399,7 +399,7 @@ export function eclairement(lumieres, point)             // somme des I × fenê
 export function fusionnesPres(oeil, solides, distance = 3)   // maillage solide userData.fusionne à moins de distance de l'œil
 ```
 
-- [ ] **Test d'abord** (`tests/maps.controle.test.js`, scènes synthétiques en `THREE.Mesh` marqués `userData.solid` ; `vi.mock('../src/scene.js')` comme `tests/maps.solid.test.js:15-22`, pour importer `vitre()` de `src/maps/prims.js`) :
+- [x] **Test d'abord** (`tests/maps.controle.test.js`, scènes synthétiques en `THREE.Mesh` marqués `userData.solid` ; `vi.mock('../src/scene.js')` comme `tests/maps.solid.test.js:15-22`, pour importer `vitre()` de `src/maps/prims.js`) :
   - `oeilDegage([0, 2, 0], [boîte 1 × 1 × 1 en (0, 2, 0)], 0.1)` : un défaut « œil dans un solide » ; une boîte dont le dessus est 0,15 m sous l'œil : un défaut (0,15 < near + 0,1 = 0,2) ; à 0,25 m : aucun. **Témoin** : la marge prise à `near` seul (sans + 0,1) laisse passer le cas à 0,15 m (vu rouge).
   - `lignesDeTir` : œil (0, 10, 0), muret solide de 1 m de haut à 10 m (boîte en z −10, y de 0 à 1), points (0, 1,5, −20) et (0, 0,3, −11), maillages `[muret, vitreDevantLePointHaut]` (une boîte de 2 × 2 × 0,02 m en (0 ; 2 ; −15) passée par `vitre()`, donc sans `userData.solid`) : un seul défaut, pour le point bas, qui nomme le point et la matière. **Témoin** : la version sans filtre (le rayon lancé contre tous les maillages reçus) voit la vitre devant le point haut (deux défauts, vu rouge).
   - `apparitionsLibres([{ nom: 'a', x: 2.2, z: 1 }, { nom: 'b', x: 2.4, z: 1 }], [{ minX: 0, maxX: 2, minZ: 0, maxZ: 2 }])` : un défaut, pour `a` (dans l'obstacle élargi de 0,35 m), aucun pour `b`. **Témoin** : rayon 0 (le point `a` passe, vu rouge).
@@ -407,8 +407,8 @@ export function fusionnesPres(oeil, solides, distance = 3)   // maillage solide 
   - `ecartALAnnonce([10, 14.2, 26.1], [2, 1.2, -1], 31)` vaut 0,00333 à 1e-4 près (distance 31,103 m).
   - `eclairement([PointLight(0xffffff, 8, 12) en (0, 2.2, 0)], [0, 0, 0])` vaut 1,649 à 0,001 près (8 / 2,2² × (1 − (2,2 / 12)⁴)²) ; sans portée (`distance` 0) 1,653 ; deux lampes s'additionnent ; une lumière qui n'est pas une `PointLight` (une `DirectionalLight`, jamais une `SpotLight` : 3c.5 les compte) est ignorée. **Témoin** : une décroissance en 1/d (vu rouge : 3,6).
   - `fusionnesPres([0, 2, 0], [boîte solide fusionne à 1 m], 3)` : un défaut ; la même boîte sans `fusionne`, ou fusionnée à 3,5 m : aucun. **Témoin** : le contrôle qui ignore `fusionne` (la boîte non fusionnée à 1 m donne un défaut, vu rouge).
-- [ ] Lancer : `npx vitest run tests/maps.controle.test.js --maxWorkers=2` : rouge (module absent, puis chaque témoin remis le temps d'une passe).
-- [ ] **Implémentation** (points délicats) :
+- [x] Lancer : `npx vitest run tests/maps.controle.test.js --maxWorkers=2` : rouge (module absent, puis chaque témoin remis le temps d'une passe).
+- [x] **Implémentation** (points délicats) :
 ```js
 import * as THREE from 'three'
 const nomDe = m => `${m.userData.surface || 'solide'} ${m.geometry?.type || m.type}`
@@ -490,9 +490,15 @@ export function fusionnesPres(oeil, solides, distance = 3) {
     .map(m => `solide fusionné à ${boiteDe(m).distanceToPoint(p).toFixed(2)} m de l'œil (${nomDe(m)})`)
 }
 ```
-- [ ] Lancer le fichier : vert. Aucune carte n'est encore contrôlée (chaque carte entre dans le contrôle avec sa réécriture : 3b.7, 3b.9, 3b.11).
-- [ ] Suite complète par le verrou : verte.
-- [ ] **Commit** : `feat(cartes): contrôle du poste (œil dégagé, lignes de tir, apparitions, chemins, distance) et éclairement des lampes`
+- [x] Lancer le fichier : vert. Aucune carte n'est encore contrôlée (chaque carte entre dans le contrôle avec sa réécriture : 3b.7, 3b.9, 3b.11).
+- [x] Suite complète par le verrou : verte.
+- [x] **Commit** : `feat(cartes): contrôle du poste (œil dégagé, lignes de tir, apparitions, chemins, distance) et éclairement des lampes`
+
+**Fait le 25 novembre 2026.** Témoins et décisions : spec §2 « 3b », « Précisions de la tâche 3b.2 ». Ce qui diffère du texte ci-dessus, pour les tâches qui suivent :
+- **Le cas des lignes de tir** : la vitre est en (0 ; 2 ; −18), et non en (0 ; 2 ; −15), où la ligne du point haut passe à 3,63 m, au-dessus d'elle (son témoin serait resté vert) ; un test vérifie qu'elle coupe cette ligne. Le muret a 0,6 m d'épaisseur (la ligne du point bas passe au-dessus d'un muret de moins de 0,41 m).
+- **`eclairement`** borne la décroissance comme three, `1 / max(d^decay, 0,01)`, la fenêtre de portée à la distance réelle (le code ci-dessus bornait la distance à 0,1 m) : mêmes valeurs en décroissance 2. `fusionnesPres` ne calcule qu'une boîte par maillage. `nomDe` reste au niveau du module : `oeilDegageParRayons` (3c.6) s'en sert.
+- **Tests de plus que le plan** (42 cas en tout) : le near de la mission (0,5 en M3) et une face sur le côté de l'œil ; un solide, un muret et une lampe posés dans un groupe ; un mur derrière le point ; un segment qui finit ou part à 0,1 m du bord élargi, une diagonale qui frôle le coin élargi et une qui le coupe, un segment coupé par deux obstacles ; un écart négatif ; deux lampes, une hors de portée, une sur le point. Les six témoins du plan et sept de plus sont rejoués dans le fichier par des copies fautives du module (`moduleModifie`), avec la copie neutre : une tâche qui retouche `controle.js` (3c.5, 3c.6) garde ces textes ou met à jour les remplacements, que la copie neutre vérifie.
+- Suite complète : 2 375 tests verts, 135 fichiers (42 de plus). Build sans erreur, bundle principal à 845,81 kB comme au départ (le jeu n'importe pas `controle.js`) ; `poids.mjs --check --avec-enquete` vert (598 120 o). Aucune ressource créée ni rien de visible : ni memtest, ni capture.
 
 ### Tâche 3b.3 : primitives de décor (fenêtres fusionnées, lampe en candelas, panneau, blocs) [S]
 
