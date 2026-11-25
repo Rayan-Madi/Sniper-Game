@@ -758,10 +758,11 @@ node scripts/memtest.mjs --check --qualite=moyen --menu=2026-10-09-memtest-apres
 node scripts/memtest.mjs --check --qualite=bas --menu=2026-10-09-memtest-apres-lot2-bas.json --annexe=2026-11-24-memtest-depart-3b-bas.json
 ```
 
-SwiftShader, une mesure de chaque, finie du premier essai (258 s et 274 s), code de sortie 0. Deux nouveautés de `scripts/memtest.mjs`, livrées par la tâche :
+SwiftShader, une mesure de chaque, finie du premier essai (258 s et 274 s), code de sortie 0. Deux nouveautés de `scripts/memtest.mjs`, livrées par la tâche, et un refus ajouté à sa relecture :
 
 - **`--check` applique aussi les budgets des missions du lot 3**, après les cinq seuils du lot 1 : les appels de dessin à la vue de départ de M1 (650 au plus), de M2 (450) et de M6 (330), les critères de fin de 3b (`checkBudgets`, table `BUDGETS_MISSIONS`). Ils valent en Moyen, en Bas et en Auto ; aucun en Haut. Les sous-lots 3c et 3d ajouteront à la table M3, M4 et M5 ; les triangles de M6 restent un seuil du lot 1.
 - **`--menu=<annexe>.json` compare le menu à celui d'une annexe**, à l'unité près, sur ses quatre étapes (`compareMenu`) : à l'étape `menu`, géométries, textures, appels, triangles et programmes ; aux retours `menu-campagne`, `menu-m6` et `menu-final`, géométries, textures, appels et triangles. Les programmes d'un retour ne sont pas comparés : ils comptent aussi les shaders des modèles, compilés pendant les missions sous l'éclairage de chaque carte, que 3b change exprès. Code de sortie 1 si une étape diffère, manque ou est en erreur.
+- **Une option d'annexe sans son nom est refusée** (relecture de la tâche) : `--menu`, `--comparer` ou `--annexe` écrite sans « `=<nom>.json` » arrête la commande avant toute mesure, avec un message et le code de sortie 2, au lieu d'être ignorée en silence (code 0 sans rien comparer). Dans `--check`, un compteur absent ou qui n'est pas un nombre fait échouer son budget : « appels absents (650 au plus) ».
 
 | | Moyen | Bas |
 |---|---|---|
@@ -777,7 +778,7 @@ SwiftShader, une mesure de chaque, finie du premier essai (258 s et 274 s), code
 
 - **Mêmes nombres que le socle** : les 26 étapes ont, à l'unité près, les cinq compteurs des annexes `2026-11-24-memtest-socle-lot3.json` et `-bas.json`. Rien de ce que `main` a reçu depuis la mesure du socle (fumée Electron, socle des cinématiques v2, portraits en WebP) ne touche le rendu du menu ni des missions.
 - **Règle du sous-lot** : à partir d'ici, le menu se compare à la mesure de départ du sous-lot en cours, `--menu=2026-11-24-memtest-depart-3b.json` en Moyen et `--menu=2026-11-24-memtest-depart-3b-bas.json` en Bas. Si une autre branche fusionnée dans `main` change les compteurs du menu (les modèles compressés du lot 5, par exemple), une nouvelle mesure de départ est prise sur `main` avant de comparer (plan de 3b, « Critères de fin »).
-- Garde : `tests/gfx/memtest.test.js`, « compareMenu : le menu garde ses compteurs », « checkBudgets : budgets des missions du lot 3 », « ligne de commande : --check applique les budgets, --menu compare le menu » et « annexes : mesure de départ du sous-lot 3b » (le menu du lot 2 à l'unité près et les trois budgets tenus, en Moyen et en Bas ; témoin : la référence d'avant le lot 1, dont le menu diffère aux quatre étapes et dont M6 fait 448 appels).
+- Garde : `tests/gfx/memtest.test.js`, « compareMenu : le menu garde ses compteurs », « checkBudgets : budgets des missions du lot 3 », « ligne de commande : --check applique les budgets, --menu compare le menu », « ligne de commande : une option d'annexe sans son nom est refusée » et « annexes : mesure de départ du sous-lot 3b » (le menu du lot 2 à l'unité près et les trois budgets tenus, en Moyen et en Bas ; témoin : la référence d'avant le lot 1, dont le menu diffère aux quatre étapes et dont M6 fait 448 appels).
 
 ### Captures de départ
 

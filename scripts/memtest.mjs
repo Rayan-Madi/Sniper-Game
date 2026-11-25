@@ -14,6 +14,8 @@
 //   --menu=nom    le menu figé : ses quatre étapes (menu, menu-campagne, menu-m6, menu-final) à l'unité près de celles
 //                 de l'annexe <nom>, les programmes des retours au menu mis à part (spec du lot 3, §2 « 3b ») ; code de
 //                 sortie 1 si une étape du menu diffère
+//   --annexe, --comparer ou --menu sans son nom d'annexe (« --menu », « --menu= ») : refusé avant toute mesure, code
+//                 de sortie 2 (optionsSansNom) ; jamais ignoré en silence
 //   --temps-reel  sans temps virtuel, page pilotée par le protocole DevTools : seule façon d'avoir les durées de
 //                 l'étape premiere-image (sous le temps virtuel de --dump-dom, performance.now ne bouge pas pendant
 //                 une tâche : elles y valent 0)
@@ -166,20 +168,24 @@ export function compareMenu(entries, reference) {
 // une nouvelle déclaration. Les triangles de M6 restent dans checkMemtest.
 export const BUDGETS_MISSIONS = { M1: { appels: 650 }, M2: { appels: 450 }, M6: { appels: 330 } }
 // budgets : une partie de la table, pour une annexe d'avant un ajout (ses étapes neuves y manqueraient). Chaque critère :
-// { critere, ok, detail } ; une étape absente, en erreur ou sans compteur est un échec.
+// { critere, ok, detail } ; une étape absente, en erreur ou sans compteur est un échec. Un compteur absent ou qui n'est
+// pas un nombre (null compris : JSON écrit ainsi un NaN, et null <= 650 est vrai) n'est jamais sous son budget ; le
+// détail le dit « absents », comme compareMenu.
 export function checkBudgets(entries, { qualite } = {}, budgets = BUDGETS_MISSIONS) {
   if (qualite === 'haut') return []
   const get = name => entries.find(e => e.etape === name && !e.erreur)
+  const tenu = (e, k, max) => Number.isFinite(e[k]) && e[k] <= max
+  const dit = (e, k, max) => `${Number.isFinite(e[k]) ? `${e[k]} ${k}` : `${k} absents`} (${max} au plus)`
   const out = []
   for (const [m, b] of Object.entries(budgets)) {
     const sous = Object.entries(b).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => [`${m}-${k}`, v])
     for (const [etape, s] of [[m, b], ...sous]) {
       const e = get(etape)
+      const cols = s.triangles === undefined ? ['appels'] : ['appels', 'triangles']
       out.push({
         critere: `budget de ${etape}`,
-        ok: !!e && e.appels <= s.appels && (s.triangles === undefined || e.triangles <= s.triangles),
-        detail: !e ? 'absente' : `${e.appels} appels (${s.appels} au plus)` +
-          (s.triangles === undefined ? '' : `, ${e.triangles} triangles (${s.triangles} au plus)`),
+        ok: !!e && cols.every(k => tenu(e, k, s[k])),
+        detail: !e ? 'absente' : cols.map(k => dit(e, k, s[k])).join(', '),
       })
     }
   }
@@ -306,7 +312,22 @@ function gitState(repo) {
   } catch { return null }
 }
 
+// Options qui nomment un fichier des annexes. Écrite sans son nom (« --menu », ou « --menu x.json » avec une espace),
+// une telle option n'était pas lue par main : rien n'était comparé ni copié, et le code de sortie restait 0, un succès
+// par défaut ; avec un nom vide (« --menu= »), l'erreur ne venait qu'une fois la mesure faite, et --annexe= n'écrivait
+// rien. → celles d'argv à qui le nom manque, telles qu'écrites ; main les refuse avant toute mesure.
+const OPTIONS_A_ANNEXE = ['annexe', 'comparer', 'menu']
+export function optionsSansNom(argv) {
+  return argv.filter(a => OPTIONS_A_ANNEXE.some(n => a === `--${n}` || a === `--${n}=`))
+}
+
 async function main(argv) {
+  const sansNom = optionsSansNom(argv)
+  if (sansNom.length) {
+    console.error(`memtest : ${sansNom.join(', ')} sans nom d'annexe (attendu : ` +
+      `${sansNom.map(a => `${a.replace(/=$/, '')}=<nom>.json`).join(', ')}, un fichier de docs/superpowers/specs/annexes) ; rien n'est mesuré`)
+    return 2
+  }
   const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
   const opt = name => { const a = argv.find(x => x === '--' + name || x.startsWith(`--${name}=`)); return a === undefined ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true }
   const images = +opt('images') || 3

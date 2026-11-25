@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve, join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { memtestSteps, withSeed, seedOf, measure, runMemtest } from '../../src/gfx/memtest.js'
 import { checkMemtest, parseDump, memtestUrl, measureWithRetry, compareM6, compareMenu, ETAPES_MENU, checkBudgets,
-  BUDGETS_MISSIONS } from '../../scripts/memtest.mjs'
+  BUDGETS_MISSIONS, optionsSansNom } from '../../scripts/memtest.mjs'
 import { readSource, analyse } from './mainSource.js'
 
 describe('memtestSteps : la partie scriptée de la spec du lot 1 §4.1', () => {
@@ -477,9 +479,23 @@ describe('checkBudgets : budgets des missions du lot 3', () => {
       .toEqual(['budget de M2'])
     // en erreur, même avec ses compteurs d'avant l'erreur
     expect(failed(checkBudgets(set(lot2(), 'M2', { erreur: 'x' }), { qualite: 'moyen' }, TABLE_3B))).toEqual(['budget de M2'])
-    expect(failed(checkBudgets(lot2().map(({ appels, ...e }) => e.etape === 'M6' ? e : { ...e, appels }), { qualite: 'moyen' }, TABLE_3B)))
-      .toEqual(['budget de M6'])
+    // sans compteur d'appels : échec, et le détail le dit en clair (comme compareMenu), jamais « undefined appels »
+    const sansAppels = checkBudgets(lot2().map(({ appels, ...e }) => e.etape === 'M6' ? e : { ...e, appels }), { qualite: 'moyen' }, TABLE_3B)
+    expect(failed(sansAppels)).toEqual(['budget de M6'])
+    expect(sansAppels[2].detail).toBe('appels absents (330 au plus)')
     expect(failed(checkBudgets([], { qualite: 'moyen' }, TABLE_3B))).toEqual(['budget de M1', 'budget de M2', 'budget de M6'])
+  })
+
+  // JSON écrit null pour un NaN : un compteur que la page n'aurait pas su lire arrive ainsi. null <= 650 est vrai en
+  // JavaScript : sans garde, ce compteur passerait pour tenu.
+  it('un compteur nul (le NaN d\'une mesure, écrit null par JSON) n\'est jamais sous son budget : échec, « absents »', () => {
+    const r = checkBudgets(set(lot2(), 'M6', { appels: null }), { qualite: 'moyen' }, TABLE_3B)
+    expect(failed(r)).toEqual(['budget de M6'])
+    expect(r[2].detail).toBe('appels absents (330 au plus)')
+    const table = { M6: { appels: 330, triangles: 1.5e6 } }
+    const t = checkBudgets(set(lot2(), 'M6', { triangles: null }), { qualite: 'moyen' }, table)
+    expect(failed(t)).toEqual(['budget de M6'])
+    expect(t[0].detail).toBe('294 appels (330 au plus), triangles absents (1500000 au plus)')
   })
 
   it('aucun budget en Haut', () => {
@@ -506,7 +522,9 @@ describe('checkBudgets : budgets des missions du lot 3', () => {
     expect(failed(r)).toEqual([])
     expect(r[0].detail).toBe('294 appels (330 au plus), 1422955 triangles (1500000 au plus)')
     expect(failed(checkBudgets(set(lot2(), 'M6', { triangles: 1.5e6 + 1 }), { qualite: 'moyen' }, table))).toEqual(['budget de M6'])
-    expect(failed(checkBudgets(lot2().map(({ triangles, ...e }) => e), { qualite: 'moyen' }, table))).toEqual(['budget de M6'])
+    const sansTriangles = checkBudgets(lot2().map(({ triangles, ...e }) => e), { qualite: 'moyen' }, table)
+    expect(failed(sansTriangles)).toEqual(['budget de M6'])
+    expect(sansTriangles[0].detail).toBe('294 appels (330 au plus), triangles absents (1500000 au plus)')
     // Sans budget de triangles, ils ne comptent pas
     expect(failed(checkBudgets(set(lot2(), 'M6', { triangles: 9e9 }), { qualite: 'moyen' }, TABLE_3B))).toEqual([])
   })
@@ -561,6 +579,62 @@ describe('ligne de commande : --check applique les budgets, --menu compare le me
 
   it('le code de sortie vaut 1 dès qu\'un critère échoue', () => {
     expect(corps).toMatch(/return ko \? 1 : 0\n\}$/)
+  })
+})
+
+// Une option qui nomme une annexe, écrite sans son nom (« --menu » au lieu de « --menu=<nom>.json ») : main ne la lisait
+// pas (typeof opt('menu') === 'string'), ne comparait rien et sortait en 0, un succès par défaut (relecture de 3b.1 ;
+// le même défaut datait du lot 2 pour --comparer). Elle est refusée avant toute mesure, code de sortie 2.
+describe('ligne de commande : une option d\'annexe sans son nom est refusée', () => {
+  it('optionsSansNom : --menu, --comparer et --annexe écrites sans « =<nom>.json », rendues telles qu\'écrites', () => {
+    expect(optionsSansNom(['--check', '--menu'])).toEqual(['--menu'])
+    expect(optionsSansNom(['--comparer', '--check', '--annexe', '--menu'])).toEqual(['--comparer', '--annexe', '--menu'])
+    // un nom vide n'est pas un nom
+    expect(optionsSansNom(['--menu=', '--comparer=', '--annexe='])).toEqual(['--menu=', '--comparer=', '--annexe='])
+    // « --menu x.json » (une espace au lieu du signe égal) et l'option répétée : main lit la première forme, sans nom
+    expect(optionsSansNom(['--menu', 'x.json'])).toEqual(['--menu'])
+    expect(optionsSansNom(['--menu', '--menu=x.json'])).toEqual(['--menu'])
+  })
+
+  it('optionsSansNom : rien à redire aux options complètes, ni à celles qui ne nomment aucune annexe', () => {
+    expect(optionsSansNom([])).toEqual([])
+    expect(optionsSansNom(['--check', '--qualite=bas', '--menu=2026-11-24-memtest-depart-3b-bas.json',
+      '--comparer=2026-10-09-memtest-apres-lot2-bas.json', '--annexe=x.json'])).toEqual([])
+    expect(optionsSansNom(['--reference', '--check', '--temps-reel', '--gpu', '--sans-precompilation', '--images=3'])).toEqual([])
+  })
+
+  // La vraie commande, lancée telle quelle. CHROME désigne un fichier absent et le dossier temporaire est celui de
+  // l'essai : même sans le refus (le script d'avant, qui partait mesurer), aucun Chrome n'est lancé, et le profil que
+  // le script créerait reste dans ce dossier, où on le compte (profils) avant de le supprimer.
+  describe('la commande elle-même', () => {
+    const SCRIPT = resolve(__dirname, '../../scripts/memtest.mjs')
+    const lancer = (...args) => {
+      const temp = mkdtempSync(join(tmpdir(), 'usage-memtest-'))
+      try {
+        const r = spawnSync(process.execPath, [SCRIPT, ...args], {
+          encoding: 'utf8', timeout: 30000, windowsHide: true,
+          env: { ...process.env, CHROME: join(temp, 'chrome-absent.exe'), BASE_URL: 'http://127.0.0.1:9/', TEMP: temp, TMP: temp },
+        })
+        return { status: r.status, stdout: r.stdout, stderr: r.stderr, profils: readdirSync(temp) }
+      } finally { rmSync(temp, { recursive: true, force: true }) }
+    }
+
+    it('« --check --menu » : rien n\'est mesuré, le message dit quoi écrire, code de sortie 2', () => {
+      const r = lancer('--check', '--menu')
+      expect(r.stdout).not.toContain('memtest : http')   // la ligne qui ouvre une mesure
+      expect(r.profils).toEqual([])                       // aucun profil de Chrome créé
+      expect(r.stderr).toContain('memtest : --menu sans nom d\'annexe (attendu : --menu=<nom>.json')
+      expect(r.stderr).toContain('rien n\'est mesuré')
+      expect(r.status).toBe(2)
+    }, 40000)
+
+    it('« --comparer= --annexe » avec un « --menu » complet : les deux fautives nommées, code de sortie 2', () => {
+      const r = lancer('--menu=2026-11-24-memtest-depart-3b.json', '--comparer=', '--annexe')
+      expect(r.stdout).not.toContain('memtest : http')
+      expect(r.profils).toEqual([])
+      expect(r.stderr).toContain('memtest : --comparer=, --annexe sans nom d\'annexe (attendu : --comparer=<nom>.json, --annexe=<nom>.json')
+      expect(r.status).toBe(2)
+    }, 40000)
   })
 })
 
