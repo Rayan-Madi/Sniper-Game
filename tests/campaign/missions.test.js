@@ -261,7 +261,7 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     ['une routine d\'un type inconnu', { cibles: [{ ...c0, routine: { type: 'danse' } }] }, 'casting.cibles'],
     ['un téléphone qui porte un point', { cibles: [{ ...c0, routine: { type: 'telephone', point: 'appel' } }] }, 'casting.cibles'],
     ['un appel sans point', { cibles: [{ ...c0, zone: 'allee', routine: { type: 'appel' } }] }, 'casting.cibles'],
-    ['un appel sans zone sur sa cible', { cibles: [{ ...c0, routine: { type: 'appel', point: 'appel' } }] }, 'casting.cibles'],
+    ['un appel sans zone sur sa cible', { cibles: [{ ...c0, zone: undefined, routine: { type: 'appel', point: 'appel' } }] }, 'casting.cibles'],
     ['un suiveur au décalage d\'un seul nombre', { cibles: [c0, { ...c0, routine: { ...SUIT, decalage: [1.2] } }] }, 'casting.cibles'],
     ['un suiveur au décalage non fini', { cibles: [c0, { ...c0, routine: { ...SUIT, decalage: [NaN, 0] } }] }, 'casting.cibles'],
     ['un suiveur sans décalage', { cibles: [c0, { ...c0, routine: { type: 'suiveur', meneur: 0 } }] }, 'casting.cibles'],
@@ -579,13 +579,17 @@ describe('nombreDeCivils', () => {
 // fin)), de M1 à M6 : la tâche l'a passée dans le profil de sa mission, et la carte garde un ciel (son fond) de la même
 // couleur. Plans de la caméra (0,1 et 200 m), soleil (20, 40, 10) et cadre d'ombre (±60 m) : ceux d'initScene avant la
 // tâche (src/scene.js), communs à toutes les cartes ; la cible du soleil, celle de three par défaut (l'origine).
+// Les missions que le sous-lot 3b a refaites sortent de ces relevés et entrent dans le bloc « valeurs du sous-lot 3b »,
+// plus bas : M1 à la tâche 3b.7 (puis M2 en 3b.9, M6 en 3b.11) ; les sous-lots 3c et 3d font de même pour les leurs.
 const BRUMES_D_AVANT_A3 = [
   [0x87a0b0, 50, 140], [0x0a0a18, 40, 100], [0x0a1520, 35, 95], [0x9ab0c0, 70, 160], [0xb0a088, 80, 180], [0x0a0a14, 60, 130],
 ]
-describe('valeurs du jeu d\'aujourd\'hui', () => {
+const REFAITES_3B = [1]
+const D_AUJOURDHUI = MISSIONS.filter(m => !REFAITES_3B.includes(m.numero))
+describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas encore refaites)', () => {
   it('profil : la brume que posait sa carte ; plans de la caméra, soleil et cadre d\'ombre d\'avant la tâche A3', () => {
-    MISSIONS.forEach((m, i) => {
-      const [couleur, debut, fin] = BRUMES_D_AVANT_A3[i]
+    D_AUJOURDHUI.forEach(m => {
+      const [couleur, debut, fin] = BRUMES_D_AVANT_A3[m.numero - 1]
       expect(m.profil, `M${m.numero}`).toEqual({
         near: 0.1, far: 200,
         brume: { type: 'lin', couleur, debut, fin },
@@ -599,7 +603,7 @@ describe('valeurs du jeu d\'aujourd\'hui', () => {
   it('la carte ne pose plus de brume (celle du profil de sa mission la remplace au montage), et garde son ciel', () => {
     const posent = cartes.flatMap((c, i) => (c.brume === BRUME_TEMOIN ? [] : [`M${i + 1}`]))
     expect(posent, 'cartes qui posent encore leur brume').toEqual([])
-    expect(cartes.map(c => c.fond && c.fond.getHex())).toEqual(BRUMES_D_AVANT_A3.map(([couleur]) => couleur))
+    expect(D_AUJOURDHUI.map(m => cartes[m.numero - 1].fond?.getHex())).toEqual(D_AUJOURDHUI.map(m => BRUMES_D_AVANT_A3[m.numero - 1][0]))
   })
 
   // Zoom que posait le jeu avant la tâche A5 (commit 4b6e4e8), le même dans les six missions : ×4 au départ
@@ -607,15 +611,52 @@ describe('valeurs du jeu d\'aujourd\'hui', () => {
   // de getStats, src/upgrades.js), soit ×6 sans la Lunette. Depuis la tâche, le zoom de la mission en décide (et la
   // Lunette relève son maximum de 15 % par niveau, décision 2) : 3b à 3d y mettront ceux de leurs postes.
   it('zoom : ×4 au départ, de ×3 à ×6 sans la Lunette, celui d\'avant la tâche A5', () => {
-    for (const m of MISSIONS) expect(m.zoom, `M${m.numero}`).toEqual({ depart: 4, min: 3, max: 6 })
+    for (const m of D_AUJOURDHUI) expect(m.zoom, `M${m.numero}`).toEqual({ depart: 4, min: 3, max: 6 })
   })
 
   // Tâche A8 : les règles sont branchées, chaque mission garde le jeu d'aujourd'hui ; les sous-lots 3b à 3d les remplissent.
   it('ni sortie, ni abri, ni réaction, ni perte de vue, ni fenêtre, ni radio, fin immédiate : le cône de 80° décide de la fuite, la réussite suit le ralenti', () => {
-    for (const m of MISSIONS) {
+    for (const m of D_AUJOURDHUI) {
       expect([m.sorties, m.abris, m.fenetres, m.radio], `M${m.numero}`).toEqual([[], [], [], []])
       expect([m.reaction, m.perteDeVueS, m.fuiteMessages], `M${m.numero}`).toEqual([null, null, undefined])
       expect(m.fin, `M${m.numero}`).toEqual({ calmeS: 0 })
     }
+  })
+})
+
+// Valeurs du sous-lot 3b (plan du sous-lot, tâches 3b.7, 3b.9, 3b.11 ; spec du lot 3, §3), mission par mission refaite.
+// M1 (tâche 3b.7) : le toit d'en face, de nuit (22 h 47). Le poste regarde le point d'appel à hauteur de poitrine ; la
+// brume de nuit de 40 à 110 m, de la couleur du ciel de la carte, cache le bord du sol et laisse les silhouettes des
+// immeubles entre 60 et 110 m ; la lune (le soleil du profil, jamais réglé par la carte : spec §2, précisions de A3)
+// derrière le tireur, haute, visée vers le point d'appel ; zoom et réglage de la lunette inchangés (×4 au départ, de ×3
+// à ×6 ; 31 m) ; le marqueur reste (le tutoriel). Ses règles (la radio, « Il décroche. ») arrivent avec l'appel (3b.8).
+// Témoin : le m1.js d'avant la tâche (sans regard, la brume et le ciel de jour du menu, le soleil d'initScene), vu rouge.
+describe('valeurs du sous-lot 3b', () => {
+  it('M1 : poste, profil de nuit, zoom, réglage, marqueur, et le ciel de la carte à la couleur de la brume', () => {
+    const m = missionFor(1)
+    expect(m.poste).toEqual({ oeil: 'oeil', regard: 'regard' })
+    expect(m.profil).toEqual({
+      near: 0.1, far: 200,
+      brume: { type: 'lin', couleur: 0x0a0a18, debut: 40, fin: 110 },
+      soleil: { pos: [20, 45, 60], cible: [2, 0, -1] },
+      cadreOmbre: 60,
+    })
+    expect(m.zoom).toEqual({ depart: 4, min: 3, max: 6 })
+    expect([m.zero, m.marqueurs]).toEqual([31, true])
+    expect(cartes[0].fond?.getHex(), 'le ciel de la carte de M1').toBe(0x0a0a18)
+    expect([m.sorties, m.abris, m.fenetres, m.radio, m.reaction, m.fin]).toEqual([[], [], [], [], null, { calmeS: 0 }])
+  })
+
+  // Markov, son garde et les civils marchent dans le marché, hors des étals (zone nommée de la carte, tâche 3b.4) ; la
+  // routine de Markov (l'appel dans l'allée) et celle de son garde (le suiveur) arrivent en 3b.8.
+  it('M1 : Markov, son garde et les civils dans la zone du marché', () => {
+    const { casting } = missionFor(1)
+    expect(casting.cibles).toEqual([{ modele: 'gangster_man_01', femme: false, prenom: 'Markov', zone: 'marche' }])
+    expect(casting.gardes).toEqual({ nombre: 1, entrees: [{ zone: 'marche' }] })
+    expect(casting.civils).toEqual({ nombre: [3, 5], zone: 'marche', exclure: ['mafia_woman_02'] })
+    expect(cartes[0].info.ancres.zones).toEqual({
+      marche: { minX: -9, maxX: 9, minZ: -5, maxZ: 4 }, allee: { minX: -1.6, maxX: 8.4, minZ: -1.1, maxZ: -0.9 },
+    })
+    expect(cartes[0].info.ancres.points).toEqual({ appel: [2, 0, -1] })
   })
 })

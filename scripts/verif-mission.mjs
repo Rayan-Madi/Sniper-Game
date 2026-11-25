@@ -218,7 +218,7 @@ async function groundSpeed(c, i, ms = 200) {
   return Math.hypot(b[0] - a[0], b[2] - a[2]) / ((Date.now() - t0) / 1000)
 }
 
-// Un civil abattu (M1) : posé au milieu de la rue, à découvert et immobile (__placer), puis visé au torse. Depuis le
+// Un civil abattu (M1) : posé devant les étals, à découvert et immobile (__placer), puis visé au torse. Depuis le
 // lot 2, le décor arrête la balle : un civil visé là où il marchait pouvait être derrière un banc ou un étal, le tir
 // manqué faisait fuir la cible, et l'échec « Une cible a fui » tombait parfois avant la touche suivante. Les civils
 // sont essayés un par un (un garde ou une cible peut encore se trouver sur la ligne de tir).
@@ -316,12 +316,12 @@ const SCENARIOS = {
   },
 
   // Réussite avant le minuteur de 5 s (M1 : une seule cible, ralenti de 1,5 s) : l'aide s'éteint avec l'écran de
-  // réussite. La cible est posée au milieu de la rue, à découvert (sinon un civil se trouvait parfois sur la ligne de
+  // réussite. La cible est posée devant les étals, à découvert (sinon un civil se trouvait parfois sur la ligne de
   // tir : scénario non concluant).
   async 'aide-reussite'() {
     const c = await play(1)
     try {
-      check(await js(c, `__placer('cible', 0, 0, 2)`), 'cible posée au milieu de la rue', null)
+      check(await js(c, `__placer('cible', 0, 0, 2)`), 'cible posée devant les étals', null)
       await frames(c, 3)
       for (let i = 0; i < 3 && (await mission(c)).cibles > 0 && (await mission(c)).phase === 'playing'; i++) {
         await aimAndShoot(c, 'cible')
@@ -569,8 +569,8 @@ const SCENARIOS = {
     try {
       const s = await sons(rue)
       check(s.echo === 'rue' && !s.pluie, 'en M1 : écho de la rue, sans pluie', s)
-      // au milieu de la rue, à découvert (une cible tirée au hasard peut se tenir derrière une poubelle ou une voiture)
-      check(await js(rue, `__placer('cible', 0, 0, 2)`), 'cible posée au milieu de la rue', null)
+      // devant les étals, à découvert (une cible tirée au hasard peut se tenir derrière un comptoir ou la camionnette)
+      check(await js(rue, `__placer('cible', 0, 0, 2)`), 'cible posée devant les étals', null)
       await frames(rue, 3)
       check(await aimAndShoot(rue, 'cible', 0), 'cible visée au torse', null)
       const { dernierImpact: i } = await mission(rue)

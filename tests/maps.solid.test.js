@@ -59,11 +59,14 @@ const centre = o => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector
 // Rayons horizontaux (ou plongeants) vers un objet connu de chaque carte : surface attendue, et ce que doit valoir le
 // point touché (coordonnée et valeur, à 2 cm près). Positions relevées dans les cartes (src/maps/).
 const CAS = [
-  // M1 rue
-  [0, 'mur d\'un immeuble (pierre)', v(0, 5, -12), v(-1, 0, 0), 'pierre', ['x', -13]],
-  [0, 'voiture garée (metal)', v(0, 0.6, 0), v(-1, 0, 0), 'metal', ['x', -4.45]],
-  [0, 'chaussée (sol), tirée du poste', v(0, 8, 30), v(3, -8, -26), 'sol', ['y', 0.01]],
-  [0, 'poubelle (metal)', v(-4, 0.4, 20), v(0, 0, -1), 'metal', ['z', 14.3]],
+  // M1 rue (réécrite au sous-lot 3b, tâche 3b.7 : le toit d'en face, la rue en travers, le marché de nuit)
+  [0, 'muret du poste, côté rue (pierre)', v(10, 13.4, 27), v(0, 0, -1), 'pierre', ['z', 25.85]],
+  [0, 'comptoir de la rangée avant des étals (bois)', v(2, 0.5, 3), v(0, 0, -1), 'bois', ['z', 1.25]],
+  [0, 'caisse de la camionnette (metal)', v(-7.2, 1.3, 11), v(0, 0, -1), 'metal', ['z', 8.6]],
+  // La chaussée (z de 9 à 17) est sous le muret, vue de l'œil (il ne laisse voir le sol qu'au-delà de z = 8,35) : tirée
+  // d'au-dessus de la rue, 1,6 m devant la façade du poste
+  [0, 'chaussée (sol), tirée d\'au-dessus de la rue', v(10, 14.2, 24), v(3 - 10, 0 - 14.2, 12 - 24), 'sol', ['y', 0.01]],
+  [0, 'sol du marché, tiré de l\'œil par-dessus le muret', v(10, 14.2, 26.1), v(3 - 10, 0 - 14.2, 4 - 26.1), 'sol', ['y', 0]],
   // M2 place
   [1, 'immeuble de la place (pierre)', v(0, 6, 0.5), v(-1, 0, 0), 'pierre', ['x', -17]],
   [1, 'voiture garée (metal)', v(-15, 0.6, 10), v(0, 0, 1), 'metal', ['z', 15.8]],
@@ -108,11 +111,12 @@ describe('décor solide : un rayon vers un mur, un conteneur, une voiture touche
     })
   }
 
+  // Quatre arbres fixes depuis la tâche 3b.7 (avant : 18 tirés au hasard autour de la route)
   it('M1 rue : un tronc d\'arbre est en bois, son feuillage ne l\'est pas (la balle traverse les feuilles)', () => {
     build(0)
     const troncs = maillages(o => o.geometry.type === 'CylinderGeometry' && couleur(o) === 0x5a3a1a)
     const feuillages = maillages(o => o.geometry.type === 'SphereGeometry' && couleur(o) === 0x2d5a1a)
-    expect(troncs.length).toBeGreaterThan(5)
+    expect(troncs).toHaveLength(4)
     expect(feuillages.length).toBe(troncs.length)
     for (const t of troncs) {
       const c = centre(t)
@@ -180,22 +184,36 @@ describe('jamais solide : pluie, lumières, vitres, peinture, marqueurs', () => 
     expect(solidMeshes()).not.toContain(pluie[0])
   })
 
-  it('M1 rue : un rayon à travers une fenêtre éclairée d\'un immeuble la traverse et s\'arrête sur le mur', () => {
+  // Tâche 3b.7 : les fenêtres fusionnées de l'immeuble du nord en (−11 ; −13), posées à 5 cm de sa façade (z = −9)
+  it('M1 rue : un rayon à travers une fenêtre d\'un immeuble la traverse et s\'arrête sur le mur', () => {
     build(0)
     scene.updateMatrixWorld(true)
-    const from = v(-19.25, 5.25, 0), dir = v(0, 0, -1)
+    const from = v(-11, 5.47, 0), dir = v(0, 0, -1)
     const hits = new THREE.Raycaster(from, dir).intersectObjects(scene.children, true)
-    expect(hits[0].object.material.isMeshBasicMaterial, 'la fenêtre est devant le mur').toBe(true)
-    expect(hits[0].point.z).toBeCloseTo(-4.98, 3)
+    expect(hits[0]?.object.material.isMeshBasicMaterial, 'la fenêtre est devant le mur').toBe(true)
+    expect(hits[0].point.z).toBeCloseTo(-8.95, 3)
     const hit = premierSolide(from, dir)
     expect(hit?.surface).toBe('pierre')
-    expect(hit.point.z).toBeCloseTo(-5, 3)
+    expect(hit.point.z).toBeCloseTo(-9, 3)
+  })
+
+  // Tâche 3b.7 : la bâche de la rangée avant (le marché ferme) et l'auvent rayé de la rangée arrière sont de la toile ;
+  // la balle les traverse et s'arrête sur le comptoir dessous.
+  it('M1 rue : la bâche des étals et l\'auvent rayé ne sont pas solides, le comptoir dessous l\'est', () => {
+    build(0)
+    const toiles = maillages(o => [0x2f4a3a, 0x9a2a2a, 0xd8d0c0].includes(couleur(o)))
+    expect(toiles.map(couleur).sort()).toEqual([0x2f4a3a, 0x9a2a2a, 0xd8d0c0].sort())
+    for (const t of toiles) expect(t.userData.solid, couleur(t).toString(16)).not.toBe(true)
+    const sousLaBache = premierSolide(v(2, 3, 0.5), v(0, -1, 0))
+    expect([sousLaBache?.surface, sousLaBache?.point.y.toFixed(2)], 'sous la bâche').toEqual(['bois', '0.90'])
+    const sousLAuvent = premierSolide(v(2, 3.5, -2.5), v(0, -1, 0))
+    expect([sousLAuvent?.surface, sousLAuvent?.point.y.toFixed(2)], 'sous l\'auvent').toEqual(['bois', '0.90'])
   })
 
   it('M1 rue : les vitres teintées des voitures ne sont pas solides, la carrosserie l\'est', () => {
     build(0)
     const vitres = maillages(o => couleur(o) === 0x101720)
-    expect(vitres).toHaveLength(5)
+    expect(vitres).toHaveLength(2)
     for (const w of vitres) {
       expect(w.userData.solid).not.toBe(true)
       expect(w.parent.children.filter(o => o.userData.solid && o.userData.surface === 'metal').length).toBeGreaterThan(10)

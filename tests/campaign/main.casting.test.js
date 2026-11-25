@@ -219,7 +219,7 @@ describe('témoins du câblage de mountLevel', () => {
 })
 
 // Les routines au montage (tâche 3b.6) : M1 telle que 3b.8 la fera, Markov à l'appel dans l'allée et son garde du corps
-// suiveur, 1,8 m derrière lui ; sa carte d'aujourd'hui reçoit les ancres de 3b.8 (l'allée et le point d'appel). Chaque PNJ
+// suiveur, 1,8 m derrière lui ; sa carte (réécrite en 3b.7) a l'allée et le point d'appel de 3b.8. Chaque PNJ
 // reçoit sa routine, créée par mountLevel avant lui : Markov tiré dans l'allée, tourné vers le point d'appel, son
 // téléphone dans la poche ; le garde à sa place derrière lui, tourné comme lui, mené par lui.
 describe('les routines au montage : chaque cible et chaque garde reçoit la sienne', () => {
@@ -229,10 +229,12 @@ describe('les routines au montage : chaque cible et chaque garde reçoit la sien
     cibles: [{ ...c1.cibles[0], zone: 'allee', routine: { type: 'appel', point: 'appel' } }],
     gardes: { nombre: 1, entrees: [{ routine: { type: 'suiveur', meneur: 0, decalage: [0, -1.8] } }] },
   } }
-  const cartes = CARTES.map((info, i) => (i === 0 ? { ...info, ancres: { ...info.ancres, zones: { allee: ALLEE }, points: { appel: [2, 0, -1] } } } : info))
+  // Depuis la tâche 3b.7, la vraie carte de M1 a l'allée et le point d'appel (avant : ajoutés ici à sa carte)
   it('M1 : Markov à l\'appel, son garde suiveur derrière lui', () => {
+    expect(CARTES[0].ancres.zones?.allee, 'l\'allée de la carte de M1').toEqual(ALLEE)
+    expect(CARTES[0].ancres.points?.appel, 'le point d\'appel de la carte de M1').toEqual([2, 0, -1])
     for (let k = 0; k < 10; k++) {
-      const s = monteur(MAIN_SRC, M1R, APPARITIONS, cartes)
+      const s = monteur(MAIN_SRC, M1R, APPARITIONS, CARTES)
       s.poser({ npcs: [], targets: [], guards: [], civilians: [] })
       s.fns.mountLevel(1)
       const { targets: [markov], guards: [garde], npcs } = s.etat()
