@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { scene } from '../scene.js'
 import { disposeObject } from '../gfx/dispose.js'
+import { fusionnerGeometries } from './geometries.js'
 
 let mapObjects = []
 let obstacles = []   // AABB XZ des objets solides : les PNJ ne les traversent pas
@@ -138,13 +139,15 @@ export function box(w, h, d, color, x, y, z, shadow = true) {
   return add(solide(m))
 }
 
-export function plane(w, d, color, y = 0) {
+// Sol à plat, posé en (x ; y ; z) : x et z, ajoutés en fin de liste au lot 3 (tâche 3b.3), valent 0 par défaut, et les
+// appels d'avant posent leur plan comme avant (la chaussée de M1, la ruelle de M2 ne sont pas centrées).
+export function plane(w, d, color, y = 0, x = 0, z = 0) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
     new THREE.MeshLambertMaterial({ color })
   )
   m.rotation.x = -Math.PI / 2
-  m.position.y = y
+  m.position.set(x, y, z)
   m.receiveShadow = true
   return add(solide(m, 'sol'))
 }
@@ -321,4 +324,150 @@ function shade(hex, amt) {
   c.g = Math.min(1, Math.max(0, c.g + amt))
   c.b = Math.min(1, Math.max(0, c.b + amt))
   return c.getHex()
+}
+
+// ─── Décor du lot 3 : façades fusionnées, lampes, panneaux, blocs (plan du sous-lot 3b, tâche 3b.3) ──
+// Pour les cartes réécrites de M1, M2 et M6 (3b.7, 3b.9, 3b.11), puis celles de 3c et 3d. Les répétitions sont
+// fusionnées par fusionnerGeometries (src/maps/geometries.js) en un maillage ordinaire par matière, marqué
+// userData.fusionne : pas d'InstancedMesh avant 3c (src/gfx/dispose.js ne les libère pas encore). Près d'un poste,
+// chaque solide garde son maillage, que la vérification de l'œil lit par sa boîte (fusionnesPres, src/maps/controle.js).
+
+// Un maillage fusionné de la carte (userData.fusionne) : les pièces fusionnées, puis libérées ; null pour une liste vide,
+// sans rien créer.
+function maillageFusionne(geos, nom, materiau) {
+  const geo = fusionnerGeometries(geos, nom)
+  for (const g of geos) g.dispose()
+  if (!geo) return null
+  const m = new THREE.Mesh(geo, materiau())
+  m.userData.fusionne = true
+  return add(m)
+}
+
+// Les fenêtres d'une façade, comme building() : colonnes de 2,4 m, rangées de 2,6 m à partir du premier étage, fenêtres
+// de 1 × 1,4 m, 45 % allumées, un linteau au-dessus d'une allumée sur deux. Fusionnées : un maillage pour les allumées,
+// un pour les éteintes (jamais solides : la balle traverse ce qui brille de lui-même), un pour les linteaux (solides, en
+// pierre). faces : 1 = la face +Z, -1 = la face −Z ; premierEtage : la hauteur de la première rangée (2,6 m comme
+// building ; plus haut au-dessus d'une boutique) ; decalage : l'écart des fenêtres au mur (building : 2 cm) ;
+// couleurLinteaux : immeuble passe celle de building, la façade assombrie. Rend { allumees, eteintes, linteaux }, chacun
+// un maillage ou null.
+export function fenetres(w, h, d, x, z, { faces = [1, -1], premierEtage = 2.6, decalage = 0.05, couleurLinteaux = 0x3c3a3e } = {}) {
+  const cols = Math.max(2, Math.floor(w / 2.4))
+  const rows = Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6))
+  const y0 = premierEtage, pas = (h - (premierEtage + 0.8)) / rows
+  const trace = []
+  for (const side of faces) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    trace.push({ side, x: x - w / 2 + (c + 0.5) * (w / cols), y: y0 + r * pas })
+  }
+  // Le motif est tiré d'un trait, avant de créer le moindre objet, dans l'ordre de building (allumée, puis linteau) :
+  // three tire au hasard l'identifiant de chaque objet qu'il crée, et le motif dépendrait sinon du nombre de pièces.
+  const tirer = f => {
+    const allumee = Math.random() < 0.45
+    return { ...f, allumee, linteau: allumee && Math.random() < 0.5 }
+  }
+  const tirage = trace.map(f => tirer(f))
+  const allumees = [], eteintes = [], linteaux = []
+  for (const f of tirage) {
+    const carreau = new THREE.PlaneGeometry(1.0, 1.4)
+    if (f.side === -1) carreau.rotateY(Math.PI)
+    carreau.translate(f.x, f.y, z + f.side * (d / 2 + decalage))
+    if (f.allumee) allumees.push(carreau)
+    else eteintes.push(carreau)
+    if (f.linteau) linteaux.push(new THREE.BoxGeometry(1.2, 0.08, 0.1).translate(f.x, f.y + 0.78, z + f.side * (d / 2 + 0.05)))
+  }
+  const out = {
+    allumees: maillageFusionne(allumees, 'fenetres', () => new THREE.MeshBasicMaterial({ color: 0xffdd88 })),
+    eteintes: maillageFusionne(eteintes, 'fenetres', () => new THREE.MeshBasicMaterial({ color: 0x24313e })),
+    linteaux: maillageFusionne(linteaux, 'fenetres', () => new THREE.MeshLambertMaterial({ color: couleurLinteaux })),
+  }
+  if (out.linteaux) solide(out.linteaux)
+  return out
+}
+
+// building() aux fenêtres fusionnées : corps, corniche, parapet et soubassement en pierre (box : le corps et le
+// soubassement sont des obstacles des PNJ), les fenêtres de fenetres (options : celles de fenetres, faces comprises), et
+// sur chaque face habillée une porte en bois et une petite lampe au-dessus, comme building. Au plus 11 objets dans la
+// carte, là où building en pose plus de 30 pour 10 × 14 m (une fenêtre, un linteau par objet).
+export function immeuble(w, h, d, color, x, z, options = {}) {
+  box(w, h, d, color, x, h / 2, z)
+  box(w + 0.5, 0.35, d + 0.5, 0x2e2c30, x, h + 0.17, z)
+  box(w + 0.2, 0.5, d + 0.2, shade(color, -0.12), x, h + 0.55, z)
+  box(w + 0.25, 1.1, d + 0.25, shade(color, -0.25), x, 0.55, z)
+  fenetres(w, h, d, x, z, { couleurLinteaux: shade(color, -0.2), ...options })
+  for (const side of options.faces || [1, -1]) {
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.2), new THREE.MeshLambertMaterial({ color: 0x1c1a20 }))
+    door.position.set(x, 1.1, z + side * (d / 2 + 0.02))
+    if (side === -1) door.rotation.y = Math.PI
+    add(solide(door, 'bois'))
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffeebb }))
+    lamp.position.set(x, 2.45, z + side * (d / 2 + 0.08))
+    add(lamp)
+  }
+}
+
+// Une lampe de rue ou de vitrine (spec du lot 3, §5, risque 3 : la nuit lisible sans marqueur) : une PointLight réglée
+// en candelas, l'unité de three r185, décroissance 2 (sa valeur par défaut), portée en mètres (0 ou absente : sans
+// limite), sans ombre ; et son ampoule, une sphère qui brille d'elle-même (MeshBasicMaterial, jamais solide). Les deux
+// dans la carte, libérées par clear(). Rend la lumière, que mesure eclairement (src/maps/controle.js). Sans candelas,
+// une erreur : la lampe n'éclairerait rien, sans bruit.
+export function lampe(x, y, z, { candelas, portee, couleur = 0xffd9a0, ampoule = 0.15 } = {}) {
+  if (!(candelas > 0)) throw new Error(`lampe en (${x} ; ${y} ; ${z}) : candelas attendues (reçu ${candelas})`)
+  const l = new THREE.PointLight(couleur, candelas, portee)
+  l.position.set(x, y, z)
+  const b = new THREE.Mesh(new THREE.SphereGeometry(ampoule, 12, 8), new THREE.MeshBasicMaterial({ color: couleur }))
+  b.position.set(x, y, z)
+  add(b)
+  return add(l)
+}
+
+// Un texte sur un plan (enseigne, plaque, panneau de sortie), face +Z tournée de rotY : dessiné dans un canevas de
+// 1 024 px de large à la proportion du panneau, fond uni puis texte centré en Courier New gras (la police du jeu), à 62 %
+// de la hauteur, réduit pour tenir dans 90 % de la largeur. 1 024 px et non 512 : l'enseigne de 7 m de la boucherie de
+// M2 fait environ 950 px à l'écran à ×6 depuis le poste (45 m, en 1080p). lumineux : il brille de lui-même
+// (MeshBasicMaterial : enseigne, panneau ENTRÉE) ; sinon, la scène l'éclaire (plaque). Jamais solide : la balle le
+// traverse. Sans contexte 2D, la texture reste unie (la règle de canvasTexture, src/prologue/apartment.js).
+export function panneau(texte, { largeur, hauteur, x, y, z, rotY = 0, fond = 0x111111, encre = '#f0e0b0', lumineux = true }) {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = Math.max(1, Math.round(1024 * hauteur / largeur))
+  const g = c.getContext('2d')
+  if (g) {
+    g.fillStyle = `#${fond.toString(16).padStart(6, '0')}`
+    g.fillRect(0, 0, c.width, c.height)
+    const largeurMax = c.width * 0.9
+    let taille = c.height * 0.62
+    g.font = police(taille)
+    taille = Math.min(taille, taille * largeurMax / g.measureText(texte).width)
+    g.font = police(taille)
+    g.fillStyle = encre
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(texte, c.width / 2, c.height / 2)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  const materiau = lumineux ? new THREE.MeshBasicMaterial({ map: t }) : new THREE.MeshLambertMaterial({ map: t })
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(largeur, hauteur), materiau)
+  m.position.set(x, y, z)
+  m.rotation.y = rotY
+  return add(traversable(m))
+}
+const police = taille => `bold ${taille}px 'Courier New', monospace`
+
+// Des boîtes d'une même matière fusionnées en un maillage solide (comptoirs, étals, bordures) : liste
+// [{ w, h, d, x, y, z }], chaque boîte centrée en (x ; y ; z) comme box(). surface : la matière (gerbe et marque de
+// l'impact) ; obstacles : vrai, chaque bloc devient un obstacle des PNJ quelle que soit sa hauteur (un comptoir de 0,9 m
+// qu'ils ne doivent pas traverser) ; faux, la règle de box() (un bloc de 1,1 m ou plus posé au sol, base sous 1,5 m) ;
+// ombre : portée et reçue. Rend le maillage, ou null pour une liste vide (rien dans la carte).
+export function blocs(liste, couleur, { surface = 'pierre', obstacles = false, ombre = true } = {}) {
+  const m = maillageFusionne(liste.map(b => new THREE.BoxGeometry(b.w, b.h, b.d).translate(b.x, b.y, b.z)), 'blocs',
+    () => new THREE.MeshLambertMaterial({ color: couleur }))
+  if (!m) return null
+  m.castShadow = ombre
+  m.receiveShadow = ombre
+  for (const b of liste) {
+    if (obstacles || (b.h >= 1.1 && b.y - b.h / 2 < 1.5)) {
+      addObstacle({ minX: b.x - b.w / 2, maxX: b.x + b.w / 2, minZ: b.z - b.d / 2, maxZ: b.z + b.d / 2 })
+    }
+  }
+  return solide(m, surface)
 }
