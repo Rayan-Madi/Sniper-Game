@@ -26,7 +26,9 @@ import { existsSync } from 'node:fs'
 // taille fixe (les 64 px du plan pour 512 px de large : le texte de l'enseigne de la boucherie déborde du canevas) ; les blocs sans la règle de box() par
 // défaut ; un maillage fusionné posé hors de la carte (jamais libéré par clear()) ; le tirage des fenêtres mêlé à la
 // création des géométries (three tire au hasard l'identifiant de chaque objet qu'il crée : le motif dépendrait alors
-// du nombre d'objets créés).
+// du nombre d'objets créés). De la relecture de 3b.3 (remarques mineures) : la façade trop basse pour son premier étage
+// acceptée sans erreur ; les rangées de building, deux au moins, au pas minuscule (fenêtres qui se chevauchent) ; les
+// linteaux collés au mur quel que soit le décalage des fenêtres (derrière le plan de leur fenêtre).
 
 // src/maps/prims.js importe la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../src/scene.js', async () => {
@@ -76,12 +78,18 @@ const motif = (graine, n) => withSeed(graine, () => Array.from({ length: n }, ()
 }))
 // La première graine de 1 à 64 dont le motif vérifie pred (cherchée ici, notée dans le test qui s'en sert).
 const grainePour = (pred, n) => { for (let s = 1; s <= 64; s++) if (pred(motif(s, n))) return s; return null }
-// Une façade de quatre fenêtres (deux colonnes, deux rangées, comme building pour 4 × 6 m), face +Z.
-const PETITE = [4, 6, 4, 0, 0, { faces: [1] }]
-// Positions des fenêtres d'une façade, dans l'ordre du tirage (faces, rangées, colonnes), d'après building.
+// Une façade de quatre fenêtres (deux colonnes, deux rangées, comme building pour 4 × 8 m), face +Z. 8 m et non les
+// 6 m du plan : à 6 m, building force une seconde rangée à 1,3 m de la première (fenêtres de 1,4 m qui se chevauchent),
+// fenetres n'en pose qu'une (relecture de 3b.3, ci-dessous).
+const PETITE = [4, 8, 4, 0, 0, { faces: [1] }]
+// Le pas le plus serré entre deux rangées : la fenêtre de 1,4 m et une bande de 20 cm où tient le linteau de 8 cm.
+const PAS_MIN = 1.6
+// Positions des fenêtres d'une façade, dans l'ordre du tirage (faces, rangées, colonnes), d'après building : ses
+// rangées (deux au moins), tant que leur pas tient PAS_MIN.
 function positions(w, h, d, x, z, { faces = [1, -1], premierEtage = 2.6 } = {}) {
-  const cols = Math.max(2, Math.floor(w / 2.4)), rows = Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6))
-  const pas = (h - (premierEtage + 0.8)) / rows, out = []
+  const place = h - (premierEtage + 0.8), cols = Math.max(2, Math.floor(w / 2.4))
+  const rows = Math.min(Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6)), Math.floor(place / PAS_MIN + 1e-9))
+  const pas = place / rows, out = []
   for (const side of faces) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     out.push([x - w / 2 + (c + 0.5) * (w / cols), premierEtage + r * pas, z + side * d / 2])
   }
@@ -233,9 +241,77 @@ function casFacesEtage(p) {
   p.clear()
 }
 
+// Relecture de 3b.3 (remarques mineures). Une façade trop basse pour son premier étage : building forçait deux rangées,
+// au pas minuscule ou négatif (premier étage à 4,6 m sur 6 m de haut : deux rangées à 0,3 m l'une de l'autre ; premier
+// étage au-dessus du toit : des fenêtres qui descendent sous lui). Une erreur qui nomme la façade, avant de rien créer,
+// quand il n'y a pas la place d'une rangée entière (PAS_MIN, du premier étage à 0,8 m sous le toit : building).
+function casFacadeTropBasse(p) {
+  p.clear()
+  for (const [args, message] of [
+    [[4, 6, 4, 0, 0, { premierEtage: 4.6 }], /façade de 4 × 6 m en \(0 ; 0\).*premier étage à 4\.6 m.*7 m/],
+    [[4, 4, 4, 3, -26.5, { premierEtage: 4.6 }], /façade de 4 × 4 m en \(3 ; -26\.5\).*premier étage à 4\.6 m/],
+    [[4, 4.99, 4, 0, 0, { faces: [1] }], /façade de 4 × 4\.99 m en \(0 ; 0\).*premier étage à 2\.6 m.*5 m/],
+  ]) {
+    const avant = scene.children.length
+    expect(() => p.fenetres(...args), JSON.stringify(args)).toThrow(message)
+    expect(scene.children.length, JSON.stringify(args)).toBe(avant)
+  }
+  // Juste assez haute : une rangée, au premier étage.
+  const r = withSeed(3, () => p.fenetres(4, 5, 4, 0, 0, { faces: [1] }))
+  const toutes = [r.allumees, r.eteintes].filter(Boolean).flatMap(m => quads(m.geometry))
+  expect(toutes).toHaveLength(2)
+  for (const [, y] of toutes) expect(y).toBeCloseTo(2.6, 6)
+  p.clear()
+}
+// Les rangées d'une façade basse ne se chevauchent jamais : deux rangées sont à PAS_MIN l'une de l'autre au moins (le
+// linteau d'une fenêtre, de 0,74 à 0,82 m au-dessus de son milieu, sous la fenêtre du dessus, qui commence à 0,9 m), la
+// première au premier étage, la dernière sous le toit. Ce sont celles de building tant que son pas tient PAS_MIN :
+// immeuble ne diffère de building que là où building fait chevaucher ses rangées.
+function casRangees(p) {
+  p.clear()
+  for (const y0 of [2.6, 4.6, 5.1]) for (let k = 0; k <= 96; k++) {
+    const h = Math.round((y0 + 2.4 + k / 10) * 100) / 100, ctx = `premier étage à ${y0} m, façade de ${h} m`
+    const r = withSeed(3, () => p.fenetres(4, h, 4, 0, 0, { faces: [1], premierEtage: y0 }))
+    const parRangee = new Map([r.allumees, r.eteintes].filter(Boolean).flatMap(m => quads(m.geometry)).map(([, y]) => [y.toFixed(4), y]))
+    const ys = [...parRangee.values()].sort((a, b) => a - b)
+    expect(ys.length, ctx).toBeGreaterThanOrEqual(1)
+    expect(ys[0], ctx).toBeCloseTo(y0, 6)
+    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1], ctx).toBeGreaterThanOrEqual(PAS_MIN - 1e-6)
+    expect(ys.at(-1) + 0.7, ctx).toBeLessThanOrEqual(h - 0.1 + 1e-6)
+    const rowsB = Math.max(2, Math.floor((h - (y0 - 0.1)) / 2.6)), pasB = (h - (y0 + 0.8)) / rowsB
+    if (pasB >= PAS_MIN) {
+      expect(ys, ctx).toHaveLength(rowsB)
+      ys.forEach((y, i) => expect(y, ctx).toBeCloseTo(y0 + i * pasB, 6))
+    }
+    p.clear()
+  }
+}
+// Les linteaux partent du mur et passent 5 cm devant le plan de leurs fenêtres, quel que soit decalage : 10 cm de
+// profondeur comme building jusqu'à 5 cm de décalage, plus quand une carte avance ses fenêtres (sinon le linteau reste
+// collé au mur, derrière le plan de sa fenêtre).
+function casLinteauxDecalage(p) {
+  p.clear()
+  for (const decalage of [0.02, 0.05, 0.15, 0.3]) {
+    const r = withSeed(5, () => p.fenetres(10, 14, 10, 0, 0, { decalage }))
+    const zs = r.linteaux.geometry.attributes.position.array.filter((_, i) => i % 3 === 2)
+    const fenetres = [r.allumees, r.eteintes].filter(Boolean).flatMap(m => quads(m.geometry))
+    for (const side of [1, -1]) {
+      const deCeCote = [...zs].filter(v => Math.sign(v) === side).map(Math.abs)
+      expect(deCeCote.length, `décalage ${decalage}, face ${side}`).toBeGreaterThan(0)
+      expect(Math.min(...deCeCote), `décalage ${decalage}, face ${side} : contre le mur`).toBeCloseTo(5, 6)
+      expect(Math.max(...deCeCote), `décalage ${decalage}, face ${side} : 5 cm devant les fenêtres`).toBeCloseTo(5 + Math.max(0.1, decalage + 0.05), 6)
+      for (const [, , fz] of fenetres.filter(([, , fz]) => Math.sign(fz) === side)) expect(Math.abs(fz)).toBeCloseTo(5 + decalage, 6)
+    }
+    p.clear()
+  }
+}
+
 describe('fenetres : les fenêtres d\'une façade, fusionnées', () => {
   it('le motif est tiré d\'un trait à l\'entrée, comme building (45 % allumées, un linteau sur deux)', () => casMotif(prims))
   it('faces [-1] et premier étage à 4,6 m : rien sur la face +Z, rien sous 4,6 m', () => casFacesEtage(prims))
+  it('une façade trop basse pour son premier étage : une erreur qui la nomme, rien de créé', () => casFacadeTropBasse(prims))
+  it('rangées jamais chevauchées (1,6 m au moins), celles de building tant que son pas tient', () => casRangees(prims))
+  it('linteaux du mur jusqu\'à 5 cm devant leurs fenêtres, quel que soit le décalage', () => casLinteauxDecalage(prims))
 })
 
 // ─── Immeuble ────────────────────────────────────────────────────────
@@ -507,6 +583,11 @@ describe('témoins rejoués', () => {
     surPrims('les fenêtres à 2 cm de la façade (celles de building)', ['decalage = 0.05', 'decalage = 0.02'], casImmeubleFenetres),
     surPrims('les faces ignorées', ['for (const side of faces) for (let r = 0', 'for (const side of [1, -1]) for (let r = 0'], casFacesEtage),
     surPrims('le premier étage ignoré', ['const y0 = premierEtage', 'const y0 = 2.6'], casFacesEtage),
+    surPrims('la façade trop basse acceptée', ['if (!(place >= PAS_MIN - 1e-9)) throw', 'if (false) throw'], casFacadeTropBasse),
+    surPrims('les rangées de building, deux au moins, au pas minuscule', [
+      'const rows = Math.min(Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6)), Math.floor(place / PAS_MIN + 1e-9))',
+      'const rows = Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6))'], casRangees),
+    surPrims('les linteaux collés au mur, quel que soit le décalage', ['const prof = Math.max(0.1, decalage + 0.05)', 'const prof = 0.1'], casLinteauxDecalage),
     surPrims('le tirage mêlé à la création des géométries', ['const tirage = trace.map(f => tirer(f))', 'const tirage = trace.map(f => { new THREE.BufferGeometry(); return tirer(f) })'], casMotif),
     surPrims('la lampe en décroissance 1', ['new THREE.PointLight(couleur, candelas, portee)', 'new THREE.PointLight(couleur, candelas, portee, 1)'], casLampe),
     surPrims('le panneau rendu solide', ['return add(traversable(m))', 'return add(solide(m))'], casPanneau),

@@ -346,14 +346,22 @@ function maillageFusionne(geos, nom, materiau) {
 // Les fenêtres d'une façade, comme building() : colonnes de 2,4 m, rangées de 2,6 m à partir du premier étage, fenêtres
 // de 1 × 1,4 m, 45 % allumées, un linteau au-dessus d'une allumée sur deux. Fusionnées : un maillage pour les allumées,
 // un pour les éteintes (jamais solides : la balle traverse ce qui brille de lui-même), un pour les linteaux (solides, en
-// pierre). faces : 1 = la face +Z, -1 = la face −Z ; premierEtage : la hauteur de la première rangée (2,6 m comme
-// building ; plus haut au-dessus d'une boutique) ; decalage : l'écart des fenêtres au mur (building : 2 cm) ;
-// couleurLinteaux : immeuble passe celle de building, la façade assombrie. Rend { allumees, eteintes, linteaux }, chacun
-// un maillage ou null.
+// pierre). faces : 1 = la face +Z, -1 = la face −Z ; premierEtage : le milieu de la première rangée (2,6 m comme
+// building ; plus haut au-dessus d'une boutique) ; decalage : l'écart des fenêtres au mur (building : 2 cm), les linteaux
+// allant du mur à 5 cm devant elles ; couleurLinteaux : immeuble passe celle de building, la façade assombrie. Rend
+// { allumees, eteintes, linteaux }, chacun un maillage ou null.
+// Les rangées sont celles de building (deux au moins) tant que leur pas tient PAS_MIN ; une de moins sinon : sur une
+// façade basse, building en force deux qui se chevauchent (1,3 m de pas pour 6 m de haut). Une façade qui n'a pas la
+// place d'une rangée entière, du premier étage à 0,8 m sous le toit, est une erreur qui la nomme, avant de rien créer.
+const PAS_MIN = 1.6   // la fenêtre de 1,4 m et une bande de 20 cm, où tient le linteau de 8 cm (de 0,74 à 0,82 m au-dessus)
 export function fenetres(w, h, d, x, z, { faces = [1, -1], premierEtage = 2.6, decalage = 0.05, couleurLinteaux = 0x3c3a3e } = {}) {
+  const place = h - (premierEtage + 0.8)
+  if (!(place >= PAS_MIN - 1e-9)) throw new Error(`fenetres de la façade de ${w} × ${h} m en (${x} ; ${z}) : trop basse pour son ` +
+    `premier étage à ${premierEtage} m (${Math.round((premierEtage + 0.8 + PAS_MIN) * 100) / 100} m de haut au moins)`)
   const cols = Math.max(2, Math.floor(w / 2.4))
-  const rows = Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6))
-  const y0 = premierEtage, pas = (h - (premierEtage + 0.8)) / rows
+  const rows = Math.min(Math.max(2, Math.floor((h - (premierEtage - 0.1)) / 2.6)), Math.floor(place / PAS_MIN + 1e-9))
+  const y0 = premierEtage, pas = place / rows
+  const prof = Math.max(0.1, decalage + 0.05)   // les linteaux : du mur à 5 cm devant le plan des fenêtres (building : 10 cm)
   const trace = []
   for (const side of faces) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     trace.push({ side, x: x - w / 2 + (c + 0.5) * (w / cols), y: y0 + r * pas })
@@ -372,7 +380,7 @@ export function fenetres(w, h, d, x, z, { faces = [1, -1], premierEtage = 2.6, d
     carreau.translate(f.x, f.y, z + f.side * (d / 2 + decalage))
     if (f.allumee) allumees.push(carreau)
     else eteintes.push(carreau)
-    if (f.linteau) linteaux.push(new THREE.BoxGeometry(1.2, 0.08, 0.1).translate(f.x, f.y + 0.78, z + f.side * (d / 2 + 0.05)))
+    if (f.linteau) linteaux.push(new THREE.BoxGeometry(1.2, 0.08, prof).translate(f.x, f.y + 0.78, z + f.side * (d / 2 + prof / 2)))
   }
   const out = {
     allumees: maillageFusionne(allumees, 'fenetres', () => new THREE.MeshBasicMaterial({ color: 0xffdd88 })),
