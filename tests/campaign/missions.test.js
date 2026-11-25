@@ -57,8 +57,8 @@ const FORMES = {
 }
 // Les groupes d'ancres nommées d'une carte, et la sorte de leurs ancres. places, sorties et abris sont dans chaque carte
 // (vides au besoin) ; zones (tâche 3b.4 du lot 3 : la zone d'une cible, d'un garde ou des civils) est facultatif, dans
-// les seules cartes dont les missions en citent une.
-const GROUPES = { sorties: 'sortie', abris: 'abri', places: 'place', zones: 'zone' }
+// les seules cartes dont les missions en citent une ; points (tâche 3b.6 : le point d'appel d'une routine) aussi.
+const GROUPES = { sorties: 'sortie', abris: 'abri', places: 'place', zones: 'zone', points: 'point' }
 const GROUPES_OBLIGATOIRES = ['places', 'sorties', 'abris']
 const AVEC_ARTICLE = { point: 'un point', zone: 'une zone', place: 'une place', sortie: 'une sortie', abri: 'un abri', route: 'une route' }
 
@@ -168,14 +168,32 @@ function defautsDeForme(m) {
   // longueur de nombre, chacune avec sa zone au besoin), la zone des civils ; tous facultatifs.
   const facultatif = v => v === undefined || nom(v)
   const objet = v => !!v && typeof v === 'object' && !Array.isArray(v)
+  // Tâche 3b.6 : la routine, un objet. { type: 'telephone' } (rien d'autre) ; { type: 'appel', point } (une ancre du groupe
+  // points), sur une cible qui a sa zone (l'allée où elle marche) ; { type: 'suiveur', meneur, decalage } (decalage : deux
+  // nombres finis ; meneur, relu à part plus bas, sous son propre champ). Une entrée de garde : le suiveur seulement.
+  const decalage = d => Array.isArray(d) && d.length === 2 && d.every(fini)
+  const suiveur = r => r.type === 'suiveur' && Object.keys(r).sort().join() === 'decalage,meneur,type' && decalage(r.decalage)
+  const routineDeCible = x => x.routine === undefined || (objet(x.routine) && (
+    x.routine.type === 'telephone' ? Object.keys(x.routine).join() === 'type'
+      : x.routine.type === 'appel' ? Object.keys(x.routine).sort().join() === 'point,type' && nom(x.routine.point) && nom(x.zone)
+        : suiveur(x.routine)))
   exige(Array.isArray(c.cibles) && c.cibles.length > 0 && c.cibles.every(x => !!x && typeof x === 'object' &&
     nom(x.modele) && typeof x.femme === 'boolean' && teinte(x.teinte) && parMaillage(x.teinteMaillage) &&
-    facultatif(x.place) && (x.routine === undefined || x.routine === 'telephone') && facultatif(x.prenom) &&
+    facultatif(x.place) && routineDeCible(x) && facultatif(x.prenom) &&
     facultatif(x.zone)), 'casting.cibles')
   const g = c.gardes || {}
   exige(Number.isInteger(g.nombre) && g.nombre >= 0 && (g.modele === undefined || nom(g.modele)) && teinte(g.teinte) &&
     (g.entrees === undefined || (Array.isArray(g.entrees) && g.entrees.length === g.nombre &&
-      g.entrees.every(e => objet(e) && facultatif(e.zone)))), 'casting.gardes')
+      g.entrees.every(e => objet(e) && facultatif(e.zone) && (e.routine === undefined || (objet(e.routine) && suiveur(e.routine)))))),
+  'casting.gardes')
+  // Le meneur d'un suiveur : une cible posée avant lui (pour une cible : d'indice plus petit que le sien ; pour un garde :
+  // une cible de la mission, toutes posées avant les gardes), relevé sous son champ
+  const cibles = Array.isArray(c.cibles) ? c.cibles : []
+  const meneurValide = (r, borne) => !(objet(r) && r.type === 'suiveur') || (Number.isInteger(r.meneur) && r.meneur >= 0 && r.meneur < borne)
+  cibles.forEach((x, i) => { if (objet(x) && !meneurValide(x.routine, i)) out.push(`casting.cibles[${i}].routine.meneur`) })
+  if (Array.isArray(g.entrees)) {
+    g.entrees.forEach((e, i) => { if (objet(e) && !meneurValide(e.routine, cibles.length)) out.push(`casting.gardes.entrees[${i}].routine.meneur`) })
+  }
   const civ = c.civils || {}, n = civ.nombre
   exige((Number.isInteger(n) ? n >= 0 : Array.isArray(n) && n.length === 2 && n.every(Number.isInteger) && n[0] >= 0 &&
     n[0] <= n[1]) && (civ.exclure === undefined || (Array.isArray(civ.exclure) && civ.exclure.every(nom))) &&
@@ -232,6 +250,47 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     expect(defautsDeForme({ ...MISSIONS[2], zoom: { depart: 0.5, min: 0.5, max: 6 } })).toEqual(['zoom'])
     expect(defautsDeForme({ ...MISSIONS[5], casting: { ...MISSIONS[5].casting, cibles: [{ ...MISSIONS[5].casting.cibles[0], routine: 'danse' }] } }))
       .toEqual(['casting.cibles'])
+  })
+
+  // Témoins des routines (tâche 3b.6) : chaque routine hors de sa forme est relevée, seule, sous son champ. Markov (M1)
+  // est la cible 0 ; c0, son entrée.
+  const C1 = MISSIONS[0].casting, c0 = C1.cibles[0]
+  const SUIT = { type: 'suiveur', meneur: 0, decalage: [1.2, 0] }
+  it.each([
+    ['la routine en chaîne (la forme d\'avant la tâche)', { cibles: [{ ...c0, routine: 'telephone' }] }, 'casting.cibles'],
+    ['une routine d\'un type inconnu', { cibles: [{ ...c0, routine: { type: 'danse' } }] }, 'casting.cibles'],
+    ['un téléphone qui porte un point', { cibles: [{ ...c0, routine: { type: 'telephone', point: 'appel' } }] }, 'casting.cibles'],
+    ['un appel sans point', { cibles: [{ ...c0, zone: 'allee', routine: { type: 'appel' } }] }, 'casting.cibles'],
+    ['un appel sans zone sur sa cible', { cibles: [{ ...c0, routine: { type: 'appel', point: 'appel' } }] }, 'casting.cibles'],
+    ['un suiveur au décalage d\'un seul nombre', { cibles: [c0, { ...c0, routine: { ...SUIT, decalage: [1.2] } }] }, 'casting.cibles'],
+    ['un suiveur au décalage non fini', { cibles: [c0, { ...c0, routine: { ...SUIT, decalage: [NaN, 0] } }] }, 'casting.cibles'],
+    ['un suiveur sans décalage', { cibles: [c0, { ...c0, routine: { type: 'suiveur', meneur: 0 } }] }, 'casting.cibles'],
+    ['un suiveur qui se suit lui-même', { cibles: [c0, { ...c0, routine: { ...SUIT, meneur: 1 } }] }, 'casting.cibles[1].routine.meneur'],
+    ['un suiveur dont le meneur vient après lui', { cibles: [{ ...c0, routine: SUIT }, c0] }, 'casting.cibles[0].routine.meneur'],
+    ['un meneur nommé au lieu de son indice', { cibles: [c0, { ...c0, routine: { ...SUIT, meneur: 'Luc' } }] }, 'casting.cibles[1].routine.meneur'],
+    ['un meneur négatif', { cibles: [c0, { ...c0, routine: { ...SUIT, meneur: -1 } }] }, 'casting.cibles[1].routine.meneur'],
+    ['un garde à l\'appel (une entrée : le suiveur seulement)', { gardes: { nombre: 1, entrees: [{ routine: { type: 'appel', point: 'appel' } }] } }, 'casting.gardes'],
+    ['un garde suiveur au décalage faux', { gardes: { nombre: 1, entrees: [{ routine: { ...SUIT, decalage: 'derriere' } }] } }, 'casting.gardes'],
+    ['une routine de garde qui n\'est pas un objet', { gardes: { nombre: 1, entrees: [{ routine: 'suiveur' }] } }, 'casting.gardes'],
+    ['un garde dont le meneur n\'est pas une cible', { gardes: { nombre: 1, entrees: [{ routine: { ...SUIT, meneur: 1 } }] } },
+      'casting.gardes.entrees[0].routine.meneur'],
+  ])('témoin des routines : %s : relevé', (_, casting, attendu) => {
+    expect(defautsDeForme({ ...MISSIONS[0], casting: { ...C1, ...casting } })).toEqual([attendu])
+  })
+
+  // Les routines telles que 3b.8 (M1 : Markov à l'appel, son garde suiveur) et 3b.10 (M2 : Marc suiveur de Luc) les
+  // posent sont acceptées ; le téléphone du commanditaire de M6 aussi (ses données, plus haut).
+  it('les routines de M1 et de M2, telles que 3b.8 et 3b.10 les poseront, sont acceptées', () => {
+    expect(defautsDeForme({ ...MISSIONS[0], casting: { ...C1,
+      cibles: [{ ...c0, prenom: 'Markov', zone: 'allee', routine: { type: 'appel', point: 'appel' } }],
+      gardes: { nombre: 1, entrees: [{ routine: { type: 'suiveur', meneur: 0, decalage: [0, -1.8] } }] },
+    } })).toEqual([])
+    const c2 = MISSIONS[1].casting
+    expect(defautsDeForme({ ...MISSIONS[1], casting: { ...c2,
+      cibles: [{ ...c2.cibles[0], prenom: 'Luc' }, { ...c2.cibles[1], prenom: 'Marc', routine: { type: 'suiveur', meneur: 0, decalage: [1.2, 0] } }],
+      gardes: { nombre: 2, entrees: [{ routine: { type: 'suiveur', meneur: 1, decalage: [0, -2] } }, { zone: 'trottoir' }] },
+    } })).toEqual([])
+    expect(MISSIONS[5].casting.cibles[0].routine).toEqual({ type: 'telephone' })
   })
 
   // Témoins des règles (tâche A8) : chaque champ hors de sa forme est relevé, seul.
@@ -330,6 +389,7 @@ describe('les cartes ne disent que leur décor : sol, écho, pluie et ancres nom
       for (const g of GROUPES_OBLIGATOIRES) expect(typeof info.ancres[g], g).toBe('object')
       // zones est facultatif (aucune carte du socle n'en a) : s'il est là, c'est un groupe
       if (info.ancres.zones !== undefined) expect(typeof info.ancres.zones, 'zones').toBe('object')
+      if (info.ancres.points !== undefined) expect(typeof info.ancres.points, 'points').toBe('object')
     })
 
     it(`M${i + 1} : chaque ancre a la forme d'une sorte connue`, () => {
@@ -399,11 +459,12 @@ describe('ancresCitees et resoudreAncres', () => {
       etal: { minX: 0, maxX: 2, minZ: -1, maxZ: 1 }, trottoir: { minX: -3, maxX: -2, minZ: 0, maxZ: 4 },
       foule: { minX: 2, maxX: 6, minZ: 2, maxZ: 6 }, reserve: { minX: 8, maxX: 7, minZ: 7, maxZ: 8 },
     },
+    points: { appel: [1, 0, 0.5], cabine: [3, 0, 3], boite: { x: 1, z: 2 } },
   }
   const mission = {
     numero: 7, poste: { oeil: 'oeil', regard: 'regard' }, zone: 'zone',
     casting: {
-      cibles: [{ place: 'banc' }, { zone: 'etal' }, { place: 'chaise' }],
+      cibles: [{ place: 'banc' }, { zone: 'etal', routine: { type: 'appel', point: 'appel' } }, { place: 'chaise' }],
       gardes: { nombre: 2, entrees: [{}, { zone: 'trottoir' }] },
       civils: { zone: 'foule' },
     },
@@ -425,6 +486,7 @@ describe('ancresCitees et resoudreAncres', () => {
       { champ: 'zone', sorte: 'zone', nom: 'zone' },
       { champ: 'casting.cibles[0].place', sorte: 'place', groupe: 'places', nom: 'banc' },
       { champ: 'casting.cibles[1].zone', sorte: 'zone', groupe: 'zones', nom: 'etal' },
+      { champ: 'casting.cibles[1].routine.point', sorte: 'point', groupe: 'points', nom: 'appel' },
       { champ: 'casting.cibles[2].place', sorte: 'place', groupe: 'places', nom: 'chaise' },
       { champ: 'casting.gardes.entrees[1].zone', sorte: 'zone', groupe: 'zones', nom: 'trottoir' },
       { champ: 'casting.civils.zone', sorte: 'zone', groupe: 'zones', nom: 'foule' },
@@ -441,6 +503,7 @@ describe('ancresCitees et resoudreAncres', () => {
       places: { banc: ancres.places.banc, chaise: ancres.places.chaise },
       sorties: { ruelle: ancres.sorties.ruelle }, abris: { igloo: ancres.abris.igloo },
       zones: { etal: ancres.zones.etal, trottoir: ancres.zones.trottoir, foule: ancres.zones.foule },
+      points: { appel: ancres.points.appel },
       cadenas: [0, 1, 2], route: ancres.route,
     })
     const l = resoudreAncres({ ...mission, poste: { oeil: 'autreOeil', regard: 'regard' } }, ancres)
@@ -451,7 +514,7 @@ describe('ancresCitees et resoudreAncres', () => {
     const simple = { numero: 7, poste: { oeil: 'oeil', regard: null }, zone: 'zone', casting: { cibles: [{}] }, sorties: [], abris: [] }
     expect(ancresCitees(simple).map(c => c.champ)).toEqual(['poste.oeil', 'zone'])
     expect(resoudreAncres(simple, ancres)).toEqual({ oeil: [1, 2, 3], regard: null, zone: ancres.zone, places: {}, sorties: {},
-      abris: {}, zones: {}, cadenas: null, route: null })
+      abris: {}, zones: {}, points: {}, cadenas: null, route: null })
   })
 
   // Témoins du contrat : chaque défaut est refusé, avec la mission, le champ et l'ancre en cause.
@@ -475,6 +538,13 @@ describe('ancresCitees et resoudreAncres', () => {
       /M7 : casting\.cibles\[0\]\.zone : l'ancre « reserve » n'a pas la forme d'une zone/],
     ['une place au cap qui n\'est pas un nombre fini', { casting: { cibles: [{ place: 'tabouret' }] } },
       /M7 : casting\.cibles\[0\]\.place : l'ancre « tabouret » n'a pas la forme d'une place/],
+    // Tâche 3b.6 : le point d'appel d'une routine, dans le groupe points
+    ['un point d\'appel absent', { casting: { cibles: [{ zone: 'etal', routine: { type: 'appel', point: 'kiosque' } }] } },
+      /M7 : casting\.cibles\[0\]\.routine\.point : l'ancre « kiosque » manque/],
+    ['un point pris à la racine plutôt que dans points', { casting: { cibles: [{ zone: 'etal', routine: { type: 'appel', point: 'regard' } }] } },
+      /M7 : casting\.cibles\[0\]\.routine\.point : l'ancre « regard » manque/],
+    ['un point d\'appel qui n\'a pas la forme d\'un point', { casting: { cibles: [{ zone: 'etal', routine: { type: 'appel', point: 'boite' } }] } },
+      /M7 : casting\.cibles\[0\]\.routine\.point : l'ancre « boite » n'a pas la forme d'un point/],
   ])('%s : erreur', (_, mutation, message) => {
     expect(() => resoudreAncres({ ...mission, ...mutation }, ancres)).toThrow(message)
   })

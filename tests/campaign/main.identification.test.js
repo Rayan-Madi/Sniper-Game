@@ -18,6 +18,9 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // cibles y sont passés (commun.marqueurs, la mission étant m.marqueurs dans mountLevel) : leurs témoins retirent la
 // pièce d'une copie d'apparitions.js exécutée telle quelle (tests/campaign/moduleModifie.js), à la place du vrai module.
 // Témoin de l'adaptation : la portée d'avant la tâche sur le main.js de la tâche, vue rouge (ReferenceError).
+// Depuis la tâche 3b.6, creerRoutine (src/campaign/routines.js) entre aussi dans la portée, le vrai module : mountLevel
+// crée la routine de chaque cible qui en a une avant elle (le téléphone du commanditaire de M6). Témoin : la portée de
+// 3b.5 sur le main.js de 3b.6, vue rouge sur M6 (ReferenceError: creerRoutine is not defined).
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -36,6 +39,7 @@ const { withSeed } = await import('../../src/gfx/memtest.js')
 const { presetFor } = await import('../../src/gfx/quality.js')
 const { MISSIONS, missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../../src/campaign/missions/index.js')
 const APPARITIONS = await import('../../src/campaign/apparitions.js')
+const { creerRoutine } = await import('../../src/campaign/routines.js')
 const { moduleModifie } = await import('./moduleModifie.js')
 
 const CARTES = MAP_BUILDERS.map((build, i) => withSeed(1000 + i, build))
@@ -65,7 +69,7 @@ function monteur(source = MAIN_SRC, apparitions = APPARITIONS) {
     setZoom: () => {}, setZero: () => {}, recoil: { reset() {} }, recoilOffset: null,
     mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
-    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles,
+    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles, creerRoutine,
   }, source)
 }
 

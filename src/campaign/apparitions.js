@@ -11,6 +11,12 @@
 // Une cible posée à une place (lieux.places) ne tire rien : sa position, son assise, son pas debout et son cap viennent
 // de la place. Une zone ou une place que les lieux n'ont pas est une erreur qui la nomme.
 //
+// La routine d'une cible ou d'un garde (tâche 3b.6 ; src/campaign/routines.js), que mountLevel crée avant le PNJ, arrive
+// en cinquième paramètre : un PNJ dont la routine a un point de départ (point0 : le suiveur, à sa place auprès de son
+// meneur) y apparaît, sans tirage ; sinon (l'appel) il apparaît comme sans routine. Son cap de départ est celui de sa
+// routine (cap0) : le suiveur tourné comme son meneur, la cible à l'appel vers son point d'appel. Une cible à l'appel a
+// son téléphone dans la poche (telephone: 'poche', créé avec la mission et sorti à chaque appel).
+//
 // commun : ce que mountLevel donne à toutes les apparitions d'une mission, { random (Math.random dans le jeu, à graine
 // dans les captures et le memtest), obstacles (getObstacles() de src/maps/index.js), groundY, allure, sideFlee (la
 // fuite latérale de la mission), marqueurs, civilColors }.
@@ -75,10 +81,13 @@ function apparition(nomZone, lieux, commun) {
 
 // La cible i de la mission (c : casting.cibles[i]) : posée à sa place (le canapé du commanditaire de M6), sans tirage,
 // sinon tirée dans sa zone. mountLevel pose ensuite npc.cibleId = i.
-export function optionsDeCible(c, i, lieux, commun) {
+export function optionsDeCible(c, i, lieux, commun, routine = null) {
   const place = placeDe(c.place, lieux)
-  const telephone = c.routine === 'telephone'
-  const { x, z, bounds } = place ? { x: place.x, z: place.z, bounds: zoneDe(c.zone, lieux) } : apparition(c.zone, lieux, commun)
+  const auTelephone = c.routine?.type === 'telephone'
+  // Où elle apparaît : au point de départ de sa routine (un suiveur auprès de son meneur), sans tirage ; sinon à sa place ;
+  // sinon tirée dans sa zone
+  const pose = routine?.point0 ? { x: routine.point0[0], z: routine.point0[1] } : place
+  const { x, z, bounds } = pose ? { x: pose.x, z: pose.z, bounds: zoneDe(c.zone, lieux) } : apparition(c.zone, lieux, commun)
   return {
     isTarget: true,
     color: 0xcc4422,
@@ -88,11 +97,12 @@ export function optionsDeCible(c, i, lieux, commun) {
     bounds,
     fleeSideways: commun.sideFlee,
     hideMarker: !commun.marqueurs,
-    lockState: telephone ? 'phone' : null,   // au téléphone, il reste à sa place (sinon, l'état de départ est la marche)
-    telephone,   // le téléphone à l'oreille droite (src/gfx/phonePose.js, tâche 3b.5)
+    lockState: auTelephone ? 'phone' : null,   // au téléphone, il reste à sa place (sinon, l'état de départ est la marche)
+    // le téléphone à l'oreille droite (src/gfx/phonePose.js, tâche 3b.5) ; dans la poche pour l'appel (tâche 3b.6)
+    telephone: auTelephone ? true : routine?.type === 'appel' ? 'poche' : false,
     standUp: place ? place.debout : null,   // en fuite, il se lève devant le canapé (src/maps/m6-fete.js)
     assise: place?.assise ?? null,   // assis (la pose "Talk" est assise) : il se démarque des danseurs
-    cap: place?.cap ?? 0,
+    cap: routine ? routine.cap0(x, z) : place?.cap ?? 0,
     // Son visage (spec du lot 3, §2 d) : le modèle de son portrait, cherché dans tous les pools, sans tirage ni
     // retombée (une erreur si la mission cite un modèle que le jeu n'a pas), sans teinte sauf mention
     casting: { model: c.modele, strict: true, teinte: c.teinte ?? 0xffffff, teinteMaillage: c.teinteMaillage },
@@ -104,9 +114,12 @@ export function optionsDeCible(c, i, lieux, commun) {
 
 // Le garde i (gardes : casting.gardes entier ; son entrée : gardes.entrees?.[i]). Le modèle de la mission s'il y en a un
 // (M4, mafia_boss : Halder a celui du pool des gardes), pour tous les gardes, sinon un modèle tiré dans le pool des
-// gardes.
-export function optionsDeGarde(gardes, i, lieux, commun) {
-  const { x, z, bounds } = apparition(gardes.entrees?.[i]?.zone, lieux, commun)
+// gardes. Sa routine (tâche 3b.6 : le suiveur d'une cible, le garde du corps de M1) le pose à son point de départ, sans
+// tirage, tourné comme elle le dit.
+export function optionsDeGarde(gardes, i, lieux, commun, routine = null) {
+  const p0 = routine?.point0
+  const { x, z, bounds } = p0 ? { x: p0[0], z: p0[1], bounds: zoneDe(gardes.entrees?.[i]?.zone, lieux) }
+    : apparition(gardes.entrees?.[i]?.zone, lieux, commun)
   return {
     isGuard: true,
     color: 0x334433,
@@ -115,6 +128,7 @@ export function optionsDeGarde(gardes, i, lieux, commun) {
     allure: commun.allure,
     bounds,
     fleeSideways: commun.sideFlee,
+    cap: routine ? routine.cap0(x, z) : 0,
     casting: gardes.modele ? { model: gardes.modele, strict: true, teinte: gardes.teinte ?? 0xffffff } : null,
   }
 }

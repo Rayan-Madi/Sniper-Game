@@ -6,6 +6,7 @@ import { disposeObject } from './gfx/dispose.js'
 import { npcCastsShadow } from './gfx/quality.js'
 import { zonesFromSkeleton, zonesFromProcedural } from './shot/hitzones.js'
 import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran } from './gfx/phonePose.js'
+import { APPEL } from './shot/tuning.js'
 
 // Ombre des personnages (préréglage graphique, spec du lot 1 §4.3) : 'tous', 'cibles-gardes' ou 'aucun'. main.js le pose
 // (applyQuality) avant de monter une mission ; il vaut pour les PNJ créés ensuite, applyShadows le reporte sur ceux
@@ -211,7 +212,10 @@ export class NPC {
   // mission par prepareLevel), que la routine d'appel sortira (3b.6). onPhone, qui faisait à la fois la pose assise et le
   // téléphone, est retiré : le passer est une erreur qui le nomme (un test d'une autre copie qui le passerait encore
   // échoue au lieu de mentir).
-  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null }) {
+  // routine (tâche 3b.6, src/campaign/routines.js) : l'objet de creerRoutine (suiveur, appel ; 3c y ajoute la navette et
+  // le poste fixe), qui mène sa place, son cap, son état, son clip et son téléphone à chaque image, tant qu'il ne réagit
+  // ni ne fuit (update) ; sans elle, rien ne change. Ni elle ni le téléphone ne tirent au hasard.
+  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null, routine = null }) {
     if (onPhone !== undefined) throw new Error('NPC : l\'option onPhone est retirée (assise et telephone)')
     this.groundY    = groundY
     this.isTarget   = isTarget
@@ -248,6 +252,7 @@ export class NPC {
     this._poidsTel = 0
     this._meneeTel = null
     this._osTel    = null
+    this._auTelephone = telephone === true   // décroché : la routine raccroche quand son appel finit (decrocher, raccrocher)
     if (telephone) this._prendreTelephone(telephone)
     this.mesh.position.set(x, assise ?? groundY, z)   // les pieds sur le sol de la carte, pas sous la dalle ; assis, à l'assise
     this.mesh.rotation.y = cap
@@ -273,6 +278,13 @@ export class NPC {
 
     this.speed        = isGuard ? (allure?.gardes || 0.4) : (allure?.cibles || 0.5)
     this.stateInterval = this._pickInterval()
+
+    // Routine (tâche 3b.6) : routineType reste après sa fin (__mission) ; vitesseRoutine, son pas du moment (m/s, la visée
+    // qui mène un PNJ le lit) ; evenements, ce qu'elle a signalé ('decroche'), que la boucle prend (prendreEvenements)
+    this.routine        = routine
+    this.routineType    = routine?.type ?? null
+    this.vitesseRoutine = 0
+    this.evenements     = []
   }
 
   _pickInterval() {
@@ -319,6 +331,25 @@ export class NPC {
       return
     }
 
+    // Routine (suiveur, appel ; 3c y ajoute navette et poste fixe) : tant que le PNJ ne réagit ni ne fuit, elle mène sa
+    // place, son cap, son clip et son téléphone ; ni changement d'état au hasard, ni marche libre (_move). La seule
+    // accroche des routines dans le PNJ.
+    if (this.routine && ![STATES.FLEE, STATES.REACT, STATES.ALERT].includes(this.state)) {
+      const r = this.routine.pas(dt, this.mesh.position)
+      if (r === null) this.suspendreRoutine()   // finie d'elle-même : le comportement d'avant reprend à cette image
+      else {
+        this.mesh.position.x = r.x; this.mesh.position.z = r.z; this.mesh.rotation.y = r.cap
+        this.state = r.etat === 'marche' ? STATES.WALK : r.clip === 'Look' ? STATES.SCRATCH : STATES.IDLE
+        if (r.etat === 'marche') this.walkDir.set(Math.sin(r.cap), 0, Math.cos(r.cap))
+        this.vitesseRoutine = r.vitesse; this.stateTimer = 0
+        if (r.telephone && !this._auTelephone) this.decrocher()
+        else if (!r.telephone && this._auTelephone) this.raccrocher()
+        if (r.evenement) this.evenements.push(r.evenement)
+        this._animerSelonEtat(dt)
+        return
+      }
+    }
+
     const reactDur  = 3
     const alertDur  = 4
 
@@ -329,7 +360,14 @@ export class NPC {
       this._changeState()
     }
 
-    // Le poids de la pose du téléphone, mené vers 0 ou 1 (_menerPoseTelephone), avant que le bras ne soit posé
+    this._animerSelonEtat(dt)
+    if (this._rising) this._rise(dt)
+    this._move(dt)
+  }
+
+  // L'animation de l'état du moment, avec ou sans routine : le poids de la pose du téléphone mené vers 0 ou 1
+  // (_menerPoseTelephone), puis le clip de l'état et le bras posé à l'oreille par-dessus, ou le modèle procédural.
+  _animerSelonEtat(dt) {
     this._avancerPoseTelephone(dt)
 
     // Modèle .glb : chaque état joue SON clip (Walk, Run, Talk, Dance, Crouch…)
@@ -347,8 +385,49 @@ export class NPC {
     } else {
       this._animate()
     }
-    if (this._rising) this._rise(dt)
-    this._move(dt)
+  }
+
+  // La routine arrêtée (la fuite, __placer de main.js, ou la routine finie d'elle-même) : le PNJ reprend son
+  // comportement d'avant ; routineType reste.
+  suspendreRoutine() {
+    this.routine = null
+    this.vitesseRoutine = 0
+  }
+
+  // Les événements de la routine depuis la dernière prise ('decroche'), que la boucle passe à la mission ; vidés.
+  prendreEvenements() {
+    const e = this.evenements
+    this.evenements = []
+    return e
+  }
+
+  // Décrocher : le téléphone sorti de la poche, l'écran allumé, le bras le porte à l'oreille en APPEL.poseS (la routine
+  // d'appel ; 3c en fait telephoner). Sans téléphone, il en prend un : à éviter en mission, ses matériaux se
+  // compileraient au premier rendu (une routine d'appel le donne d'office, créé caché avec la mission).
+  decrocher() {
+    if (!this.telephone) this._prendreTelephone('poche')
+    this._auTelephone = true
+    this.telephone.visible = true
+    allumerEcran(this.telephone, true)
+    this._menerPoseTelephone(1, APPEL.poseS)
+  }
+
+  // Raccrocher : l'écran éteint, le bras redescend en APPEL.poseS, puis le téléphone rangé. Il n'est plus verrouillé au
+  // téléphone (lockState nul : il peut marcher ensuite ; l'état phone, sans téléphone, jouerait le Wave) ; assis, il se
+  // lève devant son assise (_rise), comme en fuite.
+  raccrocher() {
+    this._auTelephone = false
+    this.lockState = null
+    if (this.state === STATES.PHONE) this.state = STATES.IDLE
+    if (this.telephone) {
+      allumerEcran(this.telephone, false)
+      if (this._telephoneALOreille()) this._menerPoseTelephone(0, APPEL.poseS, true)
+      else { this.telephone.visible = false; this._poidsTel = 0; this._meneeTel = null }
+    }
+    if (this.assis) {
+      this.assis = false
+      this._rising = { fromY: this.mesh.position.y, t: 0, k: 0 }
+    }
   }
 
   // Lever du canapé, au fil du fondu du clip assis vers la course (CLIP_FADE), à toute cadence : le groupe descend de
@@ -459,6 +538,9 @@ export class NPC {
 
   _changeState() {
     this.stateTimer    = 0
+    // Mené par une routine (après une réaction ou une alerte) : immobile, sans tirage ; la routine le reprend à l'image
+    // suivante
+    if (this.routine) { this.state = STATES.IDLE; return }
     this.stateInterval = this._pickInterval()
     // Cible verrouillée sur un comportement (ex: toujours au téléphone)
     if (this.lockState) { this.state = this.lockState; return }
@@ -516,12 +598,13 @@ export class NPC {
     this._capVersLaCible()
   }
 
-  // Ce que fait toute fuite : l'état, le téléphone lâché, et le personnage assis qui se lève : il quitte la pose assise
-  // (clip de course, update) et le canapé (_rise) (spec du lot 2, §3.7 ; avant, il glissait assis, 20 cm au-dessus du
-  // parquet).
+  // Ce que fait toute fuite : l'état, la routine suspendue (tâche 3b.6), le téléphone lâché, et le personnage assis qui
+  // se lève : il quitte la pose assise (clip de course, update) et le canapé (_rise) (spec du lot 2, §3.7 ; avant, il
+  // glissait assis, 20 cm au-dessus du parquet).
   _commencerFuite() {
     this.state      = STATES.FLEE
     this.stateTimer = 0
+    this.suspendreRoutine()
     this._lacherTelephone()
     if (this.assis) {
       this.assis = false

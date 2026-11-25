@@ -21,7 +21,7 @@ export default {
     // Le commanditaire, à identifier : aucune photo, un homme au modèle de la foule (gangster_man_02, décision 6 de la
     // spec du lot 3), au polo sombre, et à l'ombre des civils (sans marqueur). Son comportement le trahit : pendant que
     // tout le monde danse, il reste assis au téléphone, sur le canapé de gauche.
-    cibles: [{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, place: 'canape', routine: 'telephone', femme: false }],
+    cibles: [{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, place: 'canape', routine: { type: 'telephone' }, femme: false }],
     gardes: { nombre: 2 },
     civils: { nombre: 24, danse: true },   // foule très dense : un tir sur un innocent, et la mission échoue
   },

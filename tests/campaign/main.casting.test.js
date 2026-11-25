@@ -26,6 +26,12 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // (tests/campaign/moduleModifie.js), qui prend la place du vrai module dans la portée. Témoin de l'adaptation : la
 // portée d'avant la tâche sur le main.js de la tâche, vue rouge (ReferenceError: getObstacles is not defined : commun,
 // construit avant la première cible, lit getObstacles() en premier).
+// Depuis la tâche 3b.6, mountLevel crée la routine de chaque cible et de chaque garde qui en a une (creerRoutine,
+// src/campaign/routines.js), le vrai module dans la portée : le téléphone du commanditaire de M6, { type: 'telephone' },
+// y passe à chaque montage (creerRoutine le rend nul). Témoin de l'adaptation : la portée d'avant la tâche sur le main.js
+// de la tâche, vue rouge sur M6 (ReferenceError: creerRoutine is not defined). Un montage d'une mission à routines (M1,
+// Markov à l'appel et son garde suiveur, les ancres de 3b.8 ajoutées à sa carte) vérifie que chaque PNJ reçoit la sienne
+// (vu rouge sur le main.js de 3b.5, qui ne la crée pas).
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -44,6 +50,7 @@ const { withSeed } = await import('../../src/gfx/memtest.js')
 const { isShared } = await import('../../src/gfx/dispose.js')
 const { MISSIONS, missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../../src/campaign/missions/index.js')
 const APPARITIONS = await import('../../src/campaign/apparitions.js')
+const { creerRoutine, pointDuSuiveur } = await import('../../src/campaign/routines.js')
 const { moduleModifie } = await import('./moduleModifie.js')
 
 // Les cartes, construites une fois (hasard à graine) : mountLevel les reçoit telles quelles à chaque montage.
@@ -61,12 +68,12 @@ const fichier = url => url.split('/').pop().replace(/\.glb$/, '')
 // mountLevel exécuté tel quel, dans une portée faite de doublures (ce qui ne touche pas au casting : écho, profil de
 // caméra, lunette, cadenas, jeeps) et des vrais modules du casting ; apparitions : le module des options des PNJ (le
 // vrai, ou une copie fautive pour un témoin).
-function monteur(source = MAIN_SRC, mission = null, apparitions = APPARITIONS) {
+function monteur(source = MAIN_SRC, mission = null, apparitions = APPARITIONS, cartes = CARTES) {
   const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = apparitions
   return executer(['mountLevel'], {
     removeMoralLock: () => {}, applyQuality: () => {},
     currentMission: null, missionFor: mission ? () => mission : missionFor,
-    MAP_BUILDERS: CARTES.map(info => () => info), currentMapInfo: null,
+    MAP_BUILDERS: cartes.map(info => () => info), currentMapInfo: null,
     applyCameraProfile: () => {}, camera: new THREE.PerspectiveCamera(), scene, sun: null,
     mountEcho: () => {}, currentAnchors: null, resoudreAncres,
     moralLockMesh: null, moralLockBox: null, moralLockLight: null,
@@ -75,7 +82,7 @@ function monteur(source = MAIN_SRC, mission = null, apparitions = APPARITIONS) {
     setZoom: () => {}, setZero: () => {}, recoil: { reset() {} }, recoilOffset: null,
     mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
-    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles,
+    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles, creerRoutine,
   }, source)
 }
 
@@ -204,10 +211,46 @@ describe('témoins du câblage de mountLevel', () => {
   // Le câblage de main.js lui-même : des options de cible écrites par-dessus celles d'apparitions.js (le casting perdu)
   // font rougir, comme la pièce retirée du module.
   it('mountLevel qui écrase le casting des options de cible : Verne tirée dans le pool des cibles', () => {
-    const avant = 'new NPC(optionsDeCible(c, i, lieux, commun))'
+    const avant = 'new NPC({ ...optionsDeCible(c, i, lieux, commun, routine), routine })'
     expect(MAIN_SRC.split(avant), `« ${avant} » absent de main.js, ou plusieurs fois : témoin impossible`).toHaveLength(2)
-    const source = MAIN_SRC.replace(avant, () => 'new NPC({ ...optionsDeCible(c, i, lieux, commun), casting: null })')
+    const source = MAIN_SRC.replace(avant, () => 'new NPC({ ...optionsDeCible(c, i, lieux, commun, routine), routine, casting: null })')
     expect(ecarts(4, montages(4, 10, { source })).some(e => /^cible 0 : .* au lieu de mafia_woman_02$/.test(e))).toBe(true)
+  })
+})
+
+// Les routines au montage (tâche 3b.6) : M1 telle que 3b.8 la fera, Markov à l'appel dans l'allée et son garde du corps
+// suiveur, 1,8 m derrière lui ; sa carte d'aujourd'hui reçoit les ancres de 3b.8 (l'allée et le point d'appel). Chaque PNJ
+// reçoit sa routine, créée par mountLevel avant lui : Markov tiré dans l'allée, tourné vers le point d'appel, son
+// téléphone dans la poche ; le garde à sa place derrière lui, tourné comme lui, mené par lui.
+describe('les routines au montage : chaque cible et chaque garde reçoit la sienne', () => {
+  const ALLEE = { minX: -1.6, maxX: 8.4, minZ: -1.1, maxZ: -0.9 }
+  const c1 = MISSIONS[0].casting
+  const M1R = { ...MISSIONS[0], casting: { ...c1,
+    cibles: [{ ...c1.cibles[0], zone: 'allee', routine: { type: 'appel', point: 'appel' } }],
+    gardes: { nombre: 1, entrees: [{ routine: { type: 'suiveur', meneur: 0, decalage: [0, -1.8] } }] },
+  } }
+  const cartes = CARTES.map((info, i) => (i === 0 ? { ...info, ancres: { ...info.ancres, zones: { allee: ALLEE }, points: { appel: [2, 0, -1] } } } : info))
+  it('M1 : Markov à l\'appel, son garde suiveur derrière lui', () => {
+    for (let k = 0; k < 10; k++) {
+      const s = monteur(MAIN_SRC, M1R, APPARITIONS, cartes)
+      s.poser({ npcs: [], targets: [], guards: [], civilians: [] })
+      s.fns.mountLevel(1)
+      const { targets: [markov], guards: [garde], npcs } = s.etat()
+      expect([markov.routine?.type, markov.routine?.phase], 'Markov à l\'appel').toEqual(['appel', 'marche'])
+      const { x, z } = markov.mesh.position
+      expect(x >= ALLEE.minX && x <= ALLEE.maxX && z >= ALLEE.minZ && z <= ALLEE.maxZ, 'dans l\'allée').toBe(true)
+      expect(markov.mesh.rotation.y, 'tourné vers le point d\'appel').toBe(x < 2 ? Math.PI / 2 : -Math.PI / 2)
+      expect([!!markov.telephone, markov.telephone?.visible], 'le téléphone dans la poche').toEqual([true, false])
+      expect(garde.routine?.type, 'le garde suiveur').toBe('suiveur')
+      const place = pointDuSuiveur({ x, z, cap: markov.mesh.rotation.y }, [0, -1.8])
+      expect([garde.mesh.position.x - place.x, garde.mesh.position.z - place.z].map(v => Math.abs(v) < 1e-9), 'à sa place').toEqual([true, true])
+      expect(garde.mesh.rotation.y, 'tourné comme lui').toBe(markov.mesh.rotation.y)
+      // mené par Markov : Markov tué, la routine du garde s'arrête d'elle-même
+      markov.alive = false
+      expect(garde.routine.pas(1 / 60, garde.mesh.position)).toBe(null)
+      for (const npc of npcs) npc.dispose()
+      scene.clear()
+    }
   })
 })
 

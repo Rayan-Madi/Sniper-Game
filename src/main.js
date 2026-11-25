@@ -6,6 +6,7 @@ import { getStats, state as upgradeState, UPGRADES, saveProgress, loadProgress, 
 import { MAP_BUILDERS, buildMenuDecor, updateMapAmbient, makeJeep, isMapObject, solidMeshes, vitres, setSolidTint, clearMap, getObstacles } from './maps/index.js'
 import { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } from './campaign/missions/index.js'
 import { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } from './campaign/apparitions.js'
+import { creerRoutine } from './campaign/routines.js'
 import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
 import { spawnTrail, retargetTrail, spawnImpact, spawnSpray, updateEffects, clearEffects, spawnBulletHole, clearBulletHoles } from './effects.js'
 import { settings, loadSettings, saveSettings, applySettings, sensMultiplier, invertY, resetPvpKeys, effectsReduced } from './settings.js'
@@ -662,17 +663,29 @@ function mountLevel(n) {
   }
 
   // Cibles : chacune porte son indice dans casting.cibles (cibleId : la fiche du HUD et le dernier tir mortel la
-  // retrouvent par lui)
+  // retrouvent par lui). Sa routine (src/campaign/routines.js, tâche 3b.6 du lot 3 : l'appel de Markov, le frère qui suit
+  // l'autre) est créée avant elle : elle la pose (un suiveur auprès de son meneur, une cible d'avant) et la mène ensuite.
+  // Seule la routine d'appel tire au hasard, celui du jeu.
   for (const [i, c] of m.casting.cibles.entries()) {
-    const npc = new NPC(optionsDeCible(c, i, lieux, commun))
+    const routine = c.routine ? creerRoutine(c.routine, lieux, {
+      random: Math.random, meneur: c.routine.type === 'suiveur' ? targets[c.routine.meneur] : null,
+      vitesseMS: m.allure.cibles, zone: c.zone ? lieux.zones[c.zone] : null,
+    }) : null
+    const npc = new NPC({ ...optionsDeCible(c, i, lieux, commun, routine), routine })
     npc.cibleId = i
     npcs.push(npc); targets.push(npc)
   }
 
-  // Gardes : une entrée par garde au besoin (sa zone), le modèle de la mission pour tous
+  // Gardes : une entrée par garde au besoin (sa zone, sa routine : le garde du corps qui suit une cible), le modèle de la
+  // mission pour tous
   const gardes = m.casting.gardes
   for (let i = 0; i < nombreDeGardes(gardes); i++) {
-    const npc = new NPC(optionsDeGarde(gardes, i, lieux, commun))
+    const entree = gardes.entrees?.[i]
+    const routine = entree?.routine ? creerRoutine(entree.routine, lieux, {
+      random: Math.random, meneur: entree.routine.type === 'suiveur' ? targets[entree.routine.meneur] : null,
+      vitesseMS: m.allure.gardes, zone: entree.zone ? lieux.zones[entree.zone] : null,
+    }) : null
+    const npc = new NPC({ ...optionsDeGarde(gardes, i, lieux, commun, routine), routine })
     npcs.push(npc); guards.push(npc)
   }
 
@@ -1827,14 +1840,15 @@ if (import.meta.env.DEV) {
   // troisième civil vivant ('cible', 'garde', 'civil'). Rend le point visé ([x, y, z], dans le monde), faux si rien ne
   // correspond. Le tir reste celui du joueur.
   // avance (s) : vise là où le PNJ sera après le vol de la balle : une cible du convoi, qui roule (M5), ou un PNJ qui
-  // marche ou qui fuit (vitesses de NPC._move : speed en marche, speed × 8 en fuite, déviations ignorées). 'balle' : le
+  // marche ou qui fuit (vitesses de NPC._move : speed en marche, ou le pas de sa routine, vitesseRoutine ; speed × 8 en
+  // fuite ; déviations ignorées). 'balle' : le
   // temps de vol de la balle jusqu'au point visé (sa distance à la vitesse de la Vélocité), plus l'image où la visée est
   // prise.
   // zone : 'torse' (défaut), 'tete' ou 'membre' : vise le milieu de la première zone touchée de cette partie (pour la
   // tête, le crâne), sur la pose du moment (NPC.hitZones, src/shot/hitzones.js) ; le milieu de sa boîte grossière s'il
   // n'en a pas.
   const vitessePnj = npc => npc.state === STATES.FLEE ? npc.fleeDir.clone().multiplyScalar(npc.speed * 8)
-    : npc.state === STATES.WALK ? npc.walkDir.clone().multiplyScalar(npc.speed) : new THREE.Vector3()
+    : npc.state === STATES.WALK ? npc.walkDir.clone().multiplyScalar(npc.routine ? npc.vitesseRoutine : npc.speed) : new THREE.Vector3()
   const role = npc => npc.isTarget ? 'cible' : npc.isCivilian ? 'civil' : 'garde'
   window.__aimAt = (what, n = 0, avance = 0, zone = 'torse') => {
     const npc = what === 'cadenas' ? null : npcs.filter(x => x.alive && role(x) === what)[n]
@@ -1851,10 +1865,12 @@ if (import.meta.env.DEV) {
   // Pose un PNJ vivant (quoi, n : comme __aimAt) en (x, z), sur le sol de la carte, et l'y garde immobile jusqu'à ce
   // qu'il fuie : scripts/verif-mission.mjs, cible cachée derrière un conteneur (spec du lot 2, §4). etat : 'idle'
   // (défaut, debout) ou 'react' (accroupi, la pose d'un PNJ qui se baisse après un tir proche : la cible accroupie du
-  // scénario tete). Faux sans PNJ ou pour un autre état.
+  // scénario tete). Faux sans PNJ ou pour un autre état. Sa routine est suspendue (tâche 3b.6) : elle le reprendrait à
+  // l'image suivante.
   window.__placer = (what, n, x, z, etat = STATES.IDLE) => {
     const npc = npcs.filter(p => p.alive && role(p) === what)[n]
     if (!npc || ![STATES.IDLE, STATES.REACT].includes(etat)) return false
+    npc.suspendreRoutine()
     npc.mesh.position.set(x, npc.groundY, z)
     npc.lockState = etat; npc.state = etat; npc.stateTimer = 0
     return true

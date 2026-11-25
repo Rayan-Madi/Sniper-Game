@@ -182,3 +182,19 @@ export const ACOUSTIQUES = {
 export const MARQUES = {
   max: 24,              // marques laissées dans le décor au plus ; la plus ancienne part au-delà
 }
+
+// ─── Routines des PNJ (src/campaign/routines.js ; plan du sous-lot 3b, tâche 3b.6) ──
+// L'appel au téléphone (Markov en M1) : il marche dans son allée, puis va au point d'appel et y téléphone, en boucle.
+export const APPEL = {
+  premierApresS: 6,     // la première marche dure ce temps (s) avant qu'il parte vers le point d'appel
+  dureeS: [15, 25],     // durée d'un appel (s), tirée entre ces bornes à son début
+  entreS: [10, 15],     // durée de la marche entre deux appels (s), tirée entre ces bornes à son début
+  arriveeM: 0.25,       // il décroche à cette distance du point d'appel (m), le long de l'allée
+  poseS: 0.3,           // le bras porte le téléphone à l'oreille, ou le redescend, en ce temps (s de jeu)
+}
+// Le suiveur (le frère de M2, le garde du corps de M1, Mira en M3) : sa place auprès de son meneur, qu'il rejoint.
+export const SUIVEUR = {
+  arretM: 0.05,         // le meneur arrêté, il s'arrête à moins de cette distance de sa place (m)
+  gain: 1.5,            // à son pas s'ajoute ce gain (1/s) fois son retard sur sa place (m) : il la rattrape
+  rattrapage: 1.5,      // sans dépasser ce multiple du pas du meneur (ni le sien propre, s'il est plus grand)
+}

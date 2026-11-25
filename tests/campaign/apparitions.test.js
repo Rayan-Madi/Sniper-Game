@@ -21,6 +21,14 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 // relecture, la place absente tirée en silence dans une zone (c.place ? lieux.places[c.place] : null, la ligne d'avant,
 // vue rouge aussi sur le module d'avant : « expected [Function] to throw an error »). NPC, cap et assise : vus rouges sur
 // le src/npc.js d'avant la tâche, qui ignore ces options (rotation 0, hauteur groundY).
+//
+// Tâche 3b.6 : la routine d'une cible ou d'une entrée de garde (src/campaign/routines.js), créée par mountLevel avant le
+// PNJ, passe en cinquième paramètre d'optionsDeCible et d'optionsDeGarde : un suiveur apparaît à son point de départ
+// (point0, à sa place auprès de son meneur), sans tirage, tourné comme lui (cap0) ; une cible à l'appel est tirée dans sa
+// zone, tournée vers son point d'appel, son téléphone dans la poche (telephone: 'poche', sorti par l'appel). La routine
+// 'telephone' du commanditaire de M6 s'écrit désormais { type: 'telephone' }. Témoins rejoués : le point de départ de la
+// routine ignoré (le suiveur tiré dans la zone : deux tirages), pour une cible et pour un garde ; le cap de la routine
+// ignoré ; la poche de l'appel oubliée.
 
 // src/npc.js importe la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../../src/scene.js', async () => {
@@ -30,6 +38,7 @@ vi.mock('../../src/scene.js', async () => {
 
 import * as APPARITIONS from '../../src/campaign/apparitions.js'
 import { castingDesCivils } from '../../src/campaign/missions/index.js'
+import { creerRoutine } from '../../src/campaign/routines.js'
 import { NPC } from '../../src/npc.js'
 import { moduleModifie } from './moduleModifie.js'
 
@@ -129,7 +138,7 @@ function casEssais(A) {
 // téléphone à l'oreille (telephone: true depuis la tâche 3b.5, qui retire onPhone : l'assise fait la pose assise).
 function casPlace(A) {
   const random = hasard([])
-  const o = A.optionsDeCible({ modele: 'gangster_man_02', femme: false, place: 'canape', routine: 'telephone',
+  const o = A.optionsDeCible({ modele: 'gangster_man_02', femme: false, place: 'canape', routine: { type: 'telephone' },
     teinteMaillage: { Ch01_Shirt: 0x3a3f4a } }, 0, LIEUX, commun(random, { marqueurs: false, sideFlee: true }))
   expect(random.n, 'tirages').toBe(0)
   expect(o).toEqual({
@@ -172,7 +181,7 @@ function casPlaceAbsente(A) {
 function casGardeSansEntree(A) {
   const random = hasard([0.25, 0.75, 0.3])
   expect(A.optionsDeGarde({ nombre: 2 }, 0, LIEUX, commun(random))).toEqual({
-    isGuard: true, color: 0x334433, x: -5, z: -5, groundY: 0.2, allure: ALLURE, bounds: ZONE, fleeSideways: false, casting: null,
+    isGuard: true, color: 0x334433, x: -5, z: -5, groundY: 0.2, allure: ALLURE, bounds: ZONE, fleeSideways: false, cap: 0, casting: null,
   })
   expect(random.n, 'tirages').toBe(2)
   const r2 = hasard([0.25, 0.75])
@@ -221,6 +230,53 @@ function casCivils(A) {
   expect(random.n).toBe(5)
 }
 
+// (6) Les routines (tâche 3b.6). Le meneur, la cible 0, posée en (2 ; -5), tel que la routine le lit.
+const MENEUR = { mesh: { position: { x: 2, z: -5 }, rotation: { y: 0 } }, alive: true, state: 'walk', speed: 0.6 }
+const ALLEE = { minX: -1.6, maxX: 8.4, minZ: -1.1, maxZ: -0.9 }
+const LIEUX_APPEL = { ...LIEUX, zones: { ...ZONES, allee: ALLEE }, points: { appel: [2, 0, -1] } }
+// Un suiveur, la cible 1, 1,2 m à droite de la cible 0 : à sa place, sans tirage, avec le cap de son meneur ; tourné vers
+// +X, sa place est en z + 1,2.
+function casCibleSuiveur(A) {
+  const def = { type: 'suiveur', meneur: 0, decalage: [1.2, 0] }
+  const c = { modele: 'gangster_man_02', femme: false, routine: def }
+  for (const [cap, attendu] of [[0, [0.8, -5]], [Math.PI / 2, [2, -3.8]]]) {
+    const meneur = { ...MENEUR, mesh: { ...MENEUR.mesh, rotation: { y: cap } } }
+    const routine = creerRoutine(def, LIEUX, { meneur, vitesseMS: 0.6 })
+    const random = hasard([0.25, 0.75, 0.1, 0.9])
+    const o = A.optionsDeCible(c, 1, LIEUX, commun(random), routine)
+    expect(random.n, 'tirages').toBe(0)
+    expect([+o.x.toFixed(9) + 0, +o.z.toFixed(9) + 0], `à sa place, cap ${cap}`).toEqual(attendu)
+    expect(o.cap, 'le cap de son meneur').toBe(cap)
+    expect([o.bounds, o.telephone, o.lockState]).toEqual([ZONE, false, null])
+  }
+}
+// Une cible à l'appel, tirée en (-1 ; -1) dans l'allée, son point d'appel en (2 ; -1), à l'est : tournée vers lui (π/2), le
+// téléphone dans la poche ; à l'est du point, tournée vers l'ouest (-π/2).
+function casCibleAppel(A) {
+  const def = { type: 'appel', point: 'appel' }
+  const c = { modele: 'gangster_man_01', femme: false, zone: 'allee', routine: def }
+  const tiree = hasard([])
+  const routine = creerRoutine(def, LIEUX_APPEL, { random: tiree, zone: ALLEE, vitesseMS: 0.4 })
+  const random = hasard([0.06, 0.5])
+  const o = A.optionsDeCible(c, 0, LIEUX_APPEL, commun(random), routine)
+  expect(random.n, 'deux tirages : x puis z dans sa zone').toBe(2)
+  expect([+o.x.toFixed(9) + 0, +o.z.toFixed(9) + 0, o.bounds]).toEqual([-1, -1, ALLEE])
+  expect([o.cap, o.telephone, o.lockState], 'tournée vers le point, le téléphone dans la poche').toEqual([Math.PI / 2, 'poche', null])
+  const est = A.optionsDeCible(c, 0, LIEUX_APPEL, commun(hasard([0.8, 0.5])), routine)
+  expect([+est.x.toFixed(9), est.cap]).toEqual([6.4, -Math.PI / 2])
+  expect(tiree.n, 'la routine ne tire rien à l\'apparition').toBe(0)
+}
+// Le garde 0, suiveur de la cible 0 à 1,8 m derrière elle : à sa place, sans tirage, tourné comme elle.
+function casGardeSuiveur(A) {
+  const def = { type: 'suiveur', meneur: 0, decalage: [0, -1.8] }
+  const gardes = { nombre: 1, entrees: [{ routine: def }] }
+  const routine = creerRoutine(def, LIEUX, { meneur: MENEUR, vitesseMS: 0.4 })
+  const random = hasard([0.25, 0.75, 0.1, 0.9])
+  const o = A.optionsDeGarde(gardes, 0, LIEUX, commun(random), routine)
+  expect(random.n, 'tirages').toBe(0)
+  expect([+o.x.toFixed(9) + 0, +o.z.toFixed(9) + 0, o.cap, o.bounds]).toEqual([2, -6.8, 0, ZONE])
+}
+
 describe('apparitions.js : une entrée sans champ neuf apparaît comme avant la tâche', () => {
   it('(1) une cible sans zone : x puis z tirés dans la zone de la mission, rien d\'autre ; les options d\'avant', () => casCibleSansZone(APPARITIONS))
   it('une entrée sans zone garde le point tiré, même dans un obstacle (aucun tirage de plus)', () => casSansZoneDansUnObstacle(APPARITIONS))
@@ -249,7 +305,13 @@ describe('apparitions.js : une cible posée à sa place', () => {
   })
 })
 
-// (6) NPC : cap et assise posés à la construction, sans tirage de plus.
+describe('apparitions.js : les routines (tâche 3b.6)', () => {
+  it('une cible suiveuse apparaît à sa place auprès de son meneur, sans tirage, tournée comme lui', () => casCibleSuiveur(APPARITIONS))
+  it('une cible à l\'appel : tirée dans sa zone, tournée vers son point d\'appel, le téléphone dans la poche', () => casCibleAppel(APPARITIONS))
+  it('un garde suiveur (son entrée) apparaît à sa place derrière la cible, sans tirage', () => casGardeSuiveur(APPARITIONS))
+})
+
+// (7) NPC : cap et assise posés à la construction, sans tirage de plus.
 describe('NPC : les options cap et assise, sans tirage', () => {
   it('NPC({ cap: 1.2, assise: 0.2 }) : rotation 1,2 et hauteur 0,2 ; autant de tirages qu\'un NPC({})', () => {
     const base = { isTarget: true, color: 0xcc4422, x: 2, z: -3, groundY: 0.5, bounds: ZONE }
@@ -287,6 +349,13 @@ describe('témoins rejoués', () => {
       'bounds: lieux.zones?.[c.zone] ?? lieux.zone }'], casPlaceZoneAbsente),
     temoin('la place absente, un tirage en silence', ['const place = placeDe(c.place, lieux)',
       'const place = c.place ? lieux.places[c.place] : null'], casPlaceAbsente),
+    // Tâche 3b.6
+    temoin('le point de départ de la routine d\'une cible ignoré (tirée dans sa zone)',
+      ['const pose = routine?.point0 ? { x: routine.point0[0], z: routine.point0[1] } : place', 'const pose = place'], casCibleSuiveur),
+    temoin('le point de départ de la routine d\'un garde ignoré', ['const p0 = routine?.point0', 'const p0 = null'], casGardeSuiveur),
+    temoin('le cap de la routine ignoré', ['cap: routine ? routine.cap0(x, z) : place?.cap ?? 0,', 'cap: place?.cap ?? 0,'], casCibleAppel),
+    temoin('la poche de l\'appel oubliée', ["telephone: auTelephone ? true : routine?.type === 'appel' ? 'poche' : false,",
+      'telephone: auTelephone,'], casCibleAppel),
   ]
   // Vrai quand une assertion du cas échoue sur la copie fautive. Une copie qui plante (TypeError, ReferenceError) n'est
   // pas un rouge : son erreur remonte telle quelle, et le test le dit.
