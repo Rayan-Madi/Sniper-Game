@@ -16,8 +16,8 @@ import * as THREE from 'three'
 // du meneur, il passe au travers de lui) ; un PNJ sans routine (la marche au hasard d'avant) s'éloigne de son meneur ; le
 // téléphone toujours à l'oreille (l'ancien onPhone : un PNJ créé telephone: true, sans routine). Les autres témoins
 // (accroche sans décrocher ni raccrocher, raccrocher sans lever ni lockState, fuite sans suspendre la routine, changement
-// d'état au hasard après une réaction) ont été vus rouges sur des mutations de src/npc.js, remises ensuite (rapport de la
-// tâche).
+// d'état au hasard après une réaction, accroche sans l'exclusion de l'alerte) ont été vus rouges sur des mutations de
+// src/npc.js, remises ensuite (rapport de la tâche).
 vi.mock('../src/scene.js', async () => {
   const THREE = await import('three')
   return { scene: new THREE.Scene(), setLighting: () => {} }
@@ -332,6 +332,41 @@ describe('la fuite suspend la routine ; après une réaction, elle reprend', () 
     expect(suiveur.state).toBe(STATES.WALK)
     const place = ROUTINES.placeLaPlusProche(meneur, [0, -1.8], suiveur.mesh.position)
     expect(Math.hypot(place.x - suiveur.mesh.position.x, place.z - suiveur.mesh.position.z), 'il a rattrapé sa place').toBeLessThanOrEqual(0.1)
+  })
+
+  // Le garde du corps suiveur de M1 (3b.8) reçoit alertReact(camera.position) (main.js, l'alerte des gardes) : figé,
+  // tourné vers la caméra, il ne suit plus son meneur pendant l'alerte, puis la même routine le reprend, sans tirage.
+  it('alertReact() : figé 4 s, tourné vers la caméra, en alerte (il ne suit plus), puis la même routine reprend sans tirage', () => {
+    const meneur = pnj()
+    poseDuMeneur(meneur, 0)
+    const suiveur = suiveurDe(meneur)
+    const routine = suiveur.routine
+    for (let k = 1; k <= 60; k++) { poseDuMeneur(meneur, k * DT); suiveur.update(DT) }
+    const camera = new THREE.Vector3(6, 4, 12)
+    const r = vi.spyOn(Math, 'random')
+    try {
+      suiveur.alertReact(camera)
+      const fige = suiveur.mesh.position.clone()
+      const capCamera = Math.atan2(camera.x - fige.x, camera.z - fige.z)
+      // 3,95 s d'alerte (l'alerte dure 4 s) : à chaque image, en alerte, à sa place, tourné vers la caméra
+      const ecarts = []
+      for (let k = 61; k <= 60 + 237; k++) {
+        poseDuMeneur(meneur, k * DT); suiveur.update(DT)
+        const bouge = suiveur.mesh.position.distanceTo(fige), cap = suiveur.mesh.rotation.y
+        if (suiveur.state !== STATES.ALERT || bouge > 0 || Math.abs(cap - capCamera) > 1e-9) {
+          ecarts.push(`${((k - 60) * DT).toFixed(2)} s : ${suiveur.state}, ${bouge.toFixed(2)} m, cap ${cap.toFixed(2)} (caméra ${capCamera.toFixed(2)})`)
+        }
+      }
+      expect(ecarts.slice(0, 3), 'pendant l\'alerte : figé, tourné vers la caméra').toEqual([])
+      // l'alerte finie, il rattrape sa place (1,6 m de retard, 0,6 m/s au plus contre 0,4) ou, le meneur ayant fait
+      // demi-tour à 8 s, sa place devant lui ; à 12 s, il y marche
+      for (let k = 298; k <= 720; k++) { poseDuMeneur(meneur, k * DT); suiveur.update(DT) }
+      expect(suiveur.routine, 'la même routine').toBe(routine)
+      expect(suiveur.state).toBe(STATES.WALK)
+      const place = ROUTINES.placeLaPlusProche(meneur, [0, -1.8], suiveur.mesh.position)
+      expect(Math.hypot(place.x - suiveur.mesh.position.x, place.z - suiveur.mesh.position.z), 'il a rattrapé sa place').toBeLessThanOrEqual(0.1)
+      expect(r.mock.calls.length, 'aucun tirage, de l\'alerte à la reprise').toBe(0)
+    } finally { r.mockRestore() }
   })
 
   it('suspendreRoutine() : le PNJ reprend le comportement d\'avant (marche au hasard dans sa zone), son type gardé', () => {
