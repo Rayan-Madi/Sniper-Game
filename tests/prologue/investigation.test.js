@@ -8,7 +8,7 @@ import { BUZZ } from '../../src/prologue/ambience.js'
 import { ENDING } from '../../src/prologue/state.js'
 import { readFileSync } from 'node:fs'
 
-// la feuille de style telle qu'écrite (sous Vitest, un import ?raw de CSS revient vide)
+// la feuille de style telle qu'écrite (sous Vitest, un import ?inline de CSS revient vide)
 const css = readFileSync('src/prologue/enquete.css', 'utf8')   // chemin depuis la racine (celle de Vitest)
 
 const FAKE = { toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] }
@@ -1000,7 +1000,7 @@ describe('l\'enquête : relecture de E2', () => {
   })
 
   // Lot 1 §4.5 : aucune secousse en effets atténués, et le grain d'un glitch ne monte que d'un tiers. Feuille réelle
-  // injectée (sous Vitest, l'import ?raw revient vide) : jsdom en calcule les règles sans les animer.
+  // injectée (sous Vitest, l'import ?inline revient vide) : jsdom en calcule les règles sans les animer.
   it('effets atténués : une fiche s\'ouvre sans secouer le voile, son grain ne monte que d\'un tiers (sans le réglage : secousse, garde-fou)', async () => {
     const open = async reduced => {
       settings.reducedMotion = reduced ? 'oui' : 'non'
