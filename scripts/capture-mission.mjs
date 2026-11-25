@@ -18,6 +18,10 @@
 //   qui monte vers le point visé, vue relevée par le recul, jauge de la culasse sous le réticule (spec du lot 2 §3.3) ;
 //   APRES=4 pour la lueur du coup de feu (éteinte en 140 ms) ; VISER=cible (ou garde, civil, cadenas : __aimAt) vise
 //   ce PNJ avant le tir → shots/<dossier>/tir-m<n>.png.
+//   Pour lunette<n> comme pour tir<n> (plan du sous-lot 3b du lot 3, tâche 3b.5) : VISER=quoi[:n[:zone]] vise le n-ième
+//   PNJ vivant de ce rôle (0 par défaut), au milieu de sa zone (torse par défaut, tete, membre), à l'ouverture de la
+//   lunette ; ZOOM=<z>, une fois la lunette ouverte, mène le zoom vers z par crans de molette (bornes de la mission), puis
+//   20 images, et la sortie dit le zoom atteint. Sans ces variables, les captures ne changent pas.
 //   sonde : sonde de lisibilité à longue distance (spec du lot 3, porte de décision 3.0 ; scripts/sonde.mjs). Pour
 //   chaque poste (155 m en M3, 138 m en M5, 430 m en M4, 250 m pour son repli), chaque zoom (×8, ×12, ×20 et le zoom
 //   maximum de base de la mission) et chaque qualité (Moyen, Bas) : la route ?sonde=1 en 1920 × 1080, une capture JPEG
@@ -204,13 +208,16 @@ async function shoot(target) {
     await js(c, `__step(${IMAGES})`)
     if (lunette) {
       await js(c, mouse('mousedown', { button: 2 }))
+      await viser(c)
       await js(c, `__step(${lunette[1] ? 5 : 15})`)
+      await zoomer(c)
       console.log('  visée :', JSON.stringify(await js(c,
-        `(({ fov, ouverture, pret }) => ({ fov: +fov.toFixed(2), ouverture: ouverture === undefined ? null : +ouverture.toFixed(3), pret }))(__aim())`)))
+        `(({ fov, ouverture, pret, zoom }) => ({ fov: +fov.toFixed(2), ouverture: ouverture === undefined ? null : +ouverture.toFixed(3), pret, zoom }))(__aim())`)))
     } else if (tir) {
       await js(c, mouse('mousedown', { button: 2 }))
-      if (process.env.VISER && !await js(c, `__aimAt(${JSON.stringify(process.env.VISER)})`)) throw new Error(`rien à viser : ${process.env.VISER}`)
+      await viser(c)
       await js(c, `__step(15)`)
+      await zoomer(c)
       await js(c, mouse('mousedown', { button: 0 }))
       await js(c, `__step(${+process.env.APRES || 12})`)
       console.log('  après le tir :', JSON.stringify(await js(c,
@@ -312,6 +319,27 @@ function rapportSonde(releves, annexe) {
 // coup précédent, §3.3) : avant chaque tir, les images avancent jusqu'à __aim().pret.
 const mouse = (type, init) => `document.dispatchEvent(new MouseEvent('${type}', ${JSON.stringify(init)}))`
 const playing = c => js(c, `__mission().phase === 'playing'`)
+
+// VISER=quoi[:n[:zone]] (lunette<n> et tir<n>) : la lunette vise ce PNJ (__aimAt de main.js : 'cible', 'garde',
+// 'civil', le n-ième vivant, 0 par défaut ; 'cadenas'), au milieu de la zone dite ('torse' par défaut, 'tete', 'membre').
+// Une erreur si rien ne correspond. Sans VISER, rien ne change.
+async function viser(c) {
+  if (!process.env.VISER) return
+  const [quoi, n = '0', zone = 'torse'] = process.env.VISER.split(':')
+  if (!await js(c, `__aimAt(${JSON.stringify(quoi)}, ${+n}, 0, ${JSON.stringify(zone)})`)) throw new Error(`rien à viser : ${process.env.VISER}`)
+}
+// ZOOM=<z> (lunette<n> et tir<n>, lunette ouverte) : les crans de molette qui mènent le zoom de la mission vers z (un
+// cran de 0,5, deltaY -100 pour monter, la molette de main.js, zoomALaMolette), puis 20 images (le zoom affiché est
+// lissé) ; il s'arrête aux bornes de la mission. Sans ZOOM, rien ne change.
+async function zoomer(c) {
+  if (!process.env.ZOOM) return
+  const crans = Math.round((+process.env.ZOOM - await js(c, '__aim().zoom')) / 0.5)
+  for (let i = 0; i < Math.abs(crans); i++) {
+    await js(c, `document.dispatchEvent(new WheelEvent('wheel', { deltaY: ${crans > 0 ? -100 : 100} }))`)
+  }
+  await js(c, '__step(20)')
+  console.log('  zoom :', await js(c, '__aim().zoom'))
+}
 async function missThenMenu(c) {
   await js(c, mouse('mousedown', { button: 2 }))
   await js(c, mouse('mousemove', { movementX: 0, movementY: -160 }))

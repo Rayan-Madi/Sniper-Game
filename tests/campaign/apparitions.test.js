@@ -75,7 +75,7 @@ function casCibleSansZone(A) {
   expect(random.n, 'tirages').toBe(2)
   expect(o).toEqual({
     isTarget: true, color: 0xcc4422, x: -5, z: -5, groundY: 0.2, allure: ALLURE, bounds: ZONE, fleeSideways: false,
-    hideMarker: false, lockState: null, onPhone: false, standUp: null, assise: null, cap: 0,
+    hideMarker: false, lockState: null, telephone: false, standUp: null, assise: null, cap: 0,
     casting: { model: 'gangster_man_01', strict: true, teinte: 0xffffff, teinteMaillage: undefined },
     shadowRole: 'cible', female: false,
   })
@@ -125,7 +125,8 @@ function casEssais(A) {
 }
 
 // (3) Une cible posée à sa place, au téléphone (la routine 'telephone' d'aujourd'hui, M6) : aucun tirage ; la position,
-// l'assise, le pas debout et le cap de la place ; verrouillée au téléphone comme mountLevel d'avant la tâche.
+// l'assise, le pas debout et le cap de la place ; verrouillée au téléphone comme mountLevel d'avant la tâche, le
+// téléphone à l'oreille (telephone: true depuis la tâche 3b.5, qui retire onPhone : l'assise fait la pose assise).
 function casPlace(A) {
   const random = hasard([])
   const o = A.optionsDeCible({ modele: 'gangster_man_02', femme: false, place: 'canape', routine: 'telephone',
@@ -133,7 +134,7 @@ function casPlace(A) {
   expect(random.n, 'tirages').toBe(0)
   expect(o).toEqual({
     isTarget: true, color: 0xcc4422, x: -8, z: -21.7, groundY: 0.2, allure: ALLURE, bounds: ZONE, fleeSideways: true,
-    hideMarker: true, lockState: 'phone', onPhone: true, standUp: [0, 0.5], assise: 0.2, cap: 1.5,
+    hideMarker: true, lockState: 'phone', telephone: true, standUp: [0, 0.5], assise: 0.2, cap: 1.5,
     casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Ch01_Shirt: 0x3a3f4a } },
     shadowRole: 'civil', female: false,
   })

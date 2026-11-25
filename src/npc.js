@@ -5,6 +5,7 @@ import { getObstacles } from './maps/index.js'
 import { disposeObject } from './gfx/dispose.js'
 import { npcCastsShadow } from './gfx/quality.js'
 import { zonesFromSkeleton, zonesFromProcedural } from './shot/hitzones.js'
+import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone } from './gfx/phonePose.js'
 
 // Ombre des personnages (préréglage graphique, spec du lot 1 §4.3) : 'tous', 'cibles-gardes' ou 'aucun'. main.js le pose
 // (applyQuality) avant de monter une mission ; il vaut pour les PNJ créés ensuite, applyShadows le reporte sur ceux
@@ -198,14 +199,21 @@ export class NPC {
   // cap : vers où il regarde au départ (rad, rotation du groupe : 0 regarde +Z, comme la marche). assise : la hauteur du
   // groupe d'un personnage assis (m), posée au lieu de groundY (le canapé du commanditaire de M6) ; groundY reste le sol,
   // où il se pose en se levant. Ni l'un ni l'autre ne tire au hasard (tâche 3b.4 du lot 3, src/campaign/apparitions.js).
-  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone = false, standUp = null, cap = 0, assise = null }) {
+  // Depuis la tâche 3b.5, assise fait aussi la pose assise (clip Talk) jusqu'à ce qu'il se lève (sa fuite).
+  // telephone (tâche 3b.5, src/gfx/phonePose.js) : true, le téléphone dans la main droite, à l'oreille dès le départ
+  // (écran allumé, bras posé à chaque image) ; 'poche', le même téléphone créé caché sous la main droite (compilé avec la
+  // mission par prepareLevel), que la routine d'appel sortira (3b.6). onPhone, qui faisait à la fois la pose assise et le
+  // téléphone, est retiré : le passer est une erreur qui le nomme (un test d'une autre copie qui le passerait encore
+  // échoue au lieu de mentir).
+  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null }) {
+    if (onPhone !== undefined) throw new Error('NPC : l\'option onPhone est retirée (assise et telephone)')
     this.groundY    = groundY
     this.isTarget   = isTarget
     this.isGuard    = isGuard
     this.isCivilian = isCivilian
     this.fleeSideways = fleeSideways
     this.lockState  = lockState   // bloque le PNJ dans un état (ex: téléphone)
-    this.onPhone    = onPhone     // commanditaire : assis, en pleine négociation au téléphone (jusqu'à sa fuite)
+    this.assis      = assise !== null   // assis (clip Talk) jusqu'à ce qu'il se lève (le commanditaire de M6)
     this.standUp    = standUp     // [dx, dz] (m) : où il se tient une fois levé, depuis l'assise (place de la carte)
     this._rising    = null        // { fromY, t, k } : commanditaire qui se lève, du canapé vers le sol, devant l'assise
     this.alive      = true
@@ -225,10 +233,14 @@ export class NPC {
       this._clip = null
       this._playClip('idle')
       if (isTarget && !hideMarker) addMarker(this.mesh)   // marqueur au-dessus du modèle
-      if (onPhone) this._addPhoneProp()
     } else {
       this.mesh = makePerson(color, isTarget, isGuard, { hideMarker, hat, female })
     }
+    // Téléphone : le groupe (npc.telephone), le poids de la pose du bras (0 à 1) et les os qu'elle mène
+    this.telephone = null
+    this._poidsTel = 0
+    this._osTel    = null
+    if (telephone) this._prendreTelephone(telephone)
     this.mesh.position.set(x, assise ?? groundY, z)   // les pieds sur le sol de la carte, pas sous la dalle ; assis, à l'assise
     this.mesh.rotation.y = cap
     // Ombre : le rôle que montre le personnage, donné par qui le crée, sinon son rôle ; jamais le pool de son modèle
@@ -309,9 +321,9 @@ export class NPC {
       const moving = this.state === STATES.WALK || this.state === STATES.FLEE
       if (this.character.firstAction) {
         this.mixer.update(dt)
-        // Le commanditaire reste ASSIS en négociation (clip Talk = pose assise
-        // qui gesticule) — jamais le 'coucou' du Wave, jamais la danse.
-        this._playClip(this.onPhone ? 'Talk' : (STATE_CLIPS[this.state] || 'Idle'))
+        this._playClip(this._clipDuMoment())
+        // Le bras droit posé à l'oreille, par-dessus le clip qui vient d'avancer (src/gfx/phonePose.js)
+        if (this._osTel && this._telephoneALOreille()) poserTelephone(this._osTel, this._poidsTel)
       } else if (this.character.rig) {
         this.mixer.update(dt)
         animateRig(this.character.rig, moving, this.animT, this.character.cfg.bendAxis || 'x')
@@ -339,24 +351,51 @@ export class NPC {
     if (k === 1) this._rising = null
   }
 
-  // Téléphone porté à l'oreille. On l'accroche à l'os de la main droite si on
-  // le trouve (il suit alors le geste), sinon on le fige près de l'oreille.
-  _addPhoneProp() {
-    const phone = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.02),
-      new THREE.MeshStandardMaterial({ color: 0x0a0a0a, emissive: 0x2a4a7a, emissiveIntensity: 0.5, roughness: 0.4 }))
-    let handBone = null
-    this.character.model.traverse(o => {
-      const n = (o.name || '').toLowerCase()
-      if (!handBone && o.isBone && n.includes('hand') && (n.includes('r') || n.includes('right'))) handBone = o
-    })
-    if (handBone) {
-      phone.position.set(0.02, 0.04, 0.02)
-      handBone.add(phone)
+  // Le clip du moment : assis (le commanditaire, jusqu'à son lever), la pose assise qui gesticule, Talk, jamais le
+  // « coucou » du Wave ni la danse ; debout au téléphone, Idle (le Wave de l'état phone lèverait l'autre bras) ; sinon
+  // le clip de son état.
+  _clipDuMoment() {
+    if (this.assis) return 'Talk'
+    if (this.state === STATES.PHONE && this._telephoneALOreille()) return 'Idle'
+    return STATE_CLIPS[this.state] || 'Idle'
+  }
+
+  // Le téléphone (src/gfx/phonePose.js) : dans la paume de la main droite d'un modèle, sous l'os RightHand ; contre
+  // l'oreille droite de la tête du personnage de secours. mode : true, à l'oreille ; 'poche', caché, sans pose.
+  _prendreTelephone(mode) {
+    const telephone = this.telephone = creerTelephone()
+    this._osTel = this.character ? osDuTelephone(this.character.model) : null
+    if (this._osTel) {
+      tenirTelephone(telephone, this._osTel)
+    } else if (this.mesh.userData.head) {
+      // Personnage de secours : l'écran vers la tête (+x du téléphone tourné vers son côté), à l'oreille droite (-x)
+      telephone.position.set(-0.2, 0.13, 0.03)
+      telephone.rotation.y = Math.PI / 2
+      this.mesh.userData.head.add(telephone)
     } else {
-      // Repli : près de l'oreille droite, à hauteur de tête assise
-      phone.position.set(0.16, 1.2, 0.1); phone.rotation.x = 0.3
-      this.mesh.add(phone)
+      // Modèle sans main droite : près de l'oreille droite, à hauteur de tête debout
+      telephone.position.set(-0.12, 1.62, 0.04)
+      telephone.rotation.y = Math.PI / 2
+      this.mesh.add(telephone)
     }
+    const aLOreille = mode === true
+    telephone.visible = aLOreille
+    this._poidsTel = aLOreille ? 1 : 0
+  }
+
+  // Le téléphone est-il à l'oreille (visible, la pose du bras en cours) ?
+  _telephoneALOreille() {
+    return !!this.telephone && this.telephone.visible && this._poidsTel > 0
+  }
+
+  // Poids de la pose du bras au téléphone (0 à 1), pour les tests et le développement.
+  get poidsTelephone() { return this._poidsTel }
+
+  // Le téléphone lâché (la fuite) : caché, la pose du bras levée ; la main redevient une zone touchée.
+  _lacherTelephone() {
+    if (!this.telephone) return
+    this.telephone.visible = false
+    this._poidsTel = 0
   }
 
   // Crossfade vers un clip nommé (mappé via cfg.anims). Sans correspondance, ne fait rien.
@@ -430,13 +469,15 @@ export class NPC {
     this._capVersLaCible()
   }
 
-  // Ce que fait toute fuite : l'état, et le commanditaire qui raccroche et se lève : il quitte la pose assise (clip de
-  // course, update) et le canapé (_rise) (spec du lot 2, §3.7 ; avant, il glissait assis, 20 cm au-dessus du parquet).
+  // Ce que fait toute fuite : l'état, le téléphone lâché, et le personnage assis qui se lève : il quitte la pose assise
+  // (clip de course, update) et le canapé (_rise) (spec du lot 2, §3.7 ; avant, il glissait assis, 20 cm au-dessus du
+  // parquet).
   _commencerFuite() {
     this.state      = STATES.FLEE
     this.stateTimer = 0
-    if (this.onPhone) {
-      this.onPhone = false
+    this._lacherTelephone()
+    if (this.assis) {
+      this.assis = false
       this._rising = { fromY: this.mesh.position.y, t: 0, k: 0 }
     }
   }
@@ -616,9 +657,12 @@ export class NPC {
   }
 
   // Zones touchées sur la pose du moment (spec du lot 2, §3.4) : tête, torse et membres, calés sur les os du modèle,
-  // ou sur les groupes articulés du modèle procédural faute de modèle.
+  // ou sur les groupes articulés du modèle procédural faute de modèle. Pendant la pose du téléphone (son poids au-delà
+  // de la moitié), la main qui le tient n'est pas une zone : la balle la traverse et touche la tête (spec du lot 3,
+  // décision 16).
   hitZones() {
-    return this.character ? zonesFromSkeleton(this.character.model) : zonesFromProcedural(this.mesh)
+    if (!this.character) return zonesFromProcedural(this.mesh)
+    return zonesFromSkeleton(this.character.model, { sansMainDroite: this._telephoneALOreille() && this._poidsTel > 0.5 })
   }
 
   isStill() {

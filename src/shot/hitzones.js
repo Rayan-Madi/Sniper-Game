@@ -64,7 +64,10 @@ function bonesOf(model) {
 // Zones d'un modèle GLB animé, sur sa pose du moment : les matrices sont recalculées ici, la boucle du jeu ne le
 // faisant qu'au rendu (le mixer a pu avancer depuis). Os manquants : les zones qui en dépendent sont omises ; sans
 // hanches ni tête, aucune zone.
-export function zonesFromSkeleton(model) {
+// sansMainDroite : sans la capsule de la main droite (RightHand vers RightHandMiddle1). La main qui tient le téléphone
+// contre l'oreille (src/gfx/phonePose.js) n'est pas une zone touchée : la balle qui la traverse touche la tête (spec du
+// lot 3, décision 16 ; NPC.hitZones, pendant la pose).
+export function zonesFromSkeleton(model, { sansMainDroite = false } = {}) {
   const bones = bonesOf(model)
   if (!bones.Hips || !bones.Head) return []
   model.updateWorldMatrix(true, true)
@@ -93,7 +96,7 @@ export function zonesFromSkeleton(model) {
   for (const s of ['Left', 'Right']) {
     capsule('membre', s + 'Arm', s + 'ForeArm', ZONES.bras)
     capsule('membre', s + 'ForeArm', s + 'Hand', ZONES.bras)
-    capsule('membre', s + 'Hand', s + 'HandMiddle1', ZONES.bras)
+    if (!(sansMainDroite && s === 'Right')) capsule('membre', s + 'Hand', s + 'HandMiddle1', ZONES.bras)
     capsule('membre', s + 'UpLeg', s + 'Leg', ZONES.jambe)
     capsule('membre', s + 'Leg', s + 'Foot', ZONES.jambe)
     capsule('membre', s + 'Foot', s + 'ToeBase', ZONES.pied)

@@ -88,8 +88,8 @@ export function optionsDeCible(c, i, lieux, commun) {
     bounds,
     fleeSideways: commun.sideFlee,
     hideMarker: !commun.marqueurs,
-    lockState: telephone ? 'phone' : null,
-    onPhone: telephone,
+    lockState: telephone ? 'phone' : null,   // au téléphone, il reste à sa place (sinon, l'état de départ est la marche)
+    telephone,   // le téléphone à l'oreille droite (src/gfx/phonePose.js, tâche 3b.5)
     standUp: place ? place.debout : null,   // en fuite, il se lève devant le canapé (src/maps/m6-fete.js)
     assise: place?.assise ?? null,   // assis (la pose "Talk" est assise) : il se démarque des danseurs
     cap: place?.cap ?? 0,

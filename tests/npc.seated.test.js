@@ -11,8 +11,12 @@ import { moduleModifie } from './campaign/moduleModifie.js'
 // glissait assis à 5,6 m/s, 20 cm au-dessus du sol. En se levant, il passe devant l'assise (le pas debout de sa place,
 // une ancre de la carte depuis la tâche A2 du lot 3), au-dessus de ses pieds : resté à la place de ses hanches assises,
 // il courait le long du canapé, les jambes dans la banquette (vu en capture).
-// Faux modèle Mixamo (tests/gfx/fakeGltf.js) complété des clips Talk (hanches 40 cm plus bas, comme les vrais modèles)
-// et Run, que portent les sept GLB du jeu ; vraie carte M6 (canapés, table basse, obstacles).
+// Faux modèle Mixamo (tests/gfx/fakeGltf.js, fakeModel : ses maillages nommés comme ceux du vrai, Ch01_Shirt pour
+// gangster_man_02, où se pose la teinte du polo du commanditaire) complété des clips Talk (hanches 40 cm plus bas, comme
+// les vrais modèles) et Run, que portent les sept GLB du jeu ; vraie carte M6 (canapés, table basse, obstacles). Depuis la
+// tâche 3b.5 du lot 3, le commanditaire est construit par optionsDeCible (src/campaign/apparitions.js), comme mountLevel :
+// assis par l'option assise (la pose et la hauteur), au téléphone par l'option telephone ; onPhone, qui faisait les deux,
+// est retiré.
 //
 // Témoin : au commit 04a4bd7, le commanditaire en fuite garde le clip Talk et reste à 20 cm du sol (vu rouge) ; avant
 // le pas en avant, il court dans la banquette (vu rouge).
@@ -22,11 +26,11 @@ vi.mock('../src/scene.js', async () => {
 })
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   const THREE = await import('three')
-  const { fakeCharacter } = await import('./gfx/fakeGltf.js')
+  const { fakeModel } = await import('./gfx/fakeGltf.js')
   return {
     GLTFLoader: class {
-      async loadAsync() {
-        const g = fakeCharacter()
+      async loadAsync(url) {
+        const g = fakeModel(url)
         const hips = (times, ys) => new THREE.VectorKeyframeTrack('mixamorigHips.position', times, ys.flatMap(y => [0, y, 0]))
         g.animations.push(
           new THREE.AnimationClip('Talk', 2, [hips([0, 2], [0.6, 0.6])]),
@@ -55,17 +59,15 @@ const SHOT_FROM = new THREE.Vector3(0, 9, 5)   // la fenêtre d'en face
 // La place du commanditaire dans la carte de M6 (l'ancre que cite sa mission, src/campaign/missions/m6.js).
 const canape = () => M6.ancres.places[M6_MISSION.casting.cibles[0].place]
 
-// Comme mountLevel en M6 : le modèle de sa mission (un modèle de la foule, casting de la tâche A6 du lot 3 ; sans la
-// teinte de son polo, que le faux modèle ne nomme pas comme le vrai), l'ombre des civils, verrouillé au téléphone,
-// fuite vers les côtés, assis sur le canapé.
+// Comme mountLevel en M6 : les options de sa vraie mission sur sa vraie carte (optionsDeCible, tâche 3b.4), le modèle de
+// sa mission (un modèle de la foule, casting de la tâche A6 du lot 3) et son polo sombre, l'ombre des civils, verrouillé
+// au téléphone, fuite vers les côtés, assis sur le canapé (l'option assise, tâche 3b.5).
 function commanditaire() {
-  const p = canape()
-  const npc = new NPC({ isTarget: true, color: 0xcc4422, x: p.x, z: p.z, groundY: M6.groundY,
-    allure: M6_MISSION.allure, bounds: M6.ancres.zone, fleeSideways: true, hideMarker: true,
-    lockState: STATES.PHONE, onPhone: true, standUp: p.debout, shadowRole: 'civil',
-    casting: { model: M6_MISSION.casting.cibles[0].modele, strict: true, teinte: 0xffffff } })
-  npc.mesh.position.y = p.assise
-  return npc
+  const commun = { random: () => 0.5, obstacles: maps.getObstacles(), groundY: M6.groundY, allure: M6_MISSION.allure,
+    sideFlee: M6_MISSION.fuite === 'laterale', marqueurs: M6_MISSION.marqueurs, civilColors: [0x7a6aaa] }
+  const o = APPARITIONS.optionsDeCible(M6_MISSION.casting.cibles[0], 0, resoudreAncres(M6_MISSION, M6.ancres), commun)
+  expect([o.lockState, o.telephone, o.assise, o.fleeSideways]).toEqual([STATES.PHONE, true, canape().assise, true])
+  return new NPC(o)
 }
 const run = (npc, seconds, dt = 1 / 60) => { for (let s = 0; s < seconds - 1e-9; s += dt) npc.update(dt) }
 // Poids d'un clip dans la pose : 0 s'il ne joue pas (three donne un poids de 1 à une action jamais lancée).

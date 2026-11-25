@@ -55,7 +55,7 @@ const KINDS = {
   // Comme mountLevel en M6 (tâche A6 du lot 3) : son modèle imposé, le polo sombre teint sur son seul maillage (ici
   // Shirt, le nom de ce maillage dans le faux modèle), l'ombre des civils
   'commanditaire au téléphone': () => new NPC({ isTarget: true, color: 0xcc4422, x: 4, z: 4, bounds: BOUNDS,
-    hideMarker: true, lockState: 'phone', onPhone: true, shadowRole: 'civil',
+    hideMarker: true, lockState: 'phone', telephone: true, assise: 0.2, shadowRole: 'civil',
     casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0x3a3f4a } } }),
   // Marc (M2) : son polo beige sur une copie du seul matériau de ce maillage
   'cible au polo teinté': () => new NPC({ isTarget: true, color: 0xcc4422, x: -4, z: 4, bounds: BOUNDS,
@@ -207,17 +207,20 @@ describe('NPC.dispose, niveau 1 : tout ce que le PNJ possède est libéré, rien
     expect(glb.labels).toEqual([])
   })
 
+  // Le téléphone du commanditaire (tâche 3b.5 du lot 3, src/gfx/phonePose.js) : coque, écran et halo, trois maillages à
+  // lui, sous l'os de sa main droite.
   it('marqueurs de la cible et téléphone du commanditaire : possédés, donc libérés', () => {
     const target = KINDS['cible marquée']()
     const boss = KINDS['commanditaire au téléphone']()
     const marker = target.mesh.userData.marker, ring = target.mesh.userData.ring
-    let phone = null
-    boss.mesh.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) phone = o })
-    expect([marker, ring, phone].every(Boolean)).toBe(true)
+    const phone = []
+    boss.mesh.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) phone.push(o) })
+    expect([marker, ring].every(Boolean)).toBe(true)
+    expect(phone.map(o => o.parent === boss.telephone)).toEqual([true, true, true])
     const freed = []
-    for (const o of [marker, ring, phone]) for (const r of [o.geometry, o.material]) r.addEventListener('dispose', () => freed.push(r))
+    for (const o of [marker, ring, ...phone]) for (const r of [o.geometry, o.material]) r.addEventListener('dispose', () => freed.push(r))
     target.dispose(); boss.dispose()
-    expect(freed).toHaveLength(6)
+    expect(freed).toHaveLength(10)
   })
 
   it('PNJ procédural (modèles absents) : tout est à lui, tout est libéré', async () => {
@@ -268,7 +271,7 @@ describe('NPC.dispose, niveau 2 : faux renderer', () => {
       const b = info.ancres.zone
       const at = () => ({ x: b.minX + Math.random() * (b.maxX - b.minX), z: b.minZ + Math.random() * (b.maxZ - b.minZ) })
       const npcs = [new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: b, hideMarker: true, lockState: 'phone',
-        onPhone: true, shadowRole: 'civil',
+        telephone: true, assise: 0.2, shadowRole: 'civil',
         casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0x3a3f4a } } })]
       for (let i = 0; i < 2; i++) npcs.push(new NPC({ isGuard: true, color: 0x334433, ...at(), bounds: b }))
       for (let i = 0; i < 24; i++) npcs.push(new NPC({ isCivilian: true, color: 0x7a6aaa, ...at(), bounds: b, partyMode: true }))

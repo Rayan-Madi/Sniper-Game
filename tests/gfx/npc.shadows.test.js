@@ -36,7 +36,7 @@ const KINDS = {
   'garde': () => new npcMod.NPC({ isGuard: true, color: 0x334433, x: 3, z: -2, bounds: BOUNDS }),
   'civil': () => new npcMod.NPC({ isCivilian: true, color: 0x7a6aaa, x: 1, z: 2, bounds: BOUNDS, partyMode: true }),
   'commanditaire (modèle de la foule)': () => new npcMod.NPC({ isTarget: true, color: 0xcc4422, x: 4, z: 4, bounds: BOUNDS,
-    hideMarker: true, lockState: 'phone', onPhone: true, casting: { model: 'gangster_man_02', strict: true }, shadowRole: 'civil' }),
+    hideMarker: true, lockState: 'phone', telephone: true, assise: 0.2, casting: { model: 'gangster_man_02', strict: true }, shadowRole: 'civil' }),
   'Verne (cible au modèle du pool des civils)': () => new npcMod.NPC({ isTarget: true, color: 0xcc4422, x: -4, z: 4,
     bounds: BOUNDS, casting: { model: 'mafia_woman_02', strict: true } }),
 }
