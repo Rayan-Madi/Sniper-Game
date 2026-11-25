@@ -24,7 +24,8 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // les vrais modules, les assertions inchangées. Les pièces du casting des cibles, des gardes et des civils y sont
 // passées : leurs témoins retirent la pièce d'une copie d'apparitions.js exécutée telle quelle
 // (tests/campaign/moduleModifie.js), qui prend la place du vrai module dans la portée. Témoin de l'adaptation : la
-// portée d'avant la tâche sur le main.js de la tâche, vue rouge (ReferenceError: optionsDeCible is not defined).
+// portée d'avant la tâche sur le main.js de la tâche, vue rouge (ReferenceError: getObstacles is not defined : commun,
+// construit avant la première cible, lit getObstacles() en premier).
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')

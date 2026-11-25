@@ -7,16 +7,17 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 // ensuite) ; les captures de M1 à M6 restent identiques à l'octet. Une entrée à zone nommée (cible, garde par son entrée
 // de casting.gardes.entrees, civils) apparaît dans sa zone, hors des obstacles de la carte élargis de 0,35 m (le rayon
 // d'un PNJ, celui de blocked() de src/npc.js), et y marche (bounds). Une cible posée à une place ne tire rien : sa
-// position, son assise, son pas debout et son cap viennent de la place. NPC gagne deux options sans tirage, cap et
-// assise.
+// position, son assise, son pas debout et son cap viennent de la place ; si elle cite aussi une zone, elle y marche, et
+// une zone que les lieux n'ont pas est une erreur qui la nomme. NPC gagne deux options sans tirage, cap et assise.
 //
 // Témoins (module neuf : vus rouges sur ses copies fautives, chacune rejouée ici, exécutée telle quelle,
 // tests/campaign/moduleModifie.js). Du plan : x et z échangés (la suite des tirages relue) ; la zone nommée sans le
 // nouveau tirage (le point dans l'obstacle) ; standUp omis (le pas debout du commanditaire, qui sortait du canapé, est
 // perdu) ; nombreDeGardes de la révision précédente du plan, g => Array.isArray(g) ? g.length : g (l'objet d'A6 rendu :
 // i < { nombre: 2 } est faux, aucun garde monté, sans erreur). Ajoutés : les obstacles non élargis (rayon 0) ; la zone de
-// l'entrée d'un garde ignorée ; la zone des civils ignorée. NPC, cap et assise : vus rouges sur le src/npc.js d'avant la
-// tâche, qui ignore ces options (rotation 0, hauteur groundY).
+// l'entrée d'un garde ignorée ; la zone des civils ignorée ; après la relecture, la zone d'une cible à place ignorée
+// (bounds: lieux.zone) et sa zone absente sans erreur (bounds: lieux.zones?.[c.zone] ?? lieux.zone). NPC, cap et
+// assise : vus rouges sur le src/npc.js d'avant la tâche, qui ignore ces options (rotation 0, hauteur groundY).
 
 // src/npc.js importe la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../../src/scene.js', async () => {
@@ -135,6 +136,23 @@ function casPlace(A) {
   })
 }
 
+// Une cible à place qui cite aussi une zone (précision de la tâche 3b.4, contrat livré à 3b.6 à 3b.12, à 3c et à 3d) :
+// posée à sa place, sans tirage, et bornée à sa zone. Le canapé est hors de l'étal : la position vient de la place, pas
+// d'un tirage dans la zone.
+function casPlaceEtZone(A) {
+  const random = hasard([])
+  const o = A.optionsDeCible({ modele: 'gangster_man_02', femme: false, place: 'canape', zone: 'etal' }, 0, LIEUX, commun(random))
+  expect(random.n, 'tirages').toBe(0)
+  expect([o.x, o.z, o.assise, o.standUp, o.cap], 'la place').toEqual([-8, -21.7, 0.2, [0, 0.5], 1.5])
+  expect(o.bounds, 'bornée à sa zone').toBe(ZONES.etal)
+}
+
+// Sa zone absente des lieux : une erreur qui la nomme, comme pour une cible sans place.
+function casPlaceZoneAbsente(A) {
+  expect(() => A.optionsDeCible({ modele: 'gangster_man_02', femme: false, place: 'canape', zone: 'quai' }, 0, LIEUX,
+    commun(hasard([])))).toThrow(/quai/)
+}
+
 // (4) Les gardes : sans entrées, l'apparition d'aujourd'hui ; le modèle de la mission pour tous (A6) ; une entrée à
 // zone, dans sa zone hors des obstacles ; une entrée sans zone, comme aujourd'hui.
 function casGardeSansEntree(A) {
@@ -207,6 +225,8 @@ describe('apparitions.js : une zone nommée, hors des obstacles', () => {
 
 describe('apparitions.js : une cible posée à sa place', () => {
   it('(3) aucun tirage ; position, assise, pas debout et cap de la place ; au téléphone comme mountLevel d\'avant', () => casPlace(APPARITIONS))
+  it('une cible à place qui cite aussi une zone : sa place, sans tirage, et bornée à sa zone', () => casPlaceEtZone(APPARITIONS))
+  it('une cible à place dont la zone manque aux lieux : erreur qui la nomme', () => casPlaceZoneAbsente(APPARITIONS))
 
   it('une zone nommée que les lieux n\'ont pas : erreur qui la nomme', () => {
     expect(() => APPARITIONS.optionsDeCible({ modele: 'gangster_man_01', femme: false, zone: 'quai' }, 0, LIEUX, commun(hasard([0.5, 0.5]))))
@@ -247,6 +267,9 @@ describe('témoins rejoués', () => {
     temoin('nombreDeGardes de la révision précédente du plan', ['return gardes.nombre', 'return Array.isArray(gardes) ? gardes.length : gardes'], casNombreDeGardes),
     temoin('la zone de l\'entrée d\'un garde ignorée', ['apparition(gardes.entrees?.[i]?.zone, lieux, commun)', 'apparition(undefined, lieux, commun)'], casGardeEntrees),
     temoin('la zone des civils ignorée', ['apparition(civils.zone, lieux, commun)', 'apparition(undefined, lieux, commun)'], casCivils),
+    temoin('la zone d\'une cible à place ignorée', ['bounds: zoneDe(c.zone, lieux) }', 'bounds: lieux.zone }'], casPlaceEtZone),
+    temoin('la zone absente d\'une cible à place, sans erreur', ['bounds: zoneDe(c.zone, lieux) }',
+      'bounds: lieux.zones?.[c.zone] ?? lieux.zone }'], casPlaceZoneAbsente),
   ]
   // Vrai quand une assertion du cas échoue sur la copie fautive. Une copie qui plante (TypeError, ReferenceError) n'est
   // pas un rouge : son erreur remonte telle quelle, et le test le dit.
