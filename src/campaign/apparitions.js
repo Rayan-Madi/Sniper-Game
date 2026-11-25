@@ -9,7 +9,7 @@
 // memtest. Une entrée à zone nommée (la zone d'une cible, de l'entrée d'un garde, des civils : une ancre du groupe zones
 // de la carte, lieux.zones) apparaît dans sa zone, hors des obstacles de la carte élargis du rayon d'un PNJ, et y marche.
 // Une cible posée à une place (lieux.places) ne tire rien : sa position, son assise, son pas debout et son cap viennent
-// de la place.
+// de la place. Une zone ou une place que les lieux n'ont pas est une erreur qui la nomme.
 //
 // commun : ce que mountLevel donne à toutes les apparitions d'une mission, { random (Math.random dans le jeu, à graine
 // dans les captures et le memtest), obstacles (getObstacles() de src/maps/index.js), groundY, allure, sideFlee (la
@@ -56,6 +56,15 @@ function zoneDe(nomZone, lieux) {
   return zone
 }
 
+// La place d'une cible (une ancre de lieux.places), sinon null. Une place que les lieux n'ont pas est une erreur qui la
+// nomme, comme une zone (resoudreAncres l'a déjà refusée au montage) : jamais un tirage en silence dans une zone.
+function placeDe(nomPlace, lieux) {
+  if (!nomPlace) return null
+  const place = lieux.places?.[nomPlace]
+  if (!place) throw new Error(`apparition : la place « ${nomPlace} » manque aux lieux de la mission`)
+  return place
+}
+
 // Où apparaît un PNJ et où il marche : dans la zone nommée de son entrée, hors des obstacles ; sans elle, dans la zone de
 // la mission, comme avant la tâche (deux tirages, sans regarder les obstacles).
 function apparition(nomZone, lieux, commun) {
@@ -67,7 +76,7 @@ function apparition(nomZone, lieux, commun) {
 // La cible i de la mission (c : casting.cibles[i]) : posée à sa place (le canapé du commanditaire de M6), sans tirage,
 // sinon tirée dans sa zone. mountLevel pose ensuite npc.cibleId = i.
 export function optionsDeCible(c, i, lieux, commun) {
-  const place = c.place ? lieux.places[c.place] : null
+  const place = placeDe(c.place, lieux)
   const telephone = c.routine === 'telephone'
   const { x, z, bounds } = place ? { x: place.x, z: place.z, bounds: zoneDe(c.zone, lieux) } : apparition(c.zone, lieux, commun)
   return {
