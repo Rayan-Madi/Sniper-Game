@@ -9,7 +9,7 @@ vi.mock('../src/scene.js', async () => {
 })
 
 import { scene } from '../src/scene.js'
-import { MAP_BUILDERS } from '../src/maps/index.js'
+import { MAP_BUILDERS, solidMeshes } from '../src/maps/index.js'
 import { NPC } from '../src/npc.js'
 
 const NAMES = ['M1 marché', 'M2 parking', 'M3 port', 'M4 base', 'M5 convoi', 'M6 fête']
@@ -91,5 +91,56 @@ describe('PNJ posés sur le sol de la carte', () => {
     npc.die()
     expect(npc.mesh.position.y).toBeCloseTo(0.345 + 0.2, 9)
     scene.remove(npc.mesh)
+  })
+})
+
+// Les véhicules garés de M1 (plan du sous-lot 3b, tâche 3b.7, relecture) : chaque roue pose sur ce qui est sous elle (la
+// place pavée, la terre, le trottoir), à 1 cm près, et aucun solide du décor hors de son véhicule n'y entre (le trottoir
+// de 15 cm, un fût, un tronc). Un véhicule : un groupe de la carte, en métal (la camionnette, les deux voitures) ; ses
+// roues : ses cylindres les plus bas (les pneus ; les jantes sont plus haut). Les sols, des plans, ne comptent que pour
+// le contact. La poursuite de la kill-cam (K14) et les plans des cinématiques (C17) voient les véhicules de près.
+// Témoin : la carte de la tâche 3b.7, la camionnette et la voiture rouge à cheval sur le trottoir côté marché, leurs
+// roues côté rue posées à 0 dans sa bordure (vue rouge).
+describe('M1 : les véhicules garés posent sur le sol, sans entrer dans le trottoir', () => {
+  const boite = o => new THREE.Box3().setFromObject(o)
+  const dans = (o, vehicule) => { for (let p = o; p; p = p.parent) if (p === vehicule) return true; return false }
+
+  it('chaque roue touche ce qui est sous elle à 1 cm près, et aucun solide hors de son véhicule n\'y entre', () => {
+    MAP_BUILDERS[0]()
+    scene.updateMatrixWorld(true)
+    const solides = solidMeshes()
+    const vehicules = [...new Set(solides.filter(s => s.userData.surface === 'metal' && s.parent?.isGroup && s.parent.parent === scene)
+      .map(s => s.parent))]
+    expect(vehicules, 'la camionnette et les deux voitures').toHaveLength(3)
+    const defauts = []
+    vehicules.forEach((vehicule, k) => {
+      const cylindres = []
+      vehicule.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry') cylindres.push(o) })
+      const bas = Math.min(...cylindres.map(c => boite(c).min.y))
+      const roues = cylindres.filter(c => boite(c).min.y < bas + 0.02)
+      expect(roues, `véhicule ${k} : quatre roues`).toHaveLength(4)
+      for (const r of roues) {
+        const b = boite(r), c = b.getCenter(new THREE.Vector3())
+        const nom = `véhicule ${k}, roue en (${c.x.toFixed(2)} ; ${c.z.toFixed(2)})`
+        // Ce qui est sous la roue : le premier solide hors du véhicule, sur un rayon vertical parti 1 m au-dessus de son bas
+        const rayon = new THREE.Raycaster(new THREE.Vector3(c.x, b.min.y + 1, c.z), new THREE.Vector3(0, -1, 0))
+        const sous = rayon.intersectObjects(solides, false).find(h => !dans(h.object, vehicule))
+        if (!sous) defauts.push(`${nom} : rien dessous`)
+        else if (Math.abs(b.min.y - sous.point.y) > 0.01) {
+          defauts.push(`${nom} : son bas à ${b.min.y.toFixed(3)} m, ${sous.object.userData.surface} dessous à ${sous.point.y.toFixed(3)} m`)
+        }
+        // Aucun solide hors du véhicule n'entre dans la roue (sa boîte réduite d'1 cm)
+        const reduite = b.clone().expandByScalar(-0.01)
+        for (const s of solides) {
+          if (dans(s, vehicule) || s.geometry.type === 'PlaneGeometry') continue
+          const bs = boite(s)
+          if (bs.intersectsBox(reduite)) {
+            defauts.push(`${nom} : entre dans un solide (${s.userData.surface}) de (${bs.min.toArray().map(v => v.toFixed(2)).join(' ; ')}) ` +
+              `à (${bs.max.toArray().map(v => v.toFixed(2)).join(' ; ')})`)
+          }
+        }
+      }
+    })
+    expect(defauts).toEqual([])
   })
 })

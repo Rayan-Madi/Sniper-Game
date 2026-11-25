@@ -2,7 +2,8 @@
 // sous-lot 3b, tâche 3b.7 ; rapport de la mission M1, §3). 22 h 47 : Viktor tire du toit d'un immeuble de 13 m, au
 // muret côté rue ; la rue passe en travers sous lui ; de l'autre côté, le marché qui ferme, deux rangées de quatre étals
 // (la rangée avant bâchée, la rangée arrière encore sous son auvent rayé), et l'allée entre les deux, où Markov marche
-// et téléphone (3b.8) au point d'appel, sous une lampe. La camionnette de la « livraison » attend au bord du trottoir.
+// et téléphone (3b.8) au point d'appel, sous une lampe. La camionnette de la « livraison » attend sur la place, contre
+// le trottoir.
 // L'œil (10 ; 14,2 ; 26,1) est à 31,1 m du point d'appel (2 ; 1,2 ; −1), pour les 31 m qu'annonce Anton ; le muret est à
 // 0,47 m devant lui, au bas de l'image au départ. La lumière de la nuit : la recette de M2 (ambiante bleutée, lune
 // froide), plus cinq lampes réglées en candelas (la lampe du point d'appel et quatre lampadaires) ; la lune elle-même se
@@ -126,29 +127,35 @@ export function buildMapStreet() {
     .map(x => new THREE.SphereGeometry(0.06, 8, 6).translate(x, 3.44, -1))
   fusionNonSolide(ampoules, 'guirlande', new THREE.MeshBasicMaterial({ color: 0xffc878 }))
 
-  // ─── La camionnette de la livraison, garée au bord du trottoir côté marché ───
+  // ─── La camionnette de la livraison, garée sur la place, contre le trottoir côté marché ───
+  // Ses roues sur les pavés, à 10 cm de la bordure (z = 7) : à cheval sur le trottoir, celles côté rue y entraient de
+  // 15 cm (tests/maps.ground.test.js). Sa tôle d'un gris éteint : plus claire, elle était la surface la plus lumineuse de
+  // la vue de départ après les fenêtres, et l'œil y allait avant le marché et la lampe du point d'appel.
   const van = new THREE.Group()
-  const tole = new THREE.MeshLambertMaterial({ color: 0x9a968c })
+  const zVan = 5.9
+  const tole = new THREE.MeshLambertMaterial({ color: 0x6e6a62 })
   const piece = (geo, materiau, x, y, z) => {
     const m = new THREE.Mesh(geo, materiau)
     m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true
     van.add(m)
     return m
   }
-  piece(new THREE.BoxGeometry(3.4, 2.2, 2.0), tole, -7.2, 1.3, 7.6)          // la caisse
-  piece(new THREE.BoxGeometry(1.6, 1.6, 2.0), tole, -4.7, 1.0, 7.6)          // la cabine
-  const pareBrise = piece(new THREE.BoxGeometry(0.04, 0.6, 1.7), new THREE.MeshLambertMaterial({ color: 0x18222c }), -3.88, 1.35, 7.6)
+  piece(new THREE.BoxGeometry(3.4, 2.2, 2.0), tole, -7.2, 1.3, zVan)         // la caisse
+  piece(new THREE.BoxGeometry(1.6, 1.6, 2.0), tole, -4.7, 1.0, zVan)         // la cabine
+  const pareBrise = piece(new THREE.BoxGeometry(0.04, 0.6, 1.7), new THREE.MeshLambertMaterial({ color: 0x18222c }), -3.88, 1.35, zVan)
   const pneu = new THREE.MeshLambertMaterial({ color: 0x141414 })
-  for (const x of [-8.2, -4.9]) for (const z of [6.75, 8.45]) {
+  for (const x of [-8.2, -4.9]) for (const z of [zVan - 0.85, zVan + 0.85]) {
     piece(new THREE.CylinderGeometry(0.36, 0.36, 0.25, 14).rotateX(Math.PI / 2), pneu, x, 0.36, z)
   }
   add(solide(van, 'metal'))
   traversable(pareBrise)
-  addObstacle({ minX: -8.9, maxX: -3.9, minZ: 6.6, maxZ: 8.6 })
+  addObstacle({ minX: -8.9, maxX: -3.9, minZ: zVan - 1, maxZ: zVan + 1 })
 
   // ─── Les voitures garées, les arbres, les lampadaires ───
+  // La voiture bleue sur la terre derrière le trottoir côté poste ; la rouge sur la terre au bord de la place, contre le
+  // trottoir côté marché (comme la camionnette : à cheval sur lui, ses roues y entraient)
   car(-8, 21.5, 0x2a3a4a, Math.PI / 2)
-  car(18.5, 7.8, 0x4a2a2a, Math.PI / 2)
+  car(18.5, 5.9, 0x4a2a2a, Math.PI / 2)
   for (const [x, z] of [[-18.5, 7.8], [-11.5, 7.8], [-12, 18.6], [21, 18.6]]) tree(x, z)
   // Quatre lampadaires de 6 cd : le fût de 6,5 m porte l'ampoule (de 6,45 à 6,75 m) ; avec la lampe du point d'appel,
   // cinq PointLight dans la carte

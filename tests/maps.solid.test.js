@@ -62,7 +62,8 @@ const CAS = [
   // M1 rue (réécrite au sous-lot 3b, tâche 3b.7 : le toit d'en face, la rue en travers, le marché de nuit)
   [0, 'muret du poste, côté rue (pierre)', v(10, 13.4, 27), v(0, 0, -1), 'pierre', ['z', 25.85]],
   [0, 'comptoir de la rangée avant des étals (bois)', v(2, 0.5, 3), v(0, 0, -1), 'bois', ['z', 1.25]],
-  [0, 'caisse de la camionnette (metal)', v(-7.2, 1.3, 11), v(0, 0, -1), 'metal', ['z', 8.6]],
+  // La camionnette garée sur la place, contre le trottoir côté marché (relecture de 3b.7 : à cheval sur lui avant)
+  [0, 'caisse de la camionnette (metal)', v(-7.2, 1.3, 11), v(0, 0, -1), 'metal', ['z', 6.9]],
   // La chaussée (z de 9 à 17) est sous le muret, vue de l'œil (il ne laisse voir le sol qu'au-delà de z = 8,35) : tirée
   // d'au-dessus de la rue, 1,6 m devant la façade du poste
   [0, 'chaussée (sol), tirée d\'au-dessus de la rue', v(10, 14.2, 24), v(3 - 10, 0 - 14.2, 12 - 24), 'sol', ['y', 0.01]],
