@@ -220,9 +220,9 @@ export const QUANTIFICATION_B = {
 // - index d'un niveau : MeshoptSimplifier.simplify sur l'index du LOD0, sans LockBorder (vêtements ouverts), visant
 //   50 % puis 15 % de ses triangles, sans limite d'erreur, sur les positions de la pose de liaison (plus bas) ;
 // - plancher : une primitive de moins de 1 000 triangles n'est pas simplifiée (la chemise de 992 triangles de
-//   mafia_woman_02 s'écarterait de 45 mm au LOD2), ni celle que le simplificateur ne réduit pas (mafia_boss, soupe de
-//   triangles à arêtes vives) : leurs niveaux reprennent l'accesseur d'index du LOD0 (GLTFLoader en fait la même
-//   géométrie) ;
+//   mafia_woman_02 aurait 46 mm d'erreur au LOD2, témoin de N1 ; 55 mm selon le L1), ni celle que le simplificateur
+//   ne réduit pas (mafia_boss, soupe de triangles à arêtes vives) : leurs niveaux reprennent l'accesseur d'index du
+//   LOD0 (GLTFLoader en fait la même géométrie) ;
 // - cils (ChNN_Eyelashes) : vides au LOD2 (index de 0 élément : three ne les dessine pas, un appel de moins par
 //   personnage), traités comme le reste au LOD1. Écart à la spec, qui les vide aussi au LOD1 (plan, tâche N1) : leur
 //   retrait s'écarte de 5,2 à 11,4 mm de la peau (relevé de N1), trois à six fois l'erreur du LOD1 de leur modèle (1,3

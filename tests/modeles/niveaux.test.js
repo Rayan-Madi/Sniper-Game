@@ -24,8 +24,9 @@ import { MODELS } from '../../src/characters.js'
 // tests/modeles/sortie.test.js vérifie que ces fichiers sont, à l'octet près, ceux du pipeline.
 //
 // Témoins rouges (rapport de la tâche N1) : sorties de G3 (aucun niveau) ; pipeline sans plancher (la chemise de 992
-// triangles de mafia_woman_02 simplifiée, 45 mm d'erreur au LOD2) ; niveaux construits avec leurs propres sommets ;
-// écarts annoncés égaux aux erreurs du simplificateur.
+// triangles de mafia_woman_02 simplifiée : 46 mm d'erreur au LOD2, 0,026306 × 1,7517 m mesurés par le témoin de N1,
+// 55 mm selon le L1) ; niveaux construits avec leurs propres sommets ; écarts annoncés égaux aux erreurs du
+// simplificateur.
 
 const RACINE = resolve(__dirname, '../..')
 const SORTIES = join(RACINE, 'public', 'models')
@@ -117,7 +118,8 @@ describe('niveaux dans les fichiers livrés (en-tête JSON, manifeste)', () => {
         })
       }
     }
-    // la chemise de 992 triangles de mafia_woman_02 (55 mm d'erreur au LOD2 si simplifiée, spec §3.4) en fait partie
+    // la chemise de 992 triangles de mafia_woman_02 en fait partie (simplifiée : 46 mm d'erreur au LOD2, témoin de N1 ;
+    // 55 mm selon le L1, spec §3.4)
     expect(vues).toContain('mafia_woman_02.glb Ch07_Shirt')
     expect(vues).toContain('mafia_boss.glb vanguard_visor')
   })
