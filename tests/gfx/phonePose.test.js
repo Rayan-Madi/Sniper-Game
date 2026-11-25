@@ -316,6 +316,23 @@ describe('creerTelephone, allumerEcran : la coque, l\'écran, sa lueur', () => {
     expect(new THREE.Box3().setFromBufferAttribute(pos).getSize(new THREE.Vector3()).x).toBeCloseTo(0.16, 3)
   })
 
+  // Relecture de 3b.5 : sur le fond sombre, au-delà de la joue, le bord du disque se devinait en rond bleuté. L'écran
+  // affiche en sRGB : une lueur additive faible en lumière linéaire y remonte beaucoup (0,04 donne déjà 0,22). Le bord
+  // ne se voit plus quand la lueur perçue à 80 % du rayon tombe au dixième de celle du centre.
+  it('le bord du halo ne se dessine pas sur le noir : à 80 % du rayon, la lueur perçue (sRGB) au dixième au plus de celle du centre', () => {
+    const { halo } = TELEPHONE.creerTelephone().userData
+    const pos = halo.geometry.attributes.position, col = halo.geometry.attributes.color
+    const rayon = []   // [r relatif, intensité] le long de l'axe +X du disque
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getY(i)) < 1e-6 && pos.getX(i) >= 0) rayon.push([pos.getX(i) / TELEPHONE.HALO.rayonM, col.getX(i)])
+    }
+    rayon.sort((a, b) => a[0] - b[0])
+    const a = rayon.findLast(([r]) => r <= 0.8), b = rayon.find(([r]) => r >= 0.8)
+    const i08 = b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (0.8 - a[0]) / (b[0] - a[0])
+    const percue = i => new THREE.Color(i * halo.material.opacity, 0, 0).convertLinearToSRGB().r
+    expect(percue(i08) / percue(rayon[0][1]), 'à 80 % du rayon').toBeLessThanOrEqual(0.1)
+  })
+
   it('allumerEcran : écran et halo éteints, puis rallumés', () => {
     const t = TELEPHONE.creerTelephone()
     const { ecran, halo } = t.userData

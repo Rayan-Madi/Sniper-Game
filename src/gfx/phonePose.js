@@ -31,8 +31,13 @@ export const TELEPHONE = { taille: [0.05, 0.11, 0.012], leLongDesDoigts: 0.08, v
 // La lueur de l'écran sur la joue : un disque additif (rayon, m), plus clair au centre et éteint au bord, de la couleur
 // d'un écran (intensité au centre, de 0 à 1, que multiplie l'opacité) ; au rendu, il fait face à la caméra et avance vers
 // elle de avanceM depuis l'écran, pour que la joue, plus près de la caméra, ne le cache pas tout entier.
+// Ses anneaux ([rayon relatif, intensité]) : la lueur perçue décroît en courbe douce (1 - smoothstep du rayon), donc,
+// l'écran affichant en sRGB, l'intensité en lumière linéaire suit cette courbe à la puissance 2,2. Une décroissance
+// linéaire jusqu'au bord (0,22 à 60 % du rayon, 0,11 à 80 %) remontait en sRGB et dessinait sur le fond sombre, au-delà
+// de la joue, le rond bleuté du disque (relecture de 3b.5) ; le centre éclaire la joue comme avant.
+const lueurPercue = r => 1 - r * r * (3 - 2 * r)
 export const HALO = { rayonM: 0.08, couleur: 0x6fa8ff, opacite: 0.35, avanceM: 0.04,
-  anneaux: [[0, 1], [0.3, 0.6], [0.6, 0.22], [1, 0]], cotes: 20 }
+  anneaux: [0, 0.2, 0.4, 0.6, 0.8, 1].map(r => [r, lueurPercue(r) ** 2.2]), cotes: 20 }
 
 // Le nom de la main droite parmi des noms d'os : celui dont le nom Mixamo nu (boneKey) est RightHand, ou null. Le filtre
 // d'avant la tâche (« hand » et la lettre « r », que « mixamorig » contient déjà) prenait la main gauche.

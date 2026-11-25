@@ -43,6 +43,18 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
         g.scene.traverse(o => { if (o.isSkinnedMesh) o.name = `${PREFIXES_MAILLAGES[key]}_Shirt` })
         g.animations.push(new THREE.AnimationClip('Run', 0.6, [
           new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 0.6], [0, 0, 0, 1, 0, 0, 0, 1])]))
+        // Comme les clips Mixamo, chaque clip mène le bras droit à chaque image (ici le long du corps, qui se balance de
+        // 3°) : la pose du téléphone se pose par-dessus, et ce que le clip réécrit se voit dès qu'elle cesse. Un bras
+        // immobile ne suffirait pas : three ne réécrit un os que si la valeur du clip a changé depuis l'image d'avant
+        // (PropertyMixer.apply). Death : la pose assise de Talk, le bras droit compris (le commanditaire tué sur le
+        // canapé).
+        const balance = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, 0, 0)).toArray()
+        for (const clip of g.animations) for (const k of ['RightArm', 'RightForeArm', 'RightHand']) {
+          const d = clip.duration
+          clip.tracks.push(new THREE.QuaternionKeyframeTrack(`${g.bones[k].name}.quaternion`, [0, d / 2, d], [0, 0, 0, 1, ...balance, 0, 0, 0, 1]))
+        }
+        const talk = g.animations.find(c => c.name === 'Talk')
+        g.animations.push(new THREE.AnimationClip('Death', 1, talk.tracks.map(t => t.clone())))
         return g
       }
     },
@@ -166,9 +178,82 @@ describe('la main du téléphone n\'est pas une zone touchée pendant la pose (d
     const rayon = rayonDeDroite(oreilleDroite(npc))
     expect(hz.rayVsZones(rayon, npc.hitZones())?.part).toBe('tete')
     expect(hz.rayVsZones(rayon, hz.zonesFromSkeleton(npc.character.model))?.part, 'témoin : la main posée est sur le rayon').toBe('membre')
-    // Lâché (la fuite), la main redevient une zone : au premier pas de fuite, avant que le clip ne la baisse
+    // En fuite, la pose descend au fil du fondu vers la course : la main reste hors des zones tant que son poids dépasse
+    // la moitié, puis elle compte de nouveau (zones prises avec la main droite)
+    const toutes = () => hz.zonesFromSkeleton(npc.character.model).length
     npc.flee(new THREE.Vector3(10, 1, 10))
-    expect(hz.rayVsZones(rayon, npc.hitZones())?.part).toBe('membre')
+    expect(npc.hitZones().length, 'au départ de la fuite, la main encore à l\'oreille : hors des zones').toBe(toutes() - 1)
+    for (let i = 0; i < 60 && npc.poidsTelephone > 0.5; i++) npc.update(1 / 60)
+    expect(npc.poidsTelephone).toBeLessThanOrEqual(0.5)
+    expect(npc.hitZones().length, 'la pose sous la moitié : la main compte').toBe(toutes())
+  })
+})
+
+// ─── Le bras quitte l'oreille sans saut (relecture de 3b.5) ─────────
+// Le saut relevé : à la mort, update sortait avant la pose et le clip de mort réécrivait le bras à l'image suivante, la
+// main passant de l'oreille aux genoux en une image (dans la lunette, au début de la kill-cam), le halo resté allumé
+// flottant autour du téléphone ; en fuite, de même vers la course. La pose descend désormais, accélérée puis freinée.
+// La distance de la main à l'oreille, image par image : { pas, chemin }, le plus grand écart d'une image à la suivante et
+// celui du début à la fin.
+const pasMax = (npc, images, dt, mesure) => {
+  const debut = mesure()
+  let avant = debut, pas = 0
+  for (let i = 0; i < images; i++) { npc.update(dt); const m = mesure(); pas = Math.max(pas, Math.abs(m - avant)); avant = m }
+  return { pas, chemin: Math.abs(avant - debut) }
+}
+// Sans saut : le pas le plus vif reste sous deux fois et demie le pas moyen d'une descente à vitesse constante sur sa
+// durée (dureeS) : 1,5 pour la courbe accélérée puis freinée, jusqu'à 1,3 pour l'arc que la main décrit autour de l'épaule
+// (2,0 mesuré). Le saut d'avant faisait tout le chemin en une image : 15 à 21 fois le pas moyen.
+const sansSaut = ({ pas, chemin }, dureeS) => {
+  expect(chemin, 'le bras a quitté l\'oreille').toBeGreaterThan(0.3)
+  expect(pas, `aucun saut (chemin de ${chemin.toFixed(2)} m)`).toBeLessThanOrEqual(2.5 * chemin * (1 / 60) / dureeS)
+}
+describe('à la mort, le bras quitte l\'oreille sans saut', () => {
+  const tue = () => {
+    const npc = pnj({ telephone: true, assise: 0.2 })
+    run(npc, 0.5)
+    casALOreille(npc)
+    return npc
+  }
+  it('une image après die() : la main à 3 cm au plus de sa place de la dernière image vivante ; écran et lueur éteints', () => {
+    const npc = tue(), main = os(npc, 'RightHand'), avant = W(main)
+    npc.die()
+    npc.update(1 / 60)
+    expect(W(main).distanceTo(avant), 'la main ne saute pas').toBeLessThanOrEqual(0.03)
+    expect(npc.telephone.userData.halo.visible, 'la lueur éteinte : plus de joue à éclairer').toBe(false)
+  })
+  it('kill-cam (temps × 0,18) : 8 images après le tir, la main encore à l\'oreille', () => {
+    const npc = tue()
+    npc.die()
+    run(npc, 8 * 0.18 / 60, 0.18 / 60)
+    casALOreille(npc)
+  })
+  it('puis le bras descend vers le clip de mort en 0,35 s, sans saut ; au bout, poids 0, la main loin de l\'oreille, le téléphone éteint dans la main', () => {
+    const npc = tue(), main = os(npc, 'RightHand')
+    npc.die()
+    sansSaut(pasMax(npc, 45, 1 / 60, () => W(main).distanceTo(oreilleDroite(npc))), 0.35)
+    expect(npc.poidsTelephone, 'la pose levée').toBe(0)
+    expect(W(main).distanceTo(oreilleDroite(npc)), 'le bras du clip de mort').toBeGreaterThan(0.4)
+    expect([npc.telephone.visible, hz.boneKey(npc.telephone.parent?.name)], 'gardé dans la main').toEqual([true, 'RightHand'])
+    expect(npc.telephone.userData.halo.visible).toBe(false)
+  })
+})
+
+describe('en fuite, le bras quitte l\'oreille au fil du fondu vers la course', () => {
+  it('écran éteint dès le départ ; la main quitte l\'oreille sans saut ; le téléphone visible tant que la pose dure, caché au bout du fondu (0,25 s)', () => {
+    const npc = pnj({ telephone: true, assise: 0.2 })
+    run(npc, 0.5)
+    const main = os(npc, 'RightHand')
+    npc.flee(new THREE.Vector3(10, 1, 10))
+    expect(npc.telephone.userData.halo.visible, 'l\'appel coupé : lueur éteinte').toBe(false)
+    const vu = []
+    sansSaut(pasMax(npc, 24, 1 / 60, () => {
+      vu.push([npc.telephone.visible, npc.poidsTelephone])
+      return W(main).distanceTo(oreilleDroite(npc))
+    }), 0.25)
+    expect(vu[1][0], 'encore en main à la première image').toBe(true)
+    expect(vu.every(([visible, poids]) => visible === poids > 0), 'caché quand la pose finit, pas avant').toBe(true)
+    expect(vu.at(-1)).toEqual([false, 0])
   })
 })
 

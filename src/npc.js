@@ -5,7 +5,7 @@ import { getObstacles } from './maps/index.js'
 import { disposeObject } from './gfx/dispose.js'
 import { npcCastsShadow } from './gfx/quality.js'
 import { zonesFromSkeleton, zonesFromProcedural } from './shot/hitzones.js'
-import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone } from './gfx/phonePose.js'
+import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran } from './gfx/phonePose.js'
 
 // Ombre des personnages (préréglage graphique, spec du lot 1 §4.3) : 'tous', 'cibles-gardes' ou 'aucun'. main.js le pose
 // (applyQuality) avant de monter une mission ; il vaut pour les PNJ créés ensuite, applyShadows le reporte sur ceux
@@ -17,8 +17,14 @@ export function npcShadowMode() { return shadowMode }
 // Durée (s de jeu) pendant laquelle le corps d'un PNJ abattu reste à terre.
 const BODY_TIME = 8
 
-// Fondu entre deux clips (s) ; le commanditaire qui se lève pour fuir quitte le canapé pendant ce temps.
+// Fondu entre deux clips (s) ; le commanditaire qui se lève pour fuir quitte le canapé pendant ce temps, et le bras du
+// téléphone quitte l'oreille (_lacherTelephone).
 const CLIP_FADE = 0.25
+
+// À la mort, le bras du téléphone quitte l'oreille pour le clip de mort en ce temps (s de jeu, 1,9 s vues au ralenti de
+// la kill-cam) : coupée net, la pose laissait le clip réécrire le bras à l'image suivante, la main passant de l'oreille
+// aux genoux en une image (relecture de 3b.5).
+const POSE_MORT_S = 0.35
 
 // Collision XZ contre les obstacles de la map (rayon PNJ ~0.35)
 function blocked(x, z, r = 0.35) {
@@ -236,9 +242,11 @@ export class NPC {
     } else {
       this.mesh = makePerson(color, isTarget, isGuard, { hideMarker, hat, female })
     }
-    // Téléphone : le groupe (npc.telephone), le poids de la pose du bras (0 à 1) et les os qu'elle mène
+    // Téléphone : le groupe (npc.telephone), le poids de la pose du bras (0 à 1), sa menée en cours (_menerPoseTelephone)
+    // et les os qu'elle mène
     this.telephone = null
     this._poidsTel = 0
+    this._meneeTel = null
     this._osTel    = null
     if (telephone) this._prendreTelephone(telephone)
     this.mesh.position.set(x, assise ?? groundY, z)   // les pieds sur le sol de la carte, pas sous la dalle ; assis, à l'assise
@@ -275,8 +283,13 @@ export class NPC {
 
   update(dt) {
     if (!this.alive) {
-      // laisse l'animation de mort se jouer jusqu'au bout
-      if (this.mixer && this.deathTimer > 0) { this.deathTimer -= dt; this.mixer.update(dt) }
+      // laisse l'animation de mort se jouer jusqu'au bout ; le bras du téléphone redescend par-dessus (die)
+      if (this.mixer && this.deathTimer > 0) {
+        this.deathTimer -= dt
+        this.mixer.update(dt)
+        this._avancerPoseTelephone(dt)
+        if (this._osTel && this._telephoneALOreille()) poserTelephone(this._osTel, this._poidsTel)
+      }
       // Corps retiré et libéré au bout de BODY_TIME secondes de jeu. Une durée et non un minuteur : la pause n'avance
       // pas, le ralenti de la kill-cam ralentit, et rien ne tombe sur une mission déjà démontée.
       if (this.removeIn > 0) {
@@ -315,6 +328,9 @@ export class NPC {
     else if (![STATES.FLEE, STATES.REACT, STATES.ALERT].includes(this.state) && this.stateTimer > this.stateInterval) {
       this._changeState()
     }
+
+    // Le poids de la pose du téléphone, mené vers 0 ou 1 (_menerPoseTelephone), avant que le bras ne soit posé
+    this._avancerPoseTelephone(dt)
 
     // Modèle .glb : chaque état joue SON clip (Walk, Run, Talk, Dance, Crouch…)
     if (this.character) {
@@ -391,11 +407,34 @@ export class NPC {
   // Poids de la pose du bras au téléphone (0 à 1), pour les tests et le développement.
   get poidsTelephone() { return this._poidsTel }
 
-  // Le téléphone lâché (la fuite) : caché, la pose du bras levée ; la main redevient une zone touchée.
+  // La pose du téléphone menée vers vise (0 ou 1) en dureeS secondes de jeu, accélérée puis freinée (jamais d'un coup ni
+  // à vitesse constante) ; arrivée à 0, le téléphone est caché si cacher. Avancée à chaque image par update, avant la
+  // pose du bras ; la fuite et la mort s'en servent (relecture de 3b.5), décrocher et raccrocher aussi (3b.6).
+  _menerPoseTelephone(vise, dureeS, cacher = false) {
+    this._meneeTel = { de: this._poidsTel, vise, dureeS, cacher, t: 0 }
+  }
+
+  _avancerPoseTelephone(dt) {
+    const m = this._meneeTel
+    if (!m) return
+    m.t += dt
+    const k = Math.min(1, m.t / m.dureeS)
+    this._poidsTel = m.de + (m.vise - m.de) * k * k * (3 - 2 * k)
+    if (k < 1 && this._poidsTel !== m.vise) return   // arrivée : k à 1, ou la courbe arrondie au but une image plus tôt
+    this._meneeTel = null
+    if (m.cacher && m.vise === 0) this.telephone.visible = false
+  }
+
+  // Le téléphone lâché (la fuite) : l'appel coupé (écran et lueur éteints), le bras quitte l'oreille au fil du fondu
+  // vers la course (CLIP_FADE, comme le lever), puis le téléphone est caché ; la main redevient une zone touchée dès
+  // que la pose passe sous la moitié. Hors pose (rangé, 'poche'), il reste caché.
   _lacherTelephone() {
     if (!this.telephone) return
+    allumerEcran(this.telephone, false)
+    if (this._telephoneALOreille()) { this._menerPoseTelephone(0, CLIP_FADE, true); return }
     this.telephone.visible = false
     this._poidsTel = 0
+    this._meneeTel = null
   }
 
   // Crossfade vers un clip nommé (mappé via cfg.anims). Sans correspondance, ne fait rien.
@@ -712,6 +751,13 @@ export class NPC {
     }
     if (this.mesh.userData.marker) this.mesh.userData.marker.visible = false
     if (this.mesh.userData.ring)   this.mesh.userData.ring.visible = false
+    // Le téléphone (relecture de 3b.5) : l'appel coupé, écran et lueur éteints (la main quitte la joue : la lueur
+    // flotterait en bulle autour du téléphone) ; le bras quitte l'oreille pour le clip de mort en POSE_MORT_S, par-dessus
+    // lui (update), et le téléphone reste dans la main
+    if (this.telephone) {
+      allumerEcran(this.telephone, false)
+      if (this._telephoneALOreille()) this._menerPoseTelephone(0, POSE_MORT_S)
+    }
     // Le corps part au bout de 8 s de jeu (update), libéré ; gardé (garderCorps), il reste jusqu'au démontage
     this.removeIn = this.corpsGarde ? Infinity : BODY_TIME
   }
