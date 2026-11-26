@@ -1,4 +1,4 @@
-# 🎯 SNIPER
+# 🎯 LINE
 
 > **Mon projet JavaScript le plus ambitieux, poussé au maximum.**
 > Un jeu de tir 3D complet, développé **« from scratch » en Three.js / WebGL, sans
