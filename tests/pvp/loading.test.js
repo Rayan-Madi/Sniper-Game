@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { modelesDuPvp } from '../../src/campaign/modeles.js'
 
 // Départ d'une manche PvP pendant le chargement des modèles (spec du lot 1 §4.4 et §6) : la manche attend les modèles
 // derrière l'écran PRÉPARATION DU DOSSIER, sinon la foule et l'avatar seraient procéduraux (et l'avatar du
@@ -25,13 +26,16 @@ vi.mock('../../src/pvp/pvpIntro.js', () => ({
   isPvpIntroActive: () => intro.active,
   stopPvpIntro() { intro.active = false; intro.onDone = null },
 }))
-// Chargement des modèles piloté : en cours tant que load.settled est faux, fini quand load.finish() est appelé.
-const load = vi.hoisted(() => ({ settled: true, progress: 1, promise: Promise.resolve(), finish: () => {} }))
+// Chargement des modèles piloté : en cours tant que load.settled est faux, fini quand load.finish() est appelé. Un
+// ensemble passé aux adaptateurs (urls : la manche attend le pool du PvP, tâche D2 du lot 5) suit le même état, sauf
+// quand load.prets le pilote à part : ses fichiers prêts, quand le reste de ce qui a été demandé est encore en route.
+const load = vi.hoisted(() => ({ settled: true, progress: 1, promise: Promise.resolve(), finish: () => {}, prets: null }))
+const pretsSeuls = urls => !!(urls && load.prets && urls.every(u => load.prets.has(u)))
 vi.mock('../../src/characters.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  charactersSettled: () => load.settled,
-  charactersReady: () => load.promise,
-  charactersProgress: () => load.progress,
+  charactersSettled: urls => (pretsSeuls(urls) ? true : load.settled),
+  charactersReady: urls => (pretsSeuls(urls) ? Promise.resolve() : load.promise),
+  charactersProgress: urls => (pretsSeuls(urls) ? 1 : load.progress),
 }))
 
 class FakeWebSocket {
@@ -78,6 +82,7 @@ beforeAll(async () => {
 // Modèles en cours de chargement jusqu'à load.finish().
 beforeEach(() => {
   intro.active = false; intro.onDone = null; intro.role = null; intro.plays = 0
+  load.prets = null
   load.settled = false
   load.progress = 0.4
   load.promise = new Promise(r => { load.finish = () => { load.settled = true; load.progress = 1; r() } })
@@ -183,6 +188,17 @@ describe('départ de manche pendant le chargement des modèles', () => {
 
   it('modèles déjà prêts : départ immédiat, dans le même message', () => {
     load.finish()
+    const before = snap()
+    startMatch('sniper')
+    expect(added(before)).toBeGreaterThan(54)
+    expect(intro.active).toBe(true)
+  })
+
+  // Tâche D2 du lot 5 : le pool du PvP est chargé au clic MULTIJOUEUR ; l'ensemble de la mission proposée au repos du
+  // menu peut être encore en route. La manche n'attend que son pool (témoin rouge : le départ d'avant D2, qui attendait
+  // tout ce qui avait été demandé).
+  it('pool du PvP prêt, l\'ensemble d\'une mission encore en route : départ immédiat, dans le même message', () => {
+    load.prets = new Set(modelesDuPvp())
     const before = snap()
     startMatch('sniper')
     expect(added(before)).toBeGreaterThan(54)

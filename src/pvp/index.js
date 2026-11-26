@@ -11,6 +11,7 @@ import { setCampaignPaused } from '../main.js'
 import { disposeObject } from '../gfx/dispose.js'
 import { npcCastsShadow } from '../gfx/quality.js'
 import { startWhenReady, waitForCharacters, createLoadingScreen } from '../campaign/loading.js'
+import { modelesDuPvp } from '../campaign/modeles.js'
 import { el, menuEl, mpResult, mpHud, roleBanner, timerEl, partsEl, abilitiesEl, crosshairEl, killfeedEl, scoreEl, resultTitle, resultDetail, rematchBtn, etat } from './etat.js'
 import { playAlarmSound, positionalRingtone, startPvpAmbience, stopPvpAmbience } from './son.js'
 import { hideAllMpScreens } from './salon.js'
@@ -68,12 +69,16 @@ function onMatchStart(msg) {
   cancelPendingStart()   // un départ précédent encore en attente : seul celui-ci compte
   const token = ++etat.startToken
   const isCurrent = () => token === etat.startToken
+  // Le pool du PvP seul (demandé au clic MULTIJOUEUR, main.js ; plan du lot 5, tâche D2), jamais l'ensemble d'une mission
+  // encore en route. Rien en route du tout (aucun modèle demandé : jeu sans fichier GLB) : rien à attendre, départ
+  // immédiat comme avant.
+  const pool = modelesDuPvp()
   startWhenReady({
-    settled: charactersSettled,
+    settled: () => charactersSettled(pool) || charactersSettled(),
     wait: () => {
       const screen = createLoadingScreen(el('loading-screen'))
       etat.pendingStart = { screen, parts: [] }
-      return waitForCharacters({ ready: charactersReady, progress: charactersProgress, show: screen.show, hide: screen.hide, isCurrent })
+      return waitForCharacters({ ready: () => charactersReady(pool), progress: () => charactersProgress(pool), show: screen.show, hide: screen.hide, isCurrent })
     },
     start: () => {
       const parts = etat.pendingStart ? etat.pendingStart.parts : []

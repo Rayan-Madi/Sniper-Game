@@ -1,5 +1,24 @@
-import { describe, it, expect } from 'vitest'
-import { MAIN_SRC as SRC, analyse, callsIn, callsInNode } from '../gfx/mainSource.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { MAIN_SRC as SRC, analyse, callsIn, callsInNode, executer } from '../gfx/mainSource.js'
+
+// Faux GLTFLoader piloté fichier par fichier (comme tests/characters.progress.test.js), pour les fonctions de main.js
+// exécutées telles quelles avec le vrai characters.js (chargement à la demande, plus bas) : chaque fichier demandé reste
+// en route jusqu'à ok() ou echec().
+const chargeur = vi.hoisted(() => ({ enRoute: new Map(), demandes: [] }))
+vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
+  const THREE = await import('three')
+  return {
+    GLTFLoader: class {
+      loadAsync(url) {
+        chargeur.demandes.push(url)
+        return new Promise((resolve, reject) => chargeur.enRoute.set(url, {
+          ok: () => { chargeur.enRoute.delete(url); resolve({ scene: new THREE.Group(), animations: [] }) },
+          echec: () => { chargeur.enRoute.delete(url); reject(new Error('404 ' + url)) },
+        }))
+      }
+    },
+  }
+})
 
 // Câblage du chargement des modèles et du contexte perdu dans main.js (spec du lot 1 §4.4). main.js ne s'importe pas
 // sous jsdom : les aides (campaign/loading.js, characters.js) ont leurs tests, cette garde vérifie leurs points d'appel
@@ -233,4 +252,309 @@ describe('témoins de la garde', () => {
     const next = mutated(SRC.replace(text, text.replace('location.reload()', 'void 0')))
     expect(wiringFaults(next)).toContain('RECHARGER ne recharge pas la page')
   })
+})
+
+// ── Chargement à la demande (spec du lot 5 §3.5, décision 1, b : T4 de Rayan ; plan, tâche D2) ──────────────────────
+// Plus aucun modèle au chargement du module : au repos du menu, l'ensemble de la mission que propose le bouton principal
+// (chargerAuRepos), jamais dans la première seconde du menu ; au clic d'une mission, son ensemble (launchLevel), qu'elle
+// attend seul (enterLevel, et la préparation pendant son briefing) ; au clic MULTIJOUEUR, le pool du PvP ; les routes
+// ?memtest=1 et ?sonde=1, les sept (références comparables). Témoins rouges, sur le main.js d'avant D2 : les modèles
+// demandés au chargement du module (« const charactersLoading = preloadCharacters() ») ; aucun ensemble demandé au clic ;
+// une mission qui attend tout ce qui a été demandé (un autre ensemble en route la retient) ; ni MULTIJOUEUR, ni route
+// memtest. chargerAuRepos, fonction neuve : témoins par mutation.
+
+const IMPORTS_D2 = {
+  chargerModeles: './characters.js',
+  TOUS_LES_MODELES: './characters.js',
+  modelesDeLaMission: './campaign/modeles.js',
+  modelesDuPvp: './campaign/modeles.js',
+}
+
+// Appels faits hors de toute fonction (au chargement du module) : ni les fonctions déclarées, ni les rappels (flèches,
+// expressions de fonction), qui tournent plus tard.
+function appelsAuChargement(a) {
+  const out = []
+  const walk = node => {
+    if (Array.isArray(node)) return node.forEach(walk)
+    if (!node || typeof node !== 'object') return
+    if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type)) return
+    if (node.type === 'CallExpression') out.push(a.source.slice(node.callee.start, node.callee.end))
+    for (const k in node) if (k !== 'parent') walk(node[k])
+  }
+  walk(a.program.body.filter(n => n.type !== 'ImportDeclaration'))
+  return out
+}
+
+// Instruction de premier niveau dont le texte contient `bout`.
+const instruction = (a, bout) => a.program.body.find(n => n.type !== 'FunctionDeclaration' && a.source.slice(n.start, n.end).includes(bout))
+
+function demandeFaults(source) {
+  const a = analyse(source)
+  const faults = []
+  for (const [name, from] of Object.entries(IMPORTS_D2)) {
+    if (a.imports.get(name)?.from !== from) faults.push(`${name} n'est pas importé de ${from}`)
+  }
+  const auChargement = appelsAuChargement(a)
+  if (/\bpreloadCharacters\b/.test(source) || auChargement.includes('chargerModeles')) faults.push('modèles demandés au chargement du module')
+  if (auChargement.filter(c => c === 'chargerAuRepos').length !== 1) faults.push('repos du menu non programmé au chargement')
+  if (!(callsIn(a, 'showMenu') || []).some(c => c.callee === 'chargerAuRepos')) faults.push('repos du menu non programmé au retour au menu')
+  const reset = instruction(a, 'resetBtn.onclick')
+  if (!reset || !callsInNode(a, reset).some(c => c.callee === 'chargerAuRepos')) faults.push('repos du menu non programmé quand la sauvegarde est effacée')
+  const multi = instruction(a, "getElementById('btn-multiplayer').addEventListener('click'")
+  const appels = multi ? callsInNode(a, multi).map(c => a.source.slice(c.start, c.end)) : []
+  if (!appels.includes('chargerModeles(modelesDuPvp())')) faults.push('MULTIJOUEUR ne demande pas le pool du PvP')
+  const dev = a.program.body.find(n => n.type === 'IfStatement' && a.source.slice(n.test.start, n.test.end) === 'import.meta.env.DEV')
+  const route = dev && a.source.slice(dev.start, dev.end).match(/if \(q\.has\('memtest'\)\) \{[\s\S]*?\n {2}\}\n/)
+  if (!route || !/await chargerModeles\(TOUS_LES_MODELES\)/.test(route[0])) faults.push('route ?memtest=1 sans les sept modèles')
+  return faults
+}
+
+describe('main.js : chargement des modèles à la demande (lot 5, D2)', () => {
+  it('aucun modèle au chargement du module ; repos du menu programmé ; MULTIJOUEUR et route memtest câblés', () => {
+    expect(demandeFaults(SRC)).toEqual([])
+  })
+})
+
+describe('témoins de la garde du chargement à la demande', () => {
+  const mutated = (next) => { expect(next).not.toBe(SRC); return next }
+  const a = analyse(SRC)
+
+  it('les sept demandés au chargement du module, comme avant D2 : rouge', () => {
+    const next = mutated(SRC.replace(/\nchargerAuRepos\(\)/, '\nconst charactersLoading = chargerModeles(TOUS_LES_MODELES)\nchargerAuRepos()'))
+    expect(demandeFaults(next)).toContain('modèles demandés au chargement du module')
+  })
+
+  it('repos du menu oublié au chargement, au retour au menu, à l\'effacement de la sauvegarde : rouge', () => {
+    expect(demandeFaults(mutated(SRC.replace(/\nchargerAuRepos\(\)/, '\nvoid 0')))).toContain('repos du menu non programmé au chargement')
+    const fn = a.fns.get('showMenu')
+    const corps = SRC.slice(fn.start, fn.end)
+    expect(demandeFaults(mutated(SRC.replace(corps, corps.replace('chargerAuRepos()', 'void 0'))))).toContain('repos du menu non programmé au retour au menu')
+    const reset = instruction(a, 'resetBtn.onclick')
+    const texte = SRC.slice(reset.start, reset.end)
+    expect(demandeFaults(mutated(SRC.replace(texte, texte.replace('chargerAuRepos()', 'void 0'))))).toContain('repos du menu non programmé quand la sauvegarde est effacée')
+  })
+
+  it('MULTIJOUEUR sans le pool du PvP : rouge', () => {
+    const multi = instruction(a, "getElementById('btn-multiplayer').addEventListener('click'")
+    const texte = SRC.slice(multi.start, multi.end)
+    expect(demandeFaults(mutated(SRC.replace(texte, texte.replace('chargerModeles(modelesDuPvp())', 'chargerModeles([])'))))).toContain('MULTIJOUEUR ne demande pas le pool du PvP')
+  })
+
+  it('route ?memtest=1 qui n\'attend plus les sept : rouge', () => {
+    expect(demandeFaults(mutated(SRC.replace('await chargerModeles(TOUS_LES_MODELES)', 'chargerModeles(TOUS_LES_MODELES)')))).toContain('route ?memtest=1 sans les sept modèles')
+  })
+
+  for (const [name, from] of Object.entries(IMPORTS_D2)) {
+    it(`${name} remplacé par une copie locale : rouge`, () => {
+      const s = a.imports.get(name)?.node
+      expect(s, `${name} n'est pas importé : témoin impossible`).toBeDefined()
+      const next = mutated(SRC.slice(0, s.start) + `${name} as ${name}Importe` + SRC.slice(s.end))
+      expect(demandeFaults(next)).toContain(`${name} n'est pas importé de ${from}`)
+    })
+  }
+})
+
+// Fonctions de main.js exécutées telles quelles (tests/gfx/mainSource.js, executer), avec le vrai characters.js et son
+// faux GLTFLoader, les vrais ensembles (src/campaign/modeles.js), l'attente (campaign/loading.js) et la préparation
+// pendant le briefing (campaign/prepare.js) ; le reste du jeu en doublures.
+// Délais larges : chaque test réimporte ses modules (vi.resetModules), lent sur une machine chargée.
+describe('au clic d\'une mission : son ensemble, qu\'elle attend seul', { timeout: 60000 }, () => {
+  let C, modeles, missions, chargement, preparation
+  const flush = () => new Promise(r => setTimeout(r, 0))
+  // Jusqu'à ce que vrai() le soit, 20 s au plus (le chargeur arrive par import(), lent sur une machine chargée)
+  const attendre = async vrai => { const t0 = Date.now(); while (!vrai() && Date.now() - t0 < 20000) await flush() }
+  const finir = async urls => {
+    for (const u of urls) chargeur.enRoute.get(u).ok()
+    for (let k = 0; k < 20; k++) await flush()
+  }
+  const sauvegarde = (n, vu) => ({ currentLevel: n, campaignDone: false, briefingSeen: Array(6).fill(vu) })
+
+  beforeEach(async () => {
+    chargeur.enRoute = new Map(); chargeur.demandes = []
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.resetModules()
+    C = await import('../../src/characters.js')
+    modeles = await import('../../src/campaign/modeles.js')
+    missions = await import('../../src/campaign/missions/index.js')
+    chargement = await import('../../src/campaign/loading.js')
+    preparation = await import('../../src/campaign/prepare.js')
+  }, 60000)
+  afterEach(async () => {
+    for (const f of [...chargeur.enRoute.values()]) f.ok()   // plus rien en route : les attentes finissent
+    await new Promise(r => setTimeout(r, 300))
+    vi.restoreAllMocks()
+  }, 60000)
+
+  // launchLevel et enterLevel du jeu ; traces : départs (startLevel), montages pendant le briefing (prepareLevel),
+  // cinématiques jouées.
+  function jeu(upgradeState) {
+    const traces = { departs: [], preparations: [], cinematiques: [] }
+    const el = () => ({ style: {} })
+    const m = executer(['launchLevel', 'enterLevel'], {
+      abortInvestigation: () => {}, missionToken: 0, renderLost: false,
+      menuEl: el(), upgradeEl: el(), gameOverEl: el(), levelClearEl: el(), pauseEl: el(), settingsEl: el(), hudEl: el(), instruction: el(),
+      hideScope: () => {}, releaseMouse: () => {}, clearEntities: () => {}, stopMissionAmbience: () => {},
+      upgradeState, gamePhase: 'menu', clock: { getDelta: () => 0 }, markBriefingSeen: () => {}, saveProgress: () => {},
+      cinematic: id => traces.cinematiques.push(id), cinematicAudio: () => null,
+      prepareDuringBriefing: preparation.prepareDuringBriefing, afterPaint: fn => fn(), prepareLevel: n => traces.preparations.push(n),
+      startWhenReady: chargement.startWhenReady, waitForCharacters: chargement.waitForCharacters, loadingScreen: { show() {}, hide() {} },
+      startLevel: n => traces.departs.push(n),
+      chargerModeles: C.chargerModeles, charactersSettled: C.charactersSettled, charactersReady: C.charactersReady,
+      charactersProgress: C.charactersProgress, modelesDeLaMission: modeles.modelesDeLaMission, missionFor: missions.missionFor,
+    })
+    return { ...m, traces }
+  }
+  const ensembleDe = n => modeles.modelesDeLaMission(missions.missionFor(n))
+  // L'ensemble de la mission n chargé (clips communs compris), puis un modèle hors de lui demandé et laissé en route :
+  // le pool du PvP, ou l'ensemble d'une autre mission demandé au repos du menu.
+  async function ensemblePretAutreEnRoute(n) {
+    const ensemble = ensembleDe(n)
+    C.chargerModeles(ensemble)
+    await attendre(() => chargeur.enRoute.size === ensemble.length + 1)
+    await finir([C.CLIPS_COMMUNS, ...ensemble])
+    await attendre(() => C.modelesPrets(ensemble))
+    expect(C.modelesPrets(ensemble), 'ensemble chargé avant le clic').toBe(true)
+    const autre = C.TOUS_LES_MODELES.find(u => !ensemble.includes(u))
+    C.chargerModeles([autre])
+    await attendre(() => chargeur.enRoute.has(autre))
+    return { ensemble, autre }
+  }
+
+  it('REPRENDRE (briefing vu) : la mission demande son ensemble, et lui seul, puis part à son arrivée', async () => {
+    const n = 5
+    const ensemble = ensembleDe(n)
+    expect(ensemble.length, 'un ensemble plus petit que les sept : témoin possible').toBeLessThan(C.TOUS_LES_MODELES.length)
+    const j = jeu(sauvegarde(n, true))
+    j.fns.launchLevel(n)
+    await attendre(() => chargeur.enRoute.size === ensemble.length + 1)
+    expect([...chargeur.demandes].sort(), 'fichiers demandés au clic').toEqual([C.CLIPS_COMMUNS, ...ensemble].sort())
+    expect(j.traces.departs, 'pas de départ avant ses modèles').toEqual([])
+    await finir([C.CLIPS_COMMUNS, ...ensemble])
+    await attendre(() => j.traces.departs.length > 0)
+    expect(j.traces.departs).toEqual([n])
+  })
+
+  it('un fichier de l\'ensemble en échec au repos du menu est redemandé au clic', async () => {
+    const n = 2
+    const ensemble = ensembleDe(n)
+    C.chargerModeles(ensemble)
+    await attendre(() => chargeur.enRoute.size === ensemble.length + 1)
+    chargeur.enRoute.get(ensemble[0]).echec()
+    await finir([C.CLIPS_COMMUNS, ...ensemble.slice(1)])
+    const j = jeu(sauvegarde(n, true))
+    j.fns.launchLevel(n)
+    await attendre(() => chargeur.enRoute.has(ensemble[0]))
+    expect(chargeur.demandes.filter(u => u === ensemble[0]), 'demandé au repos, puis au clic').toHaveLength(2)
+  })
+
+  it('REPRENDRE (briefing vu) : son ensemble chargé, la mission part dans le même appel, même si un autre est en route', async () => {
+    const n = 5
+    const { autre } = await ensemblePretAutreEnRoute(n)
+    const j = jeu(sauvegarde(n, true))
+    j.fns.launchLevel(n)
+    expect(j.traces.departs, `départ sans attendre ${autre.split('/').pop()}`).toEqual([n])
+    expect(chargeur.demandes.filter(u => u === autre), 'l\'autre fichier n\'est pas redemandé').toHaveLength(1)
+  })
+
+  it('REPRENDRE (briefing vu) : son ensemble et un autre en route, la mission part à l\'arrivée du sien', async () => {
+    const n = 5
+    const ensemble = ensembleDe(n)
+    const autre = C.TOUS_LES_MODELES.find(u => !ensemble.includes(u))
+    C.chargerModeles([autre])
+    await attendre(() => chargeur.enRoute.has(autre))
+    const j = jeu(sauvegarde(n, true))
+    j.fns.launchLevel(n)
+    await attendre(() => ensemble.every(u => chargeur.enRoute.has(u)))
+    expect(j.traces.departs).toEqual([])
+    await finir([C.CLIPS_COMMUNS, ...ensemble])
+    await attendre(() => j.traces.departs.length > 0)
+    expect(j.traces.departs, `départ sans attendre ${autre.split('/').pop()}, encore en route`).toEqual([n])
+    expect(chargeur.enRoute.has(autre)).toBe(true)
+  })
+
+  it('briefing à voir : son ensemble chargé, la mission se monte sur l\'écran noir, même si un autre est en route', async () => {
+    const n = 6
+    await ensemblePretAutreEnRoute(n)
+    const j = jeu(sauvegarde(n, false))
+    j.fns.launchLevel(n)
+    expect(j.traces.cinematiques).toEqual(['m6'])
+    expect(j.traces.preparations, 'montée avant que la cinématique ne démarre').toEqual([n])
+  })
+})
+
+// Repos du menu (chargerAuRepos), sur une horloge simulée : la première image peinte 16 ms après l'appel (afterPaint),
+// le fil principal libre tout de suite, ou jamais avant l'échéance de requestIdleCallback.
+describe('repos du menu : l\'ensemble de la mission proposée, jamais dans la première seconde', { timeout: 60000 }, () => {
+  let modeles, missions
+  beforeEach(async () => {
+    vi.resetModules()
+    modeles = await import('../../src/campaign/modeles.js')
+    missions = await import('../../src/campaign/missions/index.js')
+    vi.useFakeTimers()
+  }, 60000)
+  afterEach(() => vi.useRealTimers())
+
+  function menu({ niveau = 4, fini = false, libre = true } = {}) {
+    const demandes = []
+    const t0 = Date.now()
+    const m = executer(['chargerAuRepos'], {
+      afterPaint: fn => setTimeout(fn, 16),
+      requestIdleCallback: libre ? fn => setTimeout(fn, 0) : (fn, { timeout }) => setTimeout(fn, timeout),
+      gamePhase: 'menu', campaignPaused: false, menuEl: { style: { display: '' } },
+      upgradeState: { currentLevel: niveau, campaignDone: fini },
+      chargerModeles: urls => demandes.push({ ms: Date.now() - t0, urls: [...urls] }),
+      modelesDeLaMission: modeles.modelesDeLaMission, missionFor: missions.missionFor,
+    })
+    return { ...m, demandes }
+  }
+  const ensembleDe = n => modeles.modelesDeLaMission(missions.missionFor(n))
+
+  for (const libre of [true, false]) {
+    it(`REPRENDRE : MISSION 4, fil ${libre ? 'libre' : 'occupé jusqu\'à l\'échéance'} : rien la première seconde, puis l'ensemble de M4`, () => {
+      const m = menu({ niveau: 4, libre })
+      m.fns.chargerAuRepos()
+      vi.advanceTimersByTime(16 + 999)
+      expect(m.demandes, 'première seconde du menu').toEqual([])
+      vi.advanceTimersByTime(1001)
+      expect(m.demandes.map(d => d.urls), 'au plus tard 2 s après la première image').toEqual([ensembleDe(4)])
+      vi.advanceTimersByTime(10000)
+      expect(m.demandes).toHaveLength(1)
+    })
+  }
+
+  it('COMMENCER : l\'ensemble de M1 ; VOIR LA FIN : aucun modèle', () => {
+    const debut = menu({ niveau: 1 })
+    debut.fns.chargerAuRepos()
+    vi.advanceTimersByTime(5000)
+    expect(debut.demandes.map(d => d.urls)).toEqual([ensembleDe(1)])
+    const fin = menu({ niveau: 1, fini: true })
+    fin.fns.chargerAuRepos()
+    vi.advanceTimersByTime(5000)
+    expect(fin.demandes.flatMap(d => d.urls)).toEqual([])
+  })
+
+  it('la mission proposée au moment du repos : sauvegarde effacée pendant la seconde de repos, l\'ensemble de M1', () => {
+    const m = menu({ niveau: 5 })
+    m.fns.chargerAuRepos()
+    vi.advanceTimersByTime(500)
+    m.poser({ upgradeState: { currentLevel: 1, campaignDone: false } })
+    vi.advanceTimersByTime(5000)
+    expect(m.demandes.map(d => d.urls)).toEqual([ensembleDe(1)])
+  })
+
+  for (const [quitte, valeurs] of [
+    ['une mission lancée', { gamePhase: 'briefing' }],
+    ['le menu MULTIJOUEUR ouvert', { menuEl: { style: { display: 'none' } } }],
+    ['une manche du PvP en cours', { campaignPaused: true }],
+  ]) {
+    it(`menu quitté pendant le repos (${quitte}) : aucun modèle demandé`, () => {
+      const m = menu({ niveau: 3 })
+      m.fns.chargerAuRepos()
+      vi.advanceTimersByTime(300)
+      m.poser(valeurs)
+      vi.advanceTimersByTime(5000)
+      expect(m.demandes).toEqual([])
+    })
+  }
 })

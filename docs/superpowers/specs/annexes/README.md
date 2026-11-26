@@ -852,3 +852,46 @@ Garde : `tests/scripts/poids.test.js`, 46 tests (8 de C0, inchangés, et 38 de E
 - J3 : `src/pvp*` et `src/pvp/` prennent tout module de `src/pvp/`, le petit menu statique compris : resserrer le motif (par exemple sans `src/pvp/menu.js`) dans le même commit ;
 - J4 : `src/maps/m[1-6]`, `src/campaign/missions/m[1-6]`, `src/bar/`, `src/killcam/`. Un morceau de données de mission (`src/campaign/missions/m1.js`) s'appellera `m1-<empreinte>.js`, comme la scène m1 : `choisirMorceaux` (C0) le refusera « en double ». Choisir alors les morceaux des scènes par leur module (`src/briefing/scenes/<id>.js`, champ `modules` du build en mémoire) plutôt que par leur nom ;
 - Z1 : `demarrage` dans `PLAFONDS_TENUS` (puis les autres plafonds tenus : `morceaux`, `audio`, modèles selon G3 et N1).
+
+## Lot 5 : chargement à la demande (tâche D2)
+
+Depuis D2, le jeu ne charge plus aucun modèle (`.glb`) au chargement de la page (spec du lot 5, §3.5, décision 1, b : T4 de Rayan). Au **repos du menu** (première image peinte, une seconde de repos, puis le premier moment libre, une seconde au plus), l'ensemble de la mission que propose le bouton principal (COMMENCER : M1 ; REPRENDRE : MISSION n ; VOIR LA FIN : aucun), lu dans ses données (`modelesDeLaMission`, tâche D1) ; **au clic d'une mission**, son ensemble, qu'elle attend seul (un autre ensemble encore en route ne la retient pas) ; **au clic MULTIJOUEUR**, le pool du PvP, que la manche attend seul. Ce qui change pour les outils :
+
+- route `?memtest=1` et route `?sonde=1` : les sept modèles demandés et attendus d'abord (`chargerModeles(TOUS_LES_MODELES)`), comme avant : relevés comparables entre eux ;
+- `scripts/capture-mission.mjs` : la sonde attend toujours ses sept messages « [characters] chargé » ; une mission n'attend plus rien avant le clic, puis exige, une fois la mission partie, son ensemble publié sans échec (`data-modeles`, `data-modeles-echecs` sur `<html>`), sinon la capture échoue (« mission partie sans tous ses modèles ») ; le menu n'attend rien (ses images sont pilotées : son repos ne tombe pas avant le clic) ;
+- `scripts/verif-mission.mjs` : le scénario `briefing-montage` attend l'ensemble de M6 publié au repos du menu (`data-modeles`) au lieu de 1,5 s ; scénario neuf `demarrage`, sur le jeu construit (plus bas).
+
+### Captures : nouvelles références (`shots/d2/apres/`)
+
+Le 26 novembre 2026, Vite de la copie (5178), `QUALITE=moyen`, SwiftShader ; avant : `275aa50` (`shots/d2/avant/`), après : la tâche (`shots/d2/apres/`), dossiers locaux. **Menu identique à l'octet** (`8002ed31843e8eba`). **M1 à M6 différentes** : M1 `32c20e41522b1821` → `7824beba6658d410`, M2 `b0615e4f4745fc06` → `6ba32d03331a2290`, M3 `37e1c11d3badb2c5` → `24fa73f359b2be23`, M4 `8ceb320caa7d25ed` → `62cdb6084cb92cd9`, M5 `6b55ead52830345c` → `9a787dd1f45f3379`, M6 `ea15fa5f5b3ca2eb` → `a02f9e150ee48050`. Avant le clic, le jeu ne charge plus les sept modèles mais l'ensemble de la mission : moins d'objets three créés, donc moins d'identifiants tirés par `generateUUID` dans le hasard à graine, qui place ensuite foule, arbres et fenêtres allumées autrement (comme aux tâches L3 du lot 1 et G2 du lot 5). Chaque image d'après reprise deux fois : mêmes octets. Regardées (M1, M5, M6) : personnages présents et texturés, décor et ombres intacts. **Contre-épreuve** (copie du script hors dépôt, qui charge les sept modèles par l'instance de `src/characters.js` du jeu avant le clic, comme avant D2) : M1 à M6 **identiques à l'octet** à celles d'avant (`shots/d2/contre/`). D2 ne change donc que les tirages. Attention, pour une contre-épreuve de ce genre : le Vite de développement sert `src/characters.js` sous `?t=<horodatage>` une fois le module modifié pendant sa vie ; un `import('/src/characters.js')` tapé dans la page en charge une seconde instance (relire l'adresse dans `src/main.js` servi).
+
+### Scénario `demarrage` (`scripts/verif-mission.mjs`)
+
+Sur le jeu construit (vite preview de la copie, port 5198), cache du navigateur coupé, sauvegarde en M3 (briefing vu : REPRENDRE : MISSION 3) ; relevés posés avant tout script de la page (première image du menu, tâches longues par `PerformanceObserver`, publication de `data-modeles`) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> build" -- npx vite build
+npx vite preview --port 5198 --strictPort          # à arrêter ensuite
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> demarrage" -- env BASE_URL=http://localhost:5198/ node scripts/verif-mission.mjs demarrage
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> demarrage" -- env BASE_URL=http://localhost:5198/ RALENTI=4 node scripts/verif-mission.mjs demarrage
+```
+
+Contrôles : aucun `.glb` demandé dans la première seconde du menu ; à 5 s, des modèles demandés au repos ; ensemble publié sans échec ; au plus 50 ms de tâche longue par modèle pendant le chargement (leur somme divisée par le nombre de modèles de l'ensemble, spec §5, « Décodage ») ; au clic REPRENDRE, aucun `.glb` de plus, et la mission publie autant de modèles que le repos en a demandé : l'ensemble chargé au repos est exactement celui que la mission attend (aucune liste écrite dans le script). Un menu qui fait déjà des tâches longues avant le chargement (machine chargée) rend le scénario non concluant. **Témoin rouge** : sur le build de `275aa50`, les sept modèles et le fichier des clips communs demandés 20 ms après la première image du menu (« aucun modèle (.glb) demandé dans la première seconde du menu »).
+
+Mesures du 26 novembre 2026, machine partagée (i7-10700K, RTX 3080, processeur souvent à 100 % par les autres chantiers ; Chrome sans interface sur la carte graphique) : ce ne sont pas des mesures de référence.
+
+| | sans ralenti | `RALENTI=4` |
+|---|---|---|
+| Ensemble de M3 au repos | 4 modèles et les clips communs, 3 627 252 o | idem |
+| Demandé (depuis la première image du menu) | 1 030 à 1 066 ms | 2 139 à 2 306 ms |
+| Publié | 1 159 à 1 394 ms | 2 599 à 2 684 ms |
+| Tâches longues pendant le chargement | aucune, ou une de 61 ms (15 ms par modèle) | aucune, ou une à deux de 51 à 53 ms (au plus 26 ms par modèle) ; non concluant sur un menu déjà lent (machine chargée) |
+| REPRENDRE vers mission jouable (HUD, deux images) | 2 159 à 2 742 ms, 3 880 ms sous forte charge (2 390 ms sur `275aa50`) | 2 810 à 3 311 ms (4 441 ms sur `275aa50`) |
+
+Le temps de REPRENDRE est celui du montage de la mission et de la compilation de ses shaders à la première image (briefing vu : rien de précompilé, tâche longue de 1,8 à 2,4 s au clic), pas celui des modèles, déjà là : l'écran PRÉPARATION DU DOSSIER ne s'est jamais affiché. Profil processeur du repos sous `RALENTI=4` (outil hors dépôt) : le décodeur meshopt prend 14,8 ms pour les cinq fichiers ; les tâches de plus de 50 ms viennent de l'évaluation du morceau GLTFLoader et de la lecture des modèles (objets three, clips, niveaux), pas du décodage : `useWorkers` (spec §3.5) n'y changerait rien.
+
+### Fumée, memtest, PvP
+
+- Fumée E1 sur ce build : verte (Electron 42.5.0, `file://`, 0 échec, 0 requête bloquée, mission 3, sauvegarde relue) ; elle compte maintenant les modèles de l'ensemble proposé au repos du menu, 4 pour M3, et non plus les sept.
+- `memtest --check` en Moyen et en Bas : vert, compteurs de N2 inchangés (M6 212 405 et 198 531 triangles, M6 ×4 982 484 en Moyen, arène 433 837 et 418 305).
+- PvP à deux onglets d'un seul Chrome sans interface, sur le relais du dépôt (`server/index.js` copié à l'octet hors du dépôt avec le paquet `ws` déjà présent sur la machine, aucun téléchargement ; port 8798), Vite de la copie : onglet A, MULTIJOUEUR tout de suite, seul le pool du PvP demandé (3 modèles et les clips, 32 ms après le clic, aucun ensemble de mission) ; onglet B, 3 s au menu (l'ensemble de M1 au repos), puis seul le modèle du pool qui manquait (`mafia_woman_02`, 1 ms après le clic) ; manche montée des deux côtés, **mêmes foules** (54 PNJ : modèle, place de départ, échelle, teinte), aucun personnage de secours.

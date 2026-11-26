@@ -18,7 +18,9 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173/'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 // ── Chrome sans interface et connexion DevTools ──
-async function openChrome(save) {
+// pret : l'expression qui dit la page prête, les accroches de développement par défaut ; le jeu construit (vite
+// preview, scénario demarrage) n'en a pas.
+async function openChrome(save, { pret = `typeof window.__mission === 'function'` } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'verif-mission-'))
   // Carte graphique par défaut : sous SwiftShader le jeu tourne à 1 image/s et les minuteurs (600 ms, 5 s) passent
   // avant que la balle n'arrive. SWIFTSHADER=1 si la carte n'est pas disponible (scénarios minutés alors faussés).
@@ -49,10 +51,10 @@ async function openChrome(save) {
     c.close = close
     // La sauvegarde est posée puis le jeu rechargé : loadProgress la lit au démarrage du module.
     await c.send('Page.navigate', { url: BASE })
-    await until(c, `document.readyState === 'complete' && typeof window.__mission === 'function'`)
+    await until(c, `document.readyState === 'complete' && ${pret}`)
     await js(c, `localStorage.setItem('sniper-save', ${JSON.stringify(JSON.stringify(save))}); window.__ancienne = true`)
     await c.send('Page.navigate', { url: BASE })
-    await until(c, `!window.__ancienne && document.readyState === 'complete' && typeof window.__mission === 'function'`)
+    await until(c, `!window.__ancienne && document.readyState === 'complete' && ${pret}`)
     if (+process.env.RALENTI > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: +process.env.RALENTI })
     return c
   } catch (e) { await close(); throw e }
@@ -701,7 +703,8 @@ const SCENARIOS = {
           await c.send('Page.reload')
           await until(c, `!window.__ancienne && document.readyState === 'complete' && typeof window.__mission === 'function'`, 60000)
         } else {
-          await sleep(1500)   // modèles des personnages
+          // l'ensemble de M6, chargé au repos du menu puis publié (plan du lot 5, tâche D2 : plus aucun modèle au démarrage)
+          await until(c, `document.documentElement.dataset.modeles !== undefined`, 30000)
         }
         await click(c, 'btn-start')
         await until(c, `!!document.querySelector('#briefing-root #st')`, 30000)   // la scène de la cinématique a démarré
@@ -750,7 +753,102 @@ const SCENARIOS = {
       check(seated(k), 'le corps du colonel suit sa jeep', { colonel: k.pnj[0], jeep: k.jeeps[1] })
     } finally { await c.close() }
   },
+
+  // Démarrage du jeu construit (spec du lot 5 §3.5 et §8, critères 4 et 11 ; plan, tâche D2), servi par vite preview
+  // (BASE_URL=http://localhost:5198/ après « npx vite build » : morceaux à la demande, sans accroches de développement),
+  // cache du navigateur coupé, comme à un premier lancement. Sauvegarde en M3, briefing vu : le menu propose REPRENDRE :
+  // MISSION 3. Aucun modèle (.glb) demandé dans la première seconde du menu ; à 5 s, ceux du repos du menu, puis chargés
+  // et publiés (data-modeles) ; au clic, aucun de plus, et la mission publie autant de modèles, sans échec, que le repos
+  // en a demandé : l'ensemble chargé au repos est celui que la mission attend, ni plus ni moins (aucune liste écrite
+  // ici) ; puis la mission jouable (HUD affiché, deux images). Tâches longues (PerformanceObserver) du menu, avant le
+  // chargement et pendant : pendant, au plus 50 ms par modèle de l'ensemble, leur somme divisée par leur nombre (spec
+  // §5, « Décodage »), mesure non concluante si le menu en fait déjà avant (machine partagée et chargée) ; celles du clic,
+  // relevées pour contrôler l'observateur. RALENTI=4 : processeur ralenti dès le chargement de la page. Mesures dans la
+  // sortie.
+  async demarrage() {
+    const c = await openChrome(saveAt(3), { pret: `!!document.getElementById('btn-start')` })
+    try {
+      await c.send('Network.enable')
+      await c.send('Network.setCacheDisabled', { cacheDisabled: true })
+      await c.send('Page.enable')
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: SONDE_DEMARRAGE })
+      await js(c, 'window.__ancienne = true')
+      await c.send('Page.reload')
+      await until(c, `!window.__ancienne && document.readyState === 'complete' && window.__demarrage && __demarrage.premiereImage !== null`, 60000)
+      const image = await js(c, '__demarrage.premiereImage')
+      const ms = t => Math.round(t - image)   // depuis la première image du menu
+      const glb = () => js(c, `performance.getEntriesByType('resource').filter(e => /\\.glb(\\?|$)/.test(e.name)).map(e =>
+        ({ nom: e.name.replace(/^.*\\/models\\//, ''), debut: e.startTime, fin: e.responseEnd, octets: e.encodedBodySize }))`)
+      console.log(`    première image du menu : ${Math.round(image)} ms après le début du chargement de la page`)
+      await until(c, `performance.now() >= ${image + 1000}`, 30000)
+      const tot = (await glb()).filter(g => g.debut < image + 1000)
+      check(tot.length === 0, 'aucun modèle (.glb) demandé dans la première seconde du menu', tot.map(g => `${g.nom} à ${ms(g.debut)} ms`))
+      await until(c, `performance.now() >= ${image + 5000}`, 30000)
+      const a5s = await glb()
+      console.log(`    à 5 s : ${a5s.map(g => g.nom).join(', ') || 'aucun modèle'}`)
+      check(a5s.length > 0, 'à 5 s, les modèles de la mission proposée demandés au repos du menu', a5s)
+      await until(c, `document.documentElement.dataset.modeles !== undefined`, 60000)
+      const repos = await glb()
+      const d = await js(c, '__demarrage')
+      const debut = Math.min(...repos.map(g => g.debut)), recu = Math.max(...repos.map(g => g.fin))
+      console.log(`    au repos du menu : ${repos.length} fichiers, ${repos.reduce((s, g) => s + g.octets, 0)} o, demandés de ` +
+        `${ms(debut)} à ${ms(Math.max(...repos.map(g => g.debut)))} ms, reçus à ${ms(recu)} ms, publiés à ${ms(d.publie)} ms`)
+      const modeles = repos.filter(g => !g.nom.includes('/')).length   // sans le fichier des clips communs (animations/)
+      const longues = (de, a) => d.longues.filter(t => t.debut >= de && t.debut < a)
+      const texte = l => l.map(t => `${ms(t.debut)} ms : ${t.duree} ms`).join(', ') || 'aucune'
+      const avant = longues(image, debut)
+      console.log(`    tâches longues du menu avant le chargement : ${texte(avant)}`)
+      // Un menu qui fait déjà des tâches longues sans rien charger (machine partagée et chargée) fausse la mesure
+      if (avant.length) throw new Error(`tâches longues déjà au menu avant le chargement (machine chargée) : scénario non concluant`)
+      const pendant = longues(debut, d.publie + 1)
+      const parModele = Math.round(pendant.reduce((s, t) => s + t.duree, 0) / modeles)
+      console.log(`    tâches longues du menu pendant le chargement : ${texte(pendant)} (${parModele} ms par modèle)`)
+      check(parModele <= 50, 'au plus 50 ms de tâche longue par modèle au menu pendant le chargement (spec §5)', texte(pendant))
+      // REPRENDRE : l'attribut effacé, la mission publie le sien ; mission jouable : HUD affiché, puis deux images
+      const jouable = await js(c, `new Promise(r => {
+        const hud = document.getElementById('game-hud'), ecran = document.getElementById('loading-screen')
+        delete document.documentElement.dataset.modeles
+        let ecranVu = false
+        const t0 = performance.now()
+        document.getElementById('btn-start').click()
+        const f = () => {
+          ecranVu = ecranVu || !ecran.hidden
+          if (hud.style.display === 'block') requestAnimationFrame(() => requestAnimationFrame(() => r({ t0, ms: Math.round(performance.now() - t0), ecranVu })))
+          else if (performance.now() - t0 < 60000) requestAnimationFrame(f)
+          else r({ t0, ms: null, ecranVu })
+        }
+        requestAnimationFrame(f)
+      })`)
+      console.log(`    REPRENDRE vers mission jouable : ${jouable.ms} ms${process.env.RALENTI ? ` (RALENTI=${process.env.RALENTI})` : ''}` +
+        `, écran PRÉPARATION DU DOSSIER ${jouable.ecranVu ? 'affiché' : 'jamais affiché'}`)
+      // Contrôle de l'observateur : le montage de la mission au clic, sans briefing, fait d'ordinaire une tâche longue
+      const auClic = (await js(c, '__demarrage')).longues.filter(t => t.debut >= jouable.t0)
+      console.log(`    tâches longues de REPRENDRE à la mission jouable : ${texte(auClic)}`)
+      check(jouable.ms !== null, 'mission jouable après REPRENDRE', jouable)
+      await until(c, `document.documentElement.dataset.modeles !== undefined`, 30000)
+      const clic = await js(c, '({ ...document.documentElement.dataset })')
+      const apres = await glb()
+      check(apres.length === repos.length, 'au clic, aucun modèle de plus que ceux du repos du menu', apres.slice(repos.length).map(g => g.nom))
+      check(clic.modelesEchecs === '' && +clic.modeles === modeles,
+        'la mission publie, sans échec, autant de modèles que le repos du menu en a demandé', { publies: clic, demandes: modeles })
+    } finally { await c.close() }
+  },
 }
+
+// Relevés du scénario demarrage, posés avant tout script de la page : instant de la première image du menu (premier
+// rappel de requestAnimationFrame une fois le canevas du jeu dimensionné par son renderer, initScene de src/scene.js :
+// main.js a tourné, la boucle du jeu dessine dans la même image), tâches longues (PerformanceObserver),
+// instant où la page publie la fin d'un ensemble de modèles (data-modeles sur <html>, src/characters.js).
+const SONDE_DEMARRAGE = `(() => {
+  const d = window.__demarrage = { premiereImage: null, longues: [], publie: null }
+  performance.setResourceTimingBufferSize(5000)
+  const f = () => { if (document.getElementById('canvas')?.style.width) d.premiereImage = performance.now(); else requestAnimationFrame(f) }
+  requestAnimationFrame(f)
+  new PerformanceObserver(l => { for (const e of l.getEntries()) d.longues.push({ debut: e.startTime, duree: Math.round(e.duration) }) })
+    .observe({ type: 'longtask', buffered: true })
+  new MutationObserver(() => { if (d.publie === null && document.documentElement.dataset.modeles !== undefined) d.publie = performance.now() })
+    .observe(document, { attributes: true, subtree: true, attributeFilter: ['data-modeles'] })
+})()`
 
 const wanted = process.argv.slice(2)
 const names = wanted.length ? wanted : Object.keys(SCENARIOS)

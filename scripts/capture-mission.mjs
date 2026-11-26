@@ -192,13 +192,18 @@ async function shoot(target) {
     const url = sonde ? BASE + '?' + (sonde.libre ? 'sonde=1&' + (process.env.PARAMS || '') : urlSonde(sonde)) : URL_JEU
     await c.send('Page.navigate', { url })
     await until(c, `document.readyState === 'complete' && typeof window.__step === 'function'`)
+    // Modèles chargés à la demande (plan du lot 5, tâche D2) : la route de la sonde charge les sept ; une mission, son
+    // ensemble après le clic, qu'elle attend avant de partir et publie (data-modeles) ; le menu, aucun (rien dans sa
+    // première seconde, et ses images sont pilotées : son repos ne tombe pas avant le clic).
     const t0 = Date.now()
-    while (charges < 7 && Date.now() - t0 < 60000) await sleep(100)
-    if (charges < 7) throw new Error(`modèles chargés : ${charges} sur 7`)
+    while (sonde && charges < 7 && Date.now() - t0 < 60000) await sleep(100)
+    if (sonde && charges < 7) throw new Error(`modèles chargés : ${charges} sur 7`)
     if (sonde) return await captureSonde(c, sonde, url)
     if (target !== 'menu') {
       await js(c, `document.getElementById('btn-start').click()`)
-      await until(c, `__mission().phase === 'playing'`)
+      await until(c, `__mission().phase === 'playing'`, 60000)
+      const publies = await js(c, `({ ...document.documentElement.dataset })`)
+      if (publies.modeles === undefined || publies.modelesEchecs) throw new Error(`mission partie sans tous ses modèles : ${JSON.stringify(publies)}`)
     }
     if (retour) await missThenMenu(c)
     await js(c, `__step(${IMAGES})`)

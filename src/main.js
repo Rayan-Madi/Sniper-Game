@@ -8,7 +8,8 @@ import { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } from './
 import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
 import { spawnTrail, retargetTrail, spawnImpact, spawnSpray, updateEffects, clearEffects, spawnBulletHole, clearBulletHoles } from './effects.js'
 import { settings, loadSettings, saveSettings, applySettings, sensMultiplier, invertY, resetPvpKeys, effectsReduced } from './settings.js'
-import { preloadCharacters, charactersReady, charactersProgress, charactersSettled, modelResources, loadedModel } from './characters.js'
+import { chargerModeles, TOUS_LES_MODELES, charactersReady, charactersProgress, charactersSettled, modelResources, loadedModel } from './characters.js'
+import { modelesDeLaMission, modelesDuPvp } from './campaign/modeles.js'
 import { initMultiplayerMenu, buildRoundScene, releaseRoundScene } from './pvp/index.js'
 import { playCinematic } from './briefing/index.js'
 import { aimAngles, stepStress, clampPitch, bornesDuZoom, zoomApresCran } from './aim.js'
@@ -163,9 +164,13 @@ loadSettings()
 applyQuality()       // préréglage graphique avant la première image (densité de pixels, ombres)
 poserCrochetNiveaux(scene, renderer, { preReglage: () => settings.graphics })   // niveaux de détail (gfx/niveaux.js)
 loadProgress()        // reprend l'histoire là où le joueur s'était arrêté
-const charactersLoading = preloadCharacters()   // charge les .glb configurés (rien si aucun), voir characters.js
 buildMenuDecor()      // décor vivant derrière le menu principal (caméra qui dérive ; src/maps/menu.js)
 initMultiplayerMenu() // mode 1v1 Sniper vs Contre-tueur (voir pvp.js)
+// Modèles (.glb) chargés à la demande (spec du lot 5 §3.5 ; plan, tâche D2), aucun au chargement du module : au repos
+// du menu, l'ensemble de la mission proposée (chargerAuRepos) ; au clic d'une mission, le sien (launchLevel) ; au clic
+// MULTIJOUEUR, le pool du PvP, pendant la création de la partie (src/pvp/ attend ce pool seul au départ de la manche).
+chargerAuRepos()
+document.getElementById('btn-multiplayer').addEventListener('click', () => chargerModeles(modelesDuPvp()))
 
 // Panneau de performances : ?stats=1 (voir syncStatsPanel)
 const STATS_URL = statsRequested(location.search)
@@ -182,7 +187,7 @@ function refreshMenuButtons() {
 }
 refreshMenuButtons()
 const resetBtn = document.getElementById('btn-reset-save')
-if (resetBtn) resetBtn.onclick = () => { resetProgress(); refreshMenuButtons() }
+if (resetBtn) resetBtn.onclick = () => { resetProgress(); refreshMenuButtons(); chargerAuRepos() }
 
 // Prologue, une fois par campagne : A (l'offre, le 14 mars) → l'enquête dans l'appartement → B (le message de sa
 // femme, l'appel d'Anton, le tableau de chasse) → mission 1, avec son briefing s'il n'a pas été vu. Chaque pièce se
@@ -471,6 +476,12 @@ function launchLevel(n, { forceBriefing = false } = {}) {
   // Nettoie la scène AVANT le briefing (sinon résidus du niveau précédent)
   clearEntities()
 
+  // Ses modèles (spec du lot 5 §3.5 ; plan, tâche D2) : son ensemble, s'il n'est pas déjà là (repos du menu), et un
+  // fichier en échec redemandé ; en route pendant son briefing, ou attendu derrière PRÉPARATION DU DOSSIER (enterLevel).
+  // Elle n'attend que lui, jamais le pool du PvP ni l'ensemble d'une autre mission encore en route.
+  const ensemble = modelesDeLaMission(missionFor(n))
+  chargerModeles(ensemble)
+
   const idx = (n - 1) % 6
   if (!forceBriefing && upgradeState.briefingSeen[idx]) { enterLevel(n); return }
   stopMissionAmbience()   // jamais la nappe d'une mission sous un briefing
@@ -482,8 +493,8 @@ function launchLevel(n, { forceBriefing = false } = {}) {
   // n'apparaît jamais sous la cinématique.
   const token = missionToken
   const prep = prepareDuringBriefing({
-    settled: charactersSettled,
-    ready: charactersReady,
+    settled: charactersSettled.bind(null, ensemble),
+    ready: charactersReady.bind(null, ensemble),
     prepare: () => prepareLevel(n),
     isCurrent: () => token === missionToken && !renderLost,
     onError: err => console.error('[préparation]', err),
@@ -514,12 +525,14 @@ function prepareLevel(n) {
 function enterLevel(n, prep = null) {
   const token = missionToken
   const isCurrent = () => token === missionToken && !renderLost
+  const ensemble = modelesDeLaMission(missionFor(n))   // ses modèles seuls (plan du lot 5, tâche D2)
   startWhenReady({
-    settled: charactersSettled,
+    settled: charactersSettled.bind(null, ensemble),
     wait: () => {
       gamePhase = 'loading'
       stopMissionAmbience()
-      return waitForCharacters({ ready: charactersReady, progress: charactersProgress, show: loadingScreen.show, hide: loadingScreen.hide, isCurrent })
+      return waitForCharacters({ ready: charactersReady.bind(null, ensemble), progress: charactersProgress.bind(null, ensemble),
+        show: loadingScreen.show, hide: loadingScreen.hide, isCurrent })
     },
     start: () => startLevel(n, prep),
     isCurrent,
@@ -781,6 +794,23 @@ function removeMoralLock() {
   moralLockMesh = null; moralLockBox = null; moralLockLight = null
 }
 
+// Repos du menu (spec du lot 5 §3.5, décision 1, b, T4 de Rayan ; plan, tâche D2) : la première image du menu peinte
+// (afterPaint), une seconde de repos, puis au premier moment libre du fil principal (requestIdleCallback, une seconde
+// au plus), l'ensemble de la mission que propose alors le bouton principal : COMMENCER, celui de M1 ; REPRENDRE :
+// MISSION n, celui de Mn ; VOIR LA FIN, aucun. La première image n'est jamais retardée, et aucun modèle n'est demandé
+// dans la première seconde du menu (critère 4 du §8). Rien si le menu a été quitté entre-temps (mission ou briefing
+// lancés, menu MULTIJOUEUR, manche du PvP, route de développement) : jamais pendant la phase de jeu. Appelée au
+// démarrage, au retour au menu (showMenu) et quand la sauvegarde est effacée.
+function chargerAuRepos() {
+  afterPaint(() => setTimeout(() => {
+    const auRepos = typeof requestIdleCallback === 'function' ? requestIdleCallback : fn => setTimeout(fn, 0)
+    auRepos(() => {
+      if (gamePhase !== 'menu' || campaignPaused || menuEl.style.display === 'none') return
+      chargerModeles(upgradeState.campaignDone ? [] : modelesDeLaMission(missionFor(upgradeState.currentLevel)))
+    }, { timeout: 1000 })
+  }, 1000))
+}
+
 function showMenu() {
   abortInvestigation()
   missionToken++   // la mission est abandonnée : ses minuteurs de fin (kill-cam, civil abattu) ne doivent plus tomber sur le menu
@@ -799,6 +829,7 @@ function showMenu() {
   stopMissionAmbience()
   refreshMenuButtons()
   gamePhase = 'menu'
+  chargerAuRepos()   // l'ensemble de la mission proposée, au repos du menu
 }
 
 function pauseGame() {
@@ -1921,7 +1952,9 @@ if (import.meta.env.DEV) {
         background:rgba(0,0,0,0.85);color:#c8f0c8;font:10px/1.3 'Courier New',monospace;`
       document.body.appendChild(pre)
       document.title = 'memtest:modeles'
-      await charactersLoading   // sans les modèles, les PNJ seraient procéduraux et la mesure fausse
+      // Les sept, comme avant le chargement à la demande (plan du lot 5, tâche D2 : relevés comparables entre eux) : sans
+      // les modèles, les PNJ seraient procéduraux et la mesure fausse
+      await chargerModeles(TOUS_LES_MODELES)
       const images = Math.max(1, +q.get('images') || 3)
       // Étape premiere-image (spec du lot 1 §4.6) : la mission montée comme pendant son briefing (prepareLevel, shaders
       // compilés), puis l'attente de leur compilation, que le briefing couvre ; &precompilation=0 : montée sans
@@ -2030,7 +2063,7 @@ if (import.meta.env.DEV) {
       const config = lireSonde(location.search)
       if (config.qualite) settings.graphics = config.qualite
       applyQuality()
-      await charactersLoading   // les modèles imposés viennent du jeu (loadedModel)
+      await chargerModeles(TOUS_LES_MODELES)   // les modèles imposés viennent du jeu (loadedModel), les sept (plan du lot 5, D2)
       const n = config.carte ?? upgradeState.currentLevel
       let carte = null
       if (n === 'nu') { clearMap(); setLighting() }
