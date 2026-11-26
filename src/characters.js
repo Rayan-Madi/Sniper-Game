@@ -225,11 +225,17 @@ export function modelesPrets(urls) { return fichiersDe(urls).every(f => f.suivi.
 export function avancementModeles(urls) { return progressOf(fichiersDe(urls).map(f => f.suivi)) }
 
 // Adaptateurs de waitForCharacters et startWhenReady (campaign/loading.js), qui les appellent sans argument : un
-// ensemble, par défaut tout ce qui a été demandé jusque-là (rien : prêt, à 1, promesse tenue).
-const demandes = () => [...fichiers.keys()].filter(u => u !== CLIPS_COMMUNS)
-// Promesse tenue quand chaque fichier de l'ensemble est chargé ou en échec (chargerModeles : un fichier en échec est
-// redemandé), jamais rejetée.
-export function charactersReady(urls = demandes()) { return chargerModeles(urls) }
+// ensemble, par défaut tout ce qui a été demandé jusque-là (rien : prêt, à 1, promesse tenue). Une adresse que MODELS
+// ne déclare pas, gardée en échec par chargerModeles, n'est pas un modèle demandé : elle ne compte pas.
+const demandes = () => [...fichiers.keys()].filter(u => DECLARES.has(u))
+// Promesse tenue quand chaque fichier demandé de l'ensemble, et celui des clips communs, est chargé ou en échec, jamais
+// rejetée. Elle attend sans rien demander ni redemander (relecture de D1) : un fichier en échec n'est redemandé que par
+// chargerModeles (D2 : au repos du menu et au clic), jamais par l'attente d'une mission ou d'une manche, dont le
+// rechargement pourrait finir après ses 20 s, en pleine phase de jeu (spec du lot 5 §3.5). Un fichier jamais demandé
+// n'a rien à attendre.
+export function charactersReady(urls = demandes()) {
+  return Promise.all(fichiersDe(urls).map(f => f.promesse)).then(() => {})
+}
 export function charactersSettled(urls = demandes()) { return modelesPrets(urls) }
 export function charactersProgress(urls = demandes()) { return avancementModeles(urls) }
 

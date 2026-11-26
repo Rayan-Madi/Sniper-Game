@@ -9,12 +9,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // annoncé chargé (« [characters] chargé », que scripts/capture-mission.mjs compte avant de cliquer), qu'une fois ses
 // clips composés. Le chargeur est importé à la demande (src/gfx/gltf.js) : les fichiers sont demandés quelques tâches
 // après l'appel, d'où demandes().
-const loader = vi.hoisted(() => ({ pending: new Map() }))
+const loader = vi.hoisted(() => ({ pending: new Map(), appels: [] }))
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   const THREE = await import('three')
   return {
     GLTFLoader: class {
       loadAsync(url, onProgress) {
+        loader.appels.push(url)   // chaque demande, dans l'ordre (un fichier redemandé y est deux fois)
         return new Promise((resolve, reject) => {
           loader.pending.set(url, {
             progress: (loaded, total) => onProgress && onProgress({ lengthComputable: total > 0, loaded, total }),
@@ -33,9 +34,13 @@ const file = i => loader.pending.get(urls[i])
 // Attend que chaque fichier soit demandé (le chargeur arrive par import())
 const demandes = async () => { for (let k = 0; k < 500 && loader.pending.size < urls.length; k++) await flush() }
 const annonces = () => console.log.mock.calls.filter(([m]) => m === '[characters] chargé:').length
+// Attend que n fichiers soient en route ; le fichier url en route
+const enRoute = async n => { for (let k = 0; k < 500 && loader.pending.size < n; k++) await flush() }
+const de = url => loader.pending.get(url)
 
 beforeEach(async () => {
   loader.pending = new Map()
+  loader.appels = []
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.resetModules()
@@ -122,9 +127,6 @@ describe('chargement des modèles : fin et avancement', () => {
 // Témoins rouges (par mutation) : ensemble qui attend aussi les fichiers d'un autre ensemble ; fichier commun oublié de
 // l'avancement ; adaptateurs sur TOUS_LES_MODELES (rien n'est prêt tant que les sept ne sont pas demandés).
 describe('par ensemble : modelesPrets et avancementModeles', () => {
-  const enRoute = async n => { for (let k = 0; k < 500 && loader.pending.size < n; k++) await flush() }
-  const de = url => loader.pending.get(url)
-
   it('l\'ensemble vide est prêt, à 1 ; un ensemble jamais demandé n\'est pas prêt', () => {
     expect(C.modelesPrets([])).toBe(true)
     expect(C.avancementModeles([])).toBe(1)
@@ -178,5 +180,51 @@ describe('par ensemble : modelesPrets et avancementModeles', () => {
     expect(C.charactersSettled()).toBe(true)
     expect(C.charactersProgress()).toBe(1)
     expect(loader.pending.size).toBe(0)
+  })
+})
+
+// L'attente d'une mission ou d'une manche (waitForCharacters, prepareDuringBriefing : ready, appelé sans ensemble)
+// attend les fichiers déjà demandés, sans rien demander ni redemander (relecture de D1) : un fichier en échec n'est
+// redemandé que par chargerModeles (D2 : au repos du menu et au clic, spec §3.5), jamais par une attente, dont le
+// rechargement pourrait finir après ses 20 s, en pleine phase de jeu. Une adresse que MODELS ne déclare pas n'est pas un
+// modèle demandé : ni attendue, ni comptée dans l'avancement, ni réécrite en échec à chaque attente.
+// Témoins rouges : charactersReady = chargerModeles(demandes()) (le code de la tâche D1 : le fichier en échec redemandé,
+// l'adresse inconnue réécrite en échec à chaque attente) ; demandes() qui garde l'adresse inconnue (avancement compté
+// par fichiers).
+describe('attente sans ensemble : rien de redemandé', () => {
+  const INCONNUE = '/models/inconnu.glb'
+  const echecsDe = url => console.warn.mock.calls.filter(([m, u]) => m === '[characters] échec' && u === url).length
+
+  it('un fichier en échec n\'est pas redemandé par l\'attente, qui se tient avec les autres fichiers', async () => {
+    const [communs, ...modeles] = urls
+    const a = [modeles[0], modeles[2], modeles[4]]
+    C.chargerModeles(a)
+    await enRoute(4)
+    de(communs).ok(); de(a[0]).ok(); de(a[1]).fail()   // a[2] encore en route au clic
+    await flush()
+    let pret = false
+    C.charactersReady().then(() => { pret = true })    // l'attente de la mission cliquée
+    for (let k = 0; k < 20; k++) await flush()
+    expect(loader.appels.filter(u => u === a[1]), 'fichier en échec redemandé par l\'attente').toHaveLength(1)
+    expect(pret).toBe(false)
+    de(a[2]).ok()
+    await flush()
+    expect(pret).toBe(true)
+    expect(loader.appels).toHaveLength(4)
+  })
+
+  it('une adresse que MODELS ne déclare pas : ni comptée dans l\'avancement, ni réécrite en échec par l\'attente', async () => {
+    const [communs, ...modeles] = urls
+    const a = [modeles[1], modeles[6]]
+    C.chargerModeles([INCONNUE])
+    C.chargerModeles(a)
+    await enRoute(3)
+    expect(echecsDe(INCONNUE)).toBe(1)
+    for (const u of [communs, ...a]) de(u).progress(250, 1000)
+    // par octets reçus : l'adresse inconnue, sans taille, ne fait pas passer au décompte par fichiers
+    expect(C.charactersProgress()).toBeCloseTo(0.25, 9)
+    C.charactersReady(); C.charactersReady()
+    for (let k = 0; k < 5; k++) await flush()
+    expect(echecsDe(INCONNUE), '« [characters] échec » répété à chaque attente').toBe(1)
   })
 })

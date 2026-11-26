@@ -287,7 +287,7 @@ Les 1 à 8 donnent 694 261 o sur `3cd328d` [L2] : 5,7 kB de marge seulement. Les
 | JS de démarrage (entrée et imports statiques, minifié) | ≤ 700 000 o | `poids.mjs --check`, test |
 | Morceaux à la demande | scène de cinématique ≤ 100 kB ; enquête ≤ 110 kB ; bar ≤ 120 kB ; autre ≤ 140 kB | idem |
 | `public/models/**` | ≤ 6,5 Mo (≤ 11,5 Mo après l'étape A seule) ; chaque modèle ≤ 1,1 Mo ; clips communs ≤ 0,7 Mo | test du manifeste et des fichiers |
-| Ensemble d'une mission | ≤ 4,0 Mo | test de `modelesDeLaMission` sur les tailles du manifeste |
+| Ensemble d'une mission | ≤ 4,0 Mo ; M4 ≤ 5,0 Mo (décision 8, a : son casting du lot 3 prend six modèles sur sept, 4 813 388 o mesurés à D1) | test de `modelesDeLaMission` sur les tailles du manifeste |
 | Triangles, M6 vue de départ | Bas ≤ 0,8 M ; Moyen ≤ 1,0 M | `memtest --check` |
 | Triangles, M6 lunette ×4 | Moyen ≤ 1,0 M | `memtest --check` (étape neuve) |
 | Triangles, arène PvP | ≤ 1,2 M | `memtest --check` |
@@ -349,7 +349,7 @@ Tests existants à adapter : `tests/characters.test.js`, `tests/characters.progr
 | 1 | JS de démarrage | 816 532 o | ≤ 700 000 o, aucun module interdit |
 | 2 | `npx vite build` | avertissement > 500 kB | aucun avertissement (`chunkSizeWarningLimit: 700`) |
 | 3 | `public/models` | 24 862 676 o, 7 copies des clips | ≤ 6,5 Mo, une copie, chaque GLB ≤ 1,1 Mo |
-| 4 | Avant le premier clic | 7 GLB, 24,9 Mo | aucun GLB dans la première seconde ; ensuite seul l'ensemble proposé (≤ 4,0 Mo) |
+| 4 | Avant le premier clic | 7 GLB, 24,9 Mo | aucun GLB dans la première seconde ; ensuite seul l'ensemble proposé (≤ 4,0 Mo ; ≤ 5,0 Mo quand REPRENDRE propose M4, décision 8, a) |
 | 5 | M6, vue de départ | Bas 1 330 361 ; Moyen 1 422 955 | Bas ≤ 800 000 ; Moyen ≤ 1 000 000 |
 | 6 | M6 lunette ×4, Moyen, au memtest (fenêtre de 1 280 × 720 : 720 lignes ; décision 7, a) | ≈ 1,4 M [D] | ≤ 1 000 000 ; à 1 080 lignes (`--lignes=1080`), relevé sans plafond (1 136 421 à N2, sous les ≈ 1,4 M d'avant le lot) |
 | 7 | Arène PvP | 2 748 345 | ≤ 1 200 000 |
@@ -416,3 +416,8 @@ Tests existants à adapter : `tests/characters.test.js`, `tests/characters.progr
    - b. L'estimation du simplificateur (`niveaux`, la lettre du §3.4 et le repli prévu à N2) : M6 ×4 à 656 478 à 1 080 lignes, critère 6 tenu ; deux sommets d'un détail de ceinture de `gangster_man_02` dessinés jusqu'à 3,7 fois le seuil (1,9 px en Moyen, 3,7 px en Bas, au plus), les autres modèles sous 2 fois ; une constante (`CHAMP_ERREURS`), puis memtest, comparateur et sonde refaits.
    - c. Réduire l'écart à la source : N1 rouvert (ces deux sommets tenus par le simplificateur au LOD1), puis a ; gain sur le plafond à mesurer (`mafia_henchman`, 4,60 mm au LOD1, resterait au LOD0 sous la lunette).
    - **Retenue : a**, sur la recommandation (seconde relecture de N2, 25 novembre 2026 : pour toute question ouverte d'une relecture, la recommandation, go de Rayan du 28 octobre, `decisions-rayan.md`). Critère 6 du §8 reformulé : mesuré au memtest, fenêtre de 1 280 × 720 (720 lignes en Moyen), la seule que `memtest --check` juge sans option ; à 1 080 lignes, relevé sans plafond (`memtest --check --lignes=1080` dit encore M6-x4 en échec, code 1 : le seuil de `checkNiveaux` est celui de 720 lignes). Code inchangé (`CHAMP_ERREURS = 'ecartsNiveaux'`). Rayan peut la reprendre : b (une constante, puis memtest, comparateur et sonde refaits) ou c (N1 rouvert).
+8. **Ensemble de M4 au-delà de 4,0 Mo** (tâche D1, 26 novembre 2026 ; §5 et §8, critère 4). Le casting de M4 du lot 3 (Verne `mafia_woman_02`, Halder `mafia_henchman`, Rossi `mafia_woman_01`, gardes en armure `mafia_boss`, décision 5 de la spec du lot 3, civils moins Verne) prend six modèles sur sept : 4 813 388 o, clips communs compris, aux tailles du manifeste (l'estimation du §3.5, ≈ 3,2 Mo, datait du casting d'avant 3a). Les cinq autres missions tiennent 4,0 Mo : M1 et M3 3 627 252 o, M2 et M6 3 517 056, M5 1 899 864 (sans le bar, 3 334 172 estimés avec lui).
+   - **a. (reco)** Plafond particulier de 5,0 Mo pour M4, 4,0 Mo pour les autres : le casting est une décision du lot 3, et l'ensemble se charge au repos du menu (décision 1, b), avant le clic.
+   - b. Plafond relevé à 5,0 Mo pour toutes les missions : moins de garde contre la croissance d'un ensemble.
+   - c. Casting de M4 réduit : rouvre la décision 5 de la spec du lot 3, hors de ce lot.
+   - **Proposée, recommandation a appliquée** (go de Rayan du 31 octobre, `decisions-rayan.md` : pour toute question ouverte d'un plan ou d'une relecture, la recommandation ; reportée ici à la relecture de D1, comme la décision 7 à N2) : plafond particulier de M4 dans `tests/campaign/modeles.test.js`, où une autre mission au-delà de 4,0 Mo est rouge. Rayan peut la reprendre : b (une constante du test) ou c (lot 3).

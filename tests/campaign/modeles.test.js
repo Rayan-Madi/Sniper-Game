@@ -16,8 +16,9 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // adresse (tests/gfx/fakeGltf.js, fakeModel) ; chaque session repart de modules neufs (vi.resetModules).
 //
 // Témoins rouges, par mutation (plan, tâche D1) : de src/characters.js, pools rangés à l'arrivée et tirage dans le pool
-// chargé (la session qui a joué M3 tire une autre foule ; le tirage dans le pool chargé seul est vu rouge par
-// tests/characters.test.js) ; de src/campaign/modeles.js, un civil du pool oublié (la session de la mission lève
+// chargé (la session qui a joué M3 tire une autre foule) ; le tirage dans le pool chargé seul (la session qui a joué
+// M3, un civil du PvP en échec : aucun personnage de secours, test ajouté à la relecture de D1) ; de
+// src/campaign/modeles.js, un civil du pool oublié (la session de la mission lève
 // « jamais demandé »), un modèle de trop (l'ensemble n'est plus ce que les montages tirent), exclusions ignorées,
 // gardes, victimes ou cibles sans modèle oubliés, civils en [0, max] oubliés, ordre d'ajout au lieu de celui de
 // MODELS, modèle inconnu accepté, toute la liste pour M1 (5 677 668 o) et le pool du PvP dans le désordre.
@@ -37,9 +38,18 @@ vi.mock('../../src/scene.js', async () => {
 })
 vi.mock('../../src/main.js', () => ({ setCampaignPaused: vi.fn() }))
 vi.mock('../../src/pvp/pvpIntro.js', () => ({ playPvpIntro() {}, isPvpIntroActive: () => false, stopPvpIntro() {} }))
+// Fichiers que le faux chargeur refuse, par leur nom (un fichier absent du livrable) : vide hors du test qui le remplit.
+const refuses = vi.hoisted(() => new Set())
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   const { fakeModel } = await import('../gfx/fakeGltf.js')
-  return { GLTFLoader: class { async loadAsync(url) { return fakeModel(url) } } }
+  return {
+    GLTFLoader: class {
+      async loadAsync(url) {
+        if (refuses.has(url.split('/').pop())) throw new Error('404 ' + url)
+        return fakeModel(url)
+      }
+    },
+  }
 })
 
 const ROOT = resolve(__dirname, '../..')
@@ -201,11 +211,16 @@ describe('modelesDeLaMission : un ensemble pèse au plus 4,0 Mo (5,0 Mo pour M4,
 // tests/pvp/tirages.test.js), puis la manche retirée.
 describe('modelesDuPvp : le pool des civils ; une session qui a joué M3 avant tire la même foule', () => {
   const r = (v, n) => v.toFixed(n)
+  // Une entrée par personnage : « modèle teinte échelle x,z », ou « secours x,z » pour le personnage de secours
+  // (makePerson, npc.js : seul groupe de la scène à porter userData.head), modèle absent.
   function empreinte(scene) {
     const out = []
     for (const g of scene.children) {
       const modele = g.children.find(c => c.userData && c.userData.url)
-      if (!modele) continue
+      if (!modele) {
+        if (g.userData.head) out.push(`secours ${r(g.position.x, 3)},${r(g.position.z, 3)}`)
+        continue
+      }
       let teinte = null
       modele.traverse(o => { if (teinte === null && o.isSkinnedMesh) teinte = o.material.color.getHexString() })
       out.push(`${fichier(modele.userData.url)} ${teinte} ${r(modele.scale.x, 5)} ${r(g.position.x, 3)},${r(g.position.z, 3)}`)
@@ -236,5 +251,31 @@ describe('modelesDuPvp : le pool des civils ; une session qui a joué M3 avant t
     const apresM3 = await manches(await session(ensembleDe(3), s => s.modeles.modelesDuPvp()))
     for (const [cle, e] of Object.entries(neuve)) expect(e, `${cle} : 54 de foule et l'avatar, tous modélisés`).toHaveLength(55)
     expect(apresM3).toEqual(neuve)
+  })
+
+  // L'ensemble de M3 ne charge que deux des trois civils (gangster_man_02, et mafia_woman_03 pour Mira) ; le troisième,
+  // mafia_woman_02, reste en échec quand le PvP le demande (son fichier manque). La foule se tire quand même parmi les
+  // trois déclarés, comme dans une session neuve qui les a tous : chaque personnage tiré avant le premier
+  // mafia_woman_02 est le même, et celui-ci est le personnage de secours, à la même place. Après lui, la suite des
+  // tirages n'est plus celle de l'autre session (three tire au hasard l'identifiant de chaque objet qu'il crée, et le
+  // personnage de secours n'en crée pas autant que le clone d'un modèle) : la comparaison s'arrête à lui.
+  // Témoin rouge : le tirage dans le pool chargé, seul (les deux civils chargés se partagent la part du troisième, aucun
+  // personnage de secours ; relecture de D1).
+  it('un civil du PvP en échec après M3 : les mêmes personnages jusqu\'au premier qui le tire, à sa place le personnage de secours', async () => {
+    const neuve = await manches(await session(s => s.modeles.modelesDuPvp()))
+    refuses.add('mafia_woman_02.glb')
+    let apresM3
+    try {
+      apresM3 = await manches(await session(ensembleDe(3), s => s.modeles.modelesDuPvp()))
+    } finally {
+      refuses.clear()
+    }
+    const place = entree => entree.split(' ').pop()
+    for (const [cle, e] of Object.entries(neuve)) {
+      const k = e.findIndex(x => x.startsWith('mafia_woman_02 '))
+      expect(k, `${cle} : la session neuve tire mafia_woman_02 dans la foule`).toBeGreaterThanOrEqual(0)
+      expect(k, `${cle} : dans la foule (54), pas l'avatar`).toBeLessThan(54)
+      expect(apresM3[cle].slice(0, k + 1), cle).toEqual([...e.slice(0, k), `secours ${place(e[k])}`])
+    }
   })
 })
