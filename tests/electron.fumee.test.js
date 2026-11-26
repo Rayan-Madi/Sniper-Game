@@ -660,6 +660,33 @@ describe('page : fin du chargement des modèles publiée sur <html> (data-modele
     expect(document.documentElement.dataset.modelesEchecs).toBe('')
   })
 
+  // Chargement par ensembles (tâche D1 du lot 5) : chaque ensemble publie à sa fin les siens, comme preloadCharacters
+  // les sept. Témoins rouges (par mutation) : publication réservée à preloadCharacters ; nombre et échecs comptés sur
+  // tout ce qui est chargé, et non sur l'ensemble.
+  it('chaque ensemble publie à sa fin ses modèles chargés et ses URL en échec', async () => {
+    const html = document.documentElement
+    const enRoute = async n => { for (let k = 0; k < 500 && gltf.pending.size < n; k++) await flush() }
+    await C.chargerModeles([])   // l'ensemble vide (VOIR LA FIN) : rien à charger, rien de publié
+    expect(html.dataset.modeles).toBeUndefined()
+    C.chargerModeles([urls[0], urls[3]])
+    await enRoute(3)
+    gltf.pending.get(clips).ok()
+    gltf.pending.get(urls[0]).ok()
+    await flush()
+    expect(html.dataset.modeles).toBeUndefined()   // un fichier de l'ensemble encore en route
+    gltf.pending.get(urls[3]).fail()
+    await flush()
+    expect(html.dataset.modeles).toBe('1')
+    expect(html.dataset.modelesEchecs).toBe(urls[3])
+    // un second ensemble, dont un modèle déjà chargé : ses deux modèles, aucun échec
+    C.chargerModeles([urls[0], urls[5]])
+    await enRoute(1)
+    gltf.pending.get(urls[5]).ok()
+    await flush()
+    expect(html.dataset.modeles).toBe('2')
+    expect(html.dataset.modelesEchecs).toBe('')
+  })
+
   it('clips communs en échec : chaque modèle compté (aucun PNJ procédural), l\'échec écrit dans la console pour la fumée', async () => {
     C.preloadCharacters()
     await demandes()

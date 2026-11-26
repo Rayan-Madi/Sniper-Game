@@ -63,7 +63,9 @@ describe('chargement des modèles : fin et avancement', () => {
     await flush()
     expect(ready).toBe(false)
     expect(C.charactersSettled()).toBe(false)
-    expect(C.poolUrls('civilian')).toEqual([])   // le dernier modèle des civils manque encore
+    // depuis la tâche D1, chaque modèle entre dans son pool à son arrivée, rangé dans l'ordre de MODELS : le dernier
+    // des civils manque encore, les deux premiers y sont
+    expect(C.poolUrls('civilian')).toEqual([urls[5], urls[6]])
     file(urls.length - 1).ok()
     await flush()
     expect(ready).toBe(true)
@@ -109,5 +111,72 @@ describe('chargement des modèles : fin et avancement', () => {
     file(2).progress(300, 0)           // taille inconnue : compte pour 0 jusqu'à la fin
     await flush()
     expect(C.charactersProgress()).toBeCloseTo(2 / urls.length, 9)
+  })
+})
+
+// Par ensemble (spec du lot 5 §3.5 ; plan, tâche D1) : les fichiers d'un ensemble sont ses modèles et celui des clips
+// communs, dont chacun a besoin. modelesPrets(urls) : chacun chargé ou en échec (un modèle jamais demandé ne l'est
+// pas ; l'ensemble vide l'est) ; avancementModeles(urls) : progressOf de ses fichiers. charactersReady,
+// charactersSettled et charactersProgress, appelés sans ensemble (waitForCharacters, startWhenReady, inchangés), valent
+// pour tout ce qui a été demandé jusque-là, et non pour les sept modèles.
+// Témoins rouges (par mutation) : ensemble qui attend aussi les fichiers d'un autre ensemble ; fichier commun oublié de
+// l'avancement ; adaptateurs sur TOUS_LES_MODELES (rien n'est prêt tant que les sept ne sont pas demandés).
+describe('par ensemble : modelesPrets et avancementModeles', () => {
+  const enRoute = async n => { for (let k = 0; k < 500 && loader.pending.size < n; k++) await flush() }
+  const de = url => loader.pending.get(url)
+
+  it('l\'ensemble vide est prêt, à 1 ; un ensemble jamais demandé n\'est pas prêt', () => {
+    expect(C.modelesPrets([])).toBe(true)
+    expect(C.avancementModeles([])).toBe(1)
+    expect(C.modelesPrets([urls[1]])).toBe(false)
+  })
+
+  it('un ensemble se tient avec ses fichiers et le fichier commun, sans attendre ceux d\'un autre ensemble', async () => {
+    const [communs, ...modeles] = urls
+    const a = [modeles[0], modeles[4]], b = [modeles[6]]
+    let aPret = false
+    C.chargerModeles(a).then(() => { aPret = true })
+    C.chargerModeles(b)
+    await enRoute(4)
+    expect([...loader.pending.keys()].sort()).toEqual([communs, ...a, ...b].sort())
+    de(communs).progress(500, 1000)
+    de(a[0]).progress(1000, 2000)
+    de(a[1]).progress(0, 3000)
+    de(b[0]).progress(0, 4000)
+    expect(C.avancementModeles(a)).toBeCloseTo(1500 / 6000, 9)
+    expect(C.avancementModeles(b)).toBeCloseTo(500 / 5000, 9)
+    de(b[0]).ok()
+    await flush()
+    expect(C.modelesPrets(b)).toBe(false)   // son modèle attend les clips communs
+    de(communs).ok()
+    await flush()
+    expect(C.modelesPrets(b)).toBe(true)
+    expect(C.avancementModeles(b)).toBe(1)
+    expect(C.modelesPrets(a)).toBe(false)
+    expect(C.avancementModeles(a)).toBeCloseTo(2000 / 6000, 9)   // le fichier commun fini compte entier
+    de(a[0]).ok(); de(a[1]).fail()
+    await flush()
+    expect(aPret).toBe(true)
+    expect(C.modelesPrets(a)).toBe(true)
+    expect(C.avancementModeles(a)).toBe(1)
+  })
+
+  it('sans ensemble, les adaptateurs suivent ce qui a été demandé, pas les sept modèles', async () => {
+    const [communs, ...modeles] = urls
+    const a = [modeles[3], modeles[5]]
+    C.chargerModeles(a)
+    let pret = false
+    C.charactersReady().then(() => { pret = true })
+    await enRoute(3)
+    expect(loader.pending.size).toBe(3)   // rien d'autre n'est demandé
+    expect(C.charactersSettled()).toBe(false)
+    for (const u of [communs, ...a]) de(u).progress(250, 1000)
+    expect(C.charactersProgress()).toBeCloseTo(0.25, 9)
+    for (const u of [communs, ...a]) de(u).ok()
+    await flush()
+    expect(pret).toBe(true)
+    expect(C.charactersSettled()).toBe(true)
+    expect(C.charactersProgress()).toBe(1)
+    expect(loader.pending.size).toBe(0)
   })
 })

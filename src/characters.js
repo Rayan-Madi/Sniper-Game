@@ -64,7 +64,7 @@ export const MODELS = {
 // spec du lot 5 §3.3) : chargées avec les modèles et composées avec les clips de chacun (src/gfx/clips.js).
 export const CLIPS_COMMUNS = MODEL_DIR + 'animations/clips_mixamo.glb'
 
-const cache = {}   // type -> [ {scene, animations, cfg} ]
+const cache = {}   // type -> [ {scene, animations, cfg, rang} ], les modèles chargés, rangés dans l'ordre de MODELS
 // SkeletonUtils.clone, importé à la demande avec le chargeur (src/gfx/gltf.js) : posé avant qu'un modèle entre dans
 // cache, donc avant tout spawnCharacter qui trouve un modèle à cloner.
 let cloneSkinned = null
@@ -88,11 +88,12 @@ export function loadedModel(nom) {
   return null
 }
 
-// Le modèle est-il un modèle du jeu (déclaré dans MODELS, chargé ou non) ?
-function modeleDeclare(nom) {
+// L'adresse du modèle du jeu désigné par son fichier (déclaré dans MODELS, chargé ou non), sinon undefined.
+function urlDeclaree(nom) {
   const fichier = fichierDe(nom)
-  return !!fichier && Object.entries(MODELS).some(([type, cfg]) => variantsFor(type, cfg).some(v => fichierDe(v.url) === fichier))
+  return fichier ? TOUS_LES_MODELES.find(u => fichierDe(u) === fichier) : undefined
 }
+const modeleDeclare = nom => urlDeclaree(nom) !== undefined
 
 // Ressources des modèles chargés (géométries et textures distinctes, marquées partagées) : le renderer les garde pour
 // la session dès qu'un personnage les a dessinées. Relevées par la route ?memtest=1 et publiées avec chaque relevé :
@@ -116,87 +117,131 @@ function variantsFor(type, cfg) {
   return cfg.url ? [{ ...base }] : []
 }
 
-// Chargement en cours ou fini (spec du lot 1 §4.4) : sa promesse, s'il est terminé, et un { loaded, total, done } par
-// fichier pour l'avancement. main.js le lance au démarrage ; une mission ou une manche lancée avant sa fin attend
-// derrière l'écran PRÉPARATION DU DOSSIER (campaign/loading.js), sinon ses PNJ seraient procéduraux.
-let loading = null
-let settled = true
-let files = []
+// ─── Chargement par ensembles (spec du lot 1 §4.4 ; spec du lot 5 §3.5, plan, tâche D1) ─────────────────────────────
+// Un ensemble : les modèles qu'une mission ou une manche peut tirer (modelesDeLaMission, modelesDuPvp :
+// src/campaign/modeles.js), plus le fichier des clips communs, dont chacun a besoin. Une mission ou une manche lancée
+// avant la fin du sien attend derrière l'écran PRÉPARATION DU DOSSIER (campaign/loading.js), sinon ses PNJ seraient
+// procéduraux.
 
-// Promesse tenue quand chaque modèle est chargé ou en échec (jamais rejetée). Sans chargement lancé : déjà tenue.
-export function charactersReady() { return loading || Promise.resolve() }
-
-// Vrai quand rien n'est en cours de chargement : départ immédiat, sans écran ni attente.
-export function charactersSettled() { return settled }
-
-// Avancement de 0 à 1 : par octets reçus si chaque réponse donne sa taille, sinon par fichiers (progressOf). 1
-// seulement quand tout est fini ; 1 aussi sans chargement lancé.
-export function charactersProgress() { return settled ? 1 : progressOf(files) }
-
-// Les modèles et le fichier des clips communs, par le chargeur importé à la demande (src/gfx/gltf.js : GLTFLoader et
-// décodeur meshopt hors du JS de démarrage). Chaque modèle est composé avec les clips communs (src/gfx/clips.js) avant
-// d'entrer dans son pool et d'être annoncé chargé (« [characters] chargé », que scripts/capture-mission.mjs compte avant
-// de cliquer). Échecs, tous écrits « [characters] échec » (que la fumée du livrable compte) :
-// - un modèle (fichier, ou import du chargeur ou de SkeletonUtils) : écarté de son pool, PNJ procéduraux s'il est seul ;
-// - le fichier des clips communs : les modèles restent, leurs clips réduits aux hanches écartés (Idle partout, chute
-//   procédurale à la mort) ; ce n'est pas un modèle en échec (data-modeles, publishLoaded).
-export function preloadCharacters() {
-  const entries = Object.entries(MODELS)
-  if (entries.length === 0) return Promise.resolve()
-  settled = false
-  files = []
-  // Un fichier suivi pour l'avancement. Avancement du FileLoader de three : total vaut 0 quand la réponse ne donne pas
-  // sa taille.
-  const fichier = () => { const f = { loaded: 0, total: 0, done: false }; files.push(f); return f }
-  const suivre = f => e => { f.loaded = e.loaded; f.total = e.lengthComputable ? e.total : 0 }
-  const chargeur = chargeurGltf()
-  const outils = outilsSquelette()
-  outils.catch(() => {})   // un échec est dit par chaque modèle qui l'attend, jamais en rejet non traité
-  const fc = fichier()
-  const communs = chargeur.then(c => c.loadAsync(CLIPS_COMMUNS, suivre(fc)))
-    .then(gltf => gltf.animations, e => { console.warn('[characters] échec', CLIPS_COMMUNS, e); return [] })
-    .finally(() => { fc.done = true })
-  loading = Promise.all(entries.map(async ([type, cfg]) => {
-    // Promise.all garde l'ordre des variantes, pas celui d'arrivée des fichiers :
-    // en PvP, les deux machines tirent leurs modèles avec la même graine et
-    // doivent donc avoir des pools rangés pareil.
-    const variants = variantsFor(type, cfg)
-    const loaded = await Promise.all(variants.map(async (vcfg) => {
-      const f = fichier()
-      try {
-        const gltf = await (await chargeur).loadAsync(vcfg.url, suivre(f))
-        const animations = composerClips(gltf.animations, await communs, prefixeDe(gltf.scene))
-        cloneSkinned = (await outils).clone
-        // Niveaux de détail (src/gfx/niveaux.js), prêts avant qu'un personnage soit cloné. En échec : le modèle reste,
-        // au LOD0, et l'échec est écrit comme les autres (la fumée du livrable le compte).
-        await preparerNiveaux(gltf).catch(e => console.warn('[characters] échec', vcfg.url, '(niveaux de détail)', e))
-        console.log('[characters] chargé:', type, vcfg.url)
-        return { scene: prepareModel(gltf.scene), animations, cfg: vcfg }
-      } catch (e) {
-        console.warn('[characters] échec', vcfg.url, e)
-        return null
-      } finally {
-        f.done = true
-      }
-    }))
-    const pool = loaded.filter(Boolean)
-    if (pool.length) cache[type] = pool
-    return { charges: pool.length, echecs: variants.filter((v, i) => !loaded[i]).map(v => v.url) }
-  })).then(parType => {
-    settled = true
-    publishLoaded(parType)
-  })
-  return loading
+// Chaque modèle déclaré, par son adresse : son type (son pool), sa configuration (héritée du type) et son rang dans
+// MODELS, qui range chaque pool quel que soit l'ordre d'arrivée (en PvP, les deux machines tirent avec la même graine).
+const DECLARES = new Map()
+for (const [type, cfg] of Object.entries(MODELS)) {
+  for (const vcfg of variantsFor(type, cfg)) DECLARES.set(vcfg.url, { type, cfg: vcfg, rang: DECLARES.size })
 }
 
-// Fin du chargement publiée sur <html> pour la fumée du livrable Electron (spec du lot 5 §3.2, scripts/fumee.mjs) : un
-// build n'a pas les accroches de développement (__mission). data-modeles : nombre de modèles chargés ;
-// data-modeles-echecs : leurs URL en échec, séparées par des espaces (vide : aucun PNJ procédural faute de modèle).
-function publishLoaded(parType) {
+// Les sept modèles, dans l'ordre de MODELS (preloadCharacters ; la route ?memtest=1 et les captures de référence).
+export const TOUS_LES_MODELES = [...DECLARES.keys()]
+
+// Fichiers demandés (les modèles et celui des clips communs), par adresse : { suivi, promesse, etat }. suivi :
+// { loaded, total, done } pour l'avancement (progressOf ; total vaut 0 quand la réponse ne donne pas sa taille) ;
+// promesse : tenue à la fin, jamais rejetée (sa valeur, null en échec) ; etat : 'route', 'charge' ou 'echec'. Un
+// fichier en route ou chargé n'est jamais redemandé ; un fichier en échec l'est par l'ensemble suivant qui le contient.
+const fichiers = new Map()
+const PAS_DEMANDE = { suivi: { loaded: 0, total: 0, done: false } }
+
+// Le fichier url, demandé par charger(progres) s'il n'est ni en route ni chargé. La valeur de charger devient celle du
+// fichier ; un rejet en fait un échec, écrit « [characters] échec » (que la fumée du livrable compte).
+function demander(url, charger) {
+  const deja = fichiers.get(url)
+  if (deja && deja.etat !== 'echec') return deja
+  const f = { suivi: { loaded: 0, total: 0, done: false }, etat: 'route', promesse: null }
+  fichiers.set(url, f)
+  const progres = e => { f.suivi.loaded = e.loaded; f.suivi.total = e.lengthComputable ? e.total : 0 }
+  f.promesse = charger(progres).then(
+    valeur => { f.etat = 'charge'; return valeur },
+    e => { console.warn('[characters] échec', url, e); f.etat = 'echec'; return null },
+  ).finally(() => { f.suivi.done = true })
+  return f
+}
+
+// Le fichier des clips communs : ses clips, null en échec.
+function clipsCommuns(chargeur) {
+  return demander(CLIPS_COMMUNS, progres => chargeur.then(c => c.loadAsync(CLIPS_COMMUNS, progres)).then(gltf => gltf.animations))
+}
+
+// Un modèle, composé avec les clips communs (src/gfx/clips.js) avant d'entrer dans son pool, à son rang, et d'être
+// annoncé chargé (« [characters] chargé », que scripts/capture-mission.mjs compte avant de cliquer). Échecs :
+// - le modèle (fichier, ou import du chargeur ou de SkeletonUtils) : hors de son pool, personnage de secours à sa place ;
+// - le fichier des clips communs : le modèle reste, ses clips réduits aux hanches écartés (Idle partout, chute
+//   procédurale à la mort) ; ce n'est pas un modèle en échec (data-modeles, publishLoaded) ;
+// - ses niveaux de détail (src/gfx/niveaux.js, prêts avant qu'un personnage soit cloné) : le modèle reste, au LOD0.
+function chargerModele(url, chargeur, communs, outils) {
+  const { type, cfg, rang } = DECLARES.get(url)
+  return demander(url, async progres => {
+    const gltf = await (await chargeur).loadAsync(url, progres)
+    const animations = composerClips(gltf.animations, (await communs.promesse) || [], prefixeDe(gltf.scene))
+    cloneSkinned = (await outils).clone
+    await preparerNiveaux(gltf).catch(e => console.warn('[characters] échec', url, '(niveaux de détail)', e))
+    console.log('[characters] chargé:', type, url)
+    const pool = cache[type] || (cache[type] = [])
+    pool.push({ scene: prepareModel(gltf.scene), animations, cfg, rang })
+    pool.sort((a, b) => a.rang - b.rang)
+    return true
+  })
+}
+
+// Charge un ensemble de modèles (leurs adresses, celles de MODELS), par le chargeur importé à la demande
+// (src/gfx/gltf.js : GLTFLoader et décodeur meshopt hors du JS de démarrage), avec le fichier des clips communs, une
+// fois pour la session. Dédoublonne les fichiers en route ou chargés ; une adresse que MODELS ne déclare pas n'est
+// jamais demandée et compte comme un échec. Promesse tenue quand chacun est chargé ou en échec, jamais rejetée ; à sa
+// fin, l'ensemble est publié sur <html> (publishLoaded). L'ensemble vide : rien à faire, rien de publié.
+export function chargerModeles(urls) {
+  const ensemble = [...new Set(urls)]
+  if (!ensemble.length) return Promise.resolve()
+  const aCharger = ensemble.filter(u => { const f = fichiers.get(u); return !f || f.etat === 'echec' })
+  const modeles = aCharger.filter(u => DECLARES.has(u))
+  for (const u of aCharger) if (!DECLARES.has(u)) demander(u, () => Promise.reject(new Error('modèle que MODELS ne déclare pas')))
+  if (modeles.length) {
+    const chargeur = chargeurGltf()
+    const outils = outilsSquelette()
+    outils.catch(() => {})   // un échec est dit par chaque modèle qui l'attend, jamais en rejet non traité
+    const communs = clipsCommuns(chargeur)
+    for (const u of modeles) chargerModele(u, chargeur, communs, outils)
+  }
+  const commun = fichiers.get(CLIPS_COMMUNS)
+  return Promise.all([commun && commun.promesse, ...ensemble.map(u => fichiers.get(u).promesse)])
+    .then(([, ...valeurs]) => publishLoaded(ensemble.filter((u, i) => valeurs[i]).length, ensemble.filter((u, i) => !valeurs[i])))
+}
+
+// Les sept modèles (TOUS_LES_MODELES) : tout ce que le jeu chargeait au démarrage avant le chargement à la demande.
+export function preloadCharacters() { return chargerModeles(TOUS_LES_MODELES) }
+
+// Fichiers d'un ensemble pour son attente et son avancement : celui des clips communs (une fois demandé) et ses
+// modèles ; un modèle jamais demandé compte comme un fichier pas commencé. L'ensemble vide n'en a aucun.
+function fichiersDe(urls) {
+  const ensemble = [...new Set(urls)]
+  if (!ensemble.length) return []
+  const commun = fichiers.get(CLIPS_COMMUNS)
+  return [...(commun ? [commun] : []), ...ensemble.map(u => fichiers.get(u) || PAS_DEMANDE)]
+}
+
+// Vrai quand chaque fichier de l'ensemble est chargé ou en échec : départ immédiat, sans écran ni attente. Un modèle
+// jamais demandé ne l'est pas ; l'ensemble vide l'est.
+export function modelesPrets(urls) { return fichiersDe(urls).every(f => f.suivi.done) }
+
+// Avancement de l'ensemble, de 0 à 1 : par octets reçus si chaque réponse donne sa taille, sinon par fichiers
+// (progressOf). 1 seulement quand tout est fini ; 1 aussi pour l'ensemble vide.
+export function avancementModeles(urls) { return progressOf(fichiersDe(urls).map(f => f.suivi)) }
+
+// Adaptateurs de waitForCharacters et startWhenReady (campaign/loading.js), qui les appellent sans argument : un
+// ensemble, par défaut tout ce qui a été demandé jusque-là (rien : prêt, à 1, promesse tenue).
+const demandes = () => [...fichiers.keys()].filter(u => u !== CLIPS_COMMUNS)
+// Promesse tenue quand chaque fichier de l'ensemble est chargé ou en échec (chargerModeles : un fichier en échec est
+// redemandé), jamais rejetée.
+export function charactersReady(urls = demandes()) { return chargerModeles(urls) }
+export function charactersSettled(urls = demandes()) { return modelesPrets(urls) }
+export function charactersProgress(urls = demandes()) { return avancementModeles(urls) }
+
+// Fin du chargement d'un ensemble, publiée sur <html> pour la fumée du livrable Electron (spec du lot 5 §3.2,
+// scripts/fumee.mjs) : un build n'a pas les accroches de développement (__mission). data-modeles : nombre de modèles de
+// l'ensemble chargés ; data-modeles-echecs : ses URL en échec, séparées par des espaces (vide : aucun PNJ procédural
+// faute de modèle). Le dernier ensemble fini l'emporte.
+function publishLoaded(charges, echecs) {
   if (typeof document === 'undefined') return
   const html = document.documentElement
-  html.dataset.modeles = String(parType.reduce((n, t) => n + t.charges, 0))
-  html.dataset.modelesEchecs = parType.flatMap(t => t.echecs).join(' ')
+  html.dataset.modeles = String(charges)
+  html.dataset.modelesEchecs = echecs.join(' ')
 }
 
 // Modèle chargé, une fois pour toutes. Certains .glb (ex : gangster_man_02) exportent le matériau du CORPS en
@@ -254,9 +299,14 @@ function setCullSpheres(model, height, cx, cz) {
 //                   une copie de leur matériau, à l'instance ; elle remplace, pour eux, la teinte du modèle entier
 //   exclure         les modèles écartés du tirage (les sosies des cibles parmi les civils d'une mission) : un seul tirage,
 //                   parmi les autres modèles du pool
-// Un modèle connu mais pas chargé (fichier en échec, chargement inachevé), ou un tirage sans candidat, rend null, comme
-// un pool absent : le personnage de secours, jamais le visage d'un autre. Le jeu ne charge les modèles qu'une fois, avant
-// toute mission (charactersReady) : une mission ne plante pas sur un fichier manquant.
+// Tirage parmi les modèles déclarés, jamais parmi ceux chargés (spec du lot 5 §3.5 ; plan, tâche D1) : le pool que
+// MODELS déclare pour le rôle, moins les exclus, comme le lit modelesDeLaMission (src/campaign/modeles.js). Le modèle
+// tiré, ou imposé, est pris s'il est chargé ; sinon null (le personnage de secours, jamais le visage d'un autre) :
+// fichier en échec ou chargement inachevé (attente de 20 s au plus, campaign/loading.js), une mission ne plante pas sur
+// un fichier manquant. Le tirage ne dépend donc pas de ce que la session a chargé (captures, PvP). Une fois un ensemble
+// demandé (chargerModeles), un modèle qu'aucun ensemble n'a demandé est, en mode strict, une erreur qui le nomme :
+// l'ensemble de la mission l'a oublié ; sans strict, null. Avant tout chargement, le jeu n'a aucun modèle : null partout
+// (le personnage de secours, comme un jeu sans fichier GLB).
 // Sans option, rien ne change, au tirage près : le PvP tire sa foule et l'avatar du contre-tueur avec une graine que
 // partagent les deux machines (pvp.js), et un tirage de plus, ou un objet three de plus (three tire au hasard
 // l'identifiant de chaque objet, matériau ou squelette qu'il crée), les ferait diverger (tests/pvp/tirages.test.js).
@@ -267,18 +317,21 @@ export function spawnCharacter(type, opts = {}) {
       if (nom !== undefined && !modeleDeclare(nom)) throw new Error(`[characters] modèle inconnu : « ${nom} »`)
     }
   }
-  let pick
+  let url
   if (opts.model !== undefined && modeleDeclare(opts.model)) {
-    const fichier = fichierDe(opts.model)
-    pick = Object.values(cache).flat().find(p => fichierDe(p.cfg.url) === fichier)
-    if (!pick) return null
+    url = urlDeclaree(opts.model)
   } else {
-    const pool = cache[type]
-    if (!pool) return null
     const exclus = new Set((exclure || []).map(fichierDe))
-    const candidates = exclus.size ? pool.filter(p => !exclus.has(fichierDe(p.cfg.url))) : pool
-    if (!candidates.length) return null
-    pick = candidates[Math.floor(Math.random() * candidates.length)]
+    const candidats = variantsFor(type, MODELS[type] || {}).map(v => v.url).filter(u => !exclus.has(fichierDe(u)))
+    if (!candidats.length) return null
+    url = candidats[Math.floor(Math.random() * candidats.length)]
+  }
+  const pick = (cache[DECLARES.get(url).type] || []).find(p => p.cfg.url === url)
+  if (!pick) {
+    if (strict && fichiers.size && !fichiers.has(url)) {
+      throw new Error(`[characters] modèle jamais demandé : « ${fichierDe(url)} » (absent des ensembles chargés)`)
+    }
+    return null
   }
   const cfg = pick.cfg
   // Maillages à teinter à part : chacun doit exister dans le modèle (cherché sur sa scène partagée, avant le clone)
