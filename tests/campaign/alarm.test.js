@@ -168,3 +168,112 @@ describe('témoins rejoués', () => {
     casCoupDeFeu(neutre); casPlusTot(neutre)
   })
 })
+
+// La seconde chance (plan du sous-lot 3b, tâche 3b.10 ; décision 13 de la spec du lot 3) : dans une mission à
+// apresTirManque { accroupiS }, un coup qui n'a tué aucune cible quand son départ s'entend fait s'accroupir ses cibles,
+// à leur instant de réaction (le son, d / 343), accroupiS s sans stupeur : avancer rend { quoi: 'accroupi', dureeS }, et
+// la course vers l'issue est la suite de la réaction (NPC.react(pos, { dureeS, puis }), main.js) : aucune fuite rendue.
+// Un coup qui a tué une cible avant que son départ s'entende (cibleAbattue(t), main.js : surUneMort), ou la chute d'un
+// collègue vue, garde la réaction d'A8 (la stupeur, puis la fuite). Pendant l'accroupissement, une réaction plus tôt que
+// sa fin (un second coup, une chute vue) l'emporte : la fuite à son instant, sans nouvelle stupeur.
+// Témoin : le alarm.js de 3b.9 (la réaction d'A8 telle quelle : stupeur à 0,13 s, fuite à 0,53 s), vu rouge.
+describe('la seconde chance (apresTirManque) : accroupis au son d\'un coup qui n\'a tué aucune cible', () => {
+  const SECONDE = { ...AVEC_SORTIE, apresTirManque: { accroupiS: 2.5 } }
+  const OEIL = [0, 19.35, 22.15]
+  // Les deux frères au milieu de l'encaissement de M2, à 45,4 m de l'œil (0,13 s)
+  const freres = () => [pnj(-2, -19.5, { mesh: { position: { x: -2, y: 0, z: -19.5 } } }), pnj(-3.2, -19.5, { mesh: { position: { x: -3.2, y: 0, z: -19.5 } } })]
+  const son = p => Math.hypot(p.x - OEIL[0], p.y - OEIL[1], p.z - OEIL[2]) / SON.vitesse
+
+  it('reagir : la réaction au son porte la durée de l\'accroupissement et l\'instant du coup ; t reste celle d\'A8', () => {
+    const [luc] = freres()
+    const [r] = reagir({ son: { t: 5, depuis: OEIL }, chutes: [] }, [luc], SECONDE)
+    expect(r.accroupiS).toBe(2.5)
+    expect(r.tTir).toBe(5)
+    expect(r.tBrut).toBeCloseTo(5 + son(luc.mesh.position), 9)
+    expect(r.t).toBeCloseTo(r.tBrut + 0.4, 9)
+  })
+
+  it('reagir : la chute d\'un collègue vue décide : la réaction d\'A8, sans accroupissement', () => {
+    const [luc, marc] = freres()
+    const [r] = reagir({ son: null, chutes: [{ t: 2, pnj: marc }] }, [luc], SECONDE)
+    expect(r.accroupiS).toBeUndefined()
+    expect([r.tBrut, r.t]).toEqual([2, 2.4])
+  })
+
+  it('un tir manqué : accroupis à leur instant de réaction, pour 2,5 s ; aucune fuite rendue', () => {
+    const [luc, marc] = freres()
+    const al = creerAlarme()
+    al.planifier(reagir({ son: { t: 0, depuis: OEIL }, chutes: [] }, [luc, marc], SECONDE))
+    expect(al.avancer(0.1)).toEqual([])
+    expect(al.avancer(0.14)).toEqual([
+      { pnj: luc, quoi: 'accroupi', depuis: OEIL, dureeS: 2.5 },
+      { pnj: marc, quoi: 'accroupi', depuis: OEIL, dureeS: 2.5 },
+    ].sort((x, y) => son(x.pnj.mesh.position) - son(y.pnj.mesh.position)))
+    expect(al.avancer(0.6), 'ni stupeur ni fuite à 0,53 s').toEqual([])
+    expect(al.avancer(3), 'la course est la suite de la réaction, pas de l\'alarme').toEqual([])
+    expect(al.enAttente()).toEqual([])
+  })
+
+  it('une cible abattue par le coup avant que son départ s\'entende : la réaction d\'A8 (la stupeur, puis la fuite)', () => {
+    const [luc] = freres()
+    const al = creerAlarme()
+    al.planifier(reagir({ son: { t: 1, depuis: OEIL }, chutes: [] }, [luc], SECONDE))
+    al.cibleAbattue(1.06)   // la balle tue une autre cible, hors de sa vue, à 1,06 s ; le son arrive à 1,13 s
+    expect(al.avancer(1.2).map(e => e.quoi)).toEqual(['stupeur'])
+    expect(al.avancer(1.6).map(e => e.quoi)).toEqual(['fuite'])
+  })
+
+  it('une cible abattue avant le coup ne compte pas : le coup suivant, manqué, accroupit', () => {
+    const [luc] = freres()
+    const al = creerAlarme()
+    al.cibleAbattue(0.5)
+    al.planifier(reagir({ son: { t: 1, depuis: OEIL }, chutes: [] }, [luc], SECONDE))
+    expect(al.avancer(1.2).map(e => e.quoi)).toEqual(['accroupi'])
+  })
+
+  it('un second coup pendant l\'accroupissement : la fuite à sa réaction, sans nouvel accroupissement ni stupeur', () => {
+    const [luc] = freres()
+    const al = creerAlarme()
+    al.planifier(reagir({ son: { t: 0, depuis: OEIL }, chutes: [] }, [luc], SECONDE))
+    expect(al.avancer(0.2).map(e => e.quoi)).toEqual(['accroupi'])
+    al.planifier(reagir({ son: { t: 1.2, depuis: OEIL }, chutes: [] }, [luc], SECONDE))
+    const t2 = 1.2 + son(luc.mesh.position) + 0.4
+    expect(al.avancer(t2 - 0.01)).toEqual([])
+    expect(al.avancer(t2)).toEqual([{ pnj: luc, quoi: 'fuite', depuis: OEIL }])
+    // Un coup tiré tard (sa fuite après la fin de l'accroupissement) ne change rien
+    const [marc] = freres().slice(1)
+    const al2 = creerAlarme()
+    al2.planifier(reagir({ son: { t: 0, depuis: OEIL }, chutes: [] }, [marc], SECONDE))
+    al2.avancer(0.2)
+    al2.planifier(reagir({ son: { t: 2.4, depuis: OEIL }, chutes: [] }, [marc], SECONDE))
+    expect(al2.avancer(5)).toEqual([])
+  })
+
+  it('la chute d\'un collègue vue pendant l\'accroupissement : la fuite 0,4 s après, sans nouvelle stupeur', () => {
+    const [luc, marc] = freres()
+    const al = creerAlarme()
+    al.planifier(reagir({ son: { t: 0, depuis: OEIL }, chutes: [] }, [marc], SECONDE))
+    al.avancer(0.2)
+    al.cibleAbattue(1.3)
+    al.planifier(reagir({ son: null, chutes: [{ t: 1.3, pnj: luc }] }, [marc], SECONDE))
+    expect(al.avancer(1.69)).toEqual([])
+    expect(al.avancer(1.71)).toEqual([{ pnj: marc, quoi: 'fuite', depuis: [-2, 0, -19.5] }])
+  })
+
+  it('vider() oublie aussi les cibles abattues', () => {
+    const [luc] = freres()
+    const al = creerAlarme()
+    al.cibleAbattue(1.06)
+    al.vider()
+    al.planifier(reagir({ son: { t: 1, depuis: OEIL }, chutes: [] }, [luc], SECONDE))
+    expect(al.avancer(1.2).map(e => e.quoi)).toEqual(['accroupi'])
+  })
+
+  it('une mission sans seconde chance : la réaction d\'A8 au son, comme avant', () => {
+    const [luc] = freres()
+    const al = creerAlarme()
+    al.planifier(reagir({ son: { t: 0, depuis: OEIL }, chutes: [] }, [luc], AVEC_SORTIE))
+    expect(al.avancer(0.2).map(e => e.quoi)).toEqual(['stupeur'])
+    expect(al.avancer(0.6).map(e => e.quoi)).toEqual(['fuite'])
+  })
+})

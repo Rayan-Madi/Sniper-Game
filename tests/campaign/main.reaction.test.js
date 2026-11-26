@@ -16,7 +16,10 @@ import { harnais, NOMS_REGLES } from './reglesHarnais.js'
 //   l'atteint 0,4 + (8,38 - 0,5) / 4,8 = 2,04 s après le coup : échec, au texte des sorties ;
 // - un tir manqué, sans silencieux : les frères réagissent au son du départ (45 m : 0,13 s), puis fuient ; au silencieux,
 //   rien à entendre ;
-// - M2 telle qu'aujourd'hui (sans sortie) : la fuite immédiate autour de l'impact, comme avant (non-régression).
+// - M2 telle qu'à la tâche 3b.9 (sans sortie) : la fuite immédiate autour de l'impact, comme avant (non-régression).
+// Depuis la tâche 3b.10, la vraie M2 a sa ruelle, son message et sa seconde chance (tests/m2.ruelle.test.js) : la copie à
+// la ruelle d'ici les écarte (la réaction d'A8 telle quelle, au texte des sorties), et la M2 sans sortie est celle de
+// 3b.9, les règles de 3b.10 retirées.
 //
 // Témoin : le main.js d'avant la tâche (commit 23cc56e) : Luc fuit dès le coup, à l'opposé de Marc, et la mission
 // échoue par le cône quand il quitte le champ (« Une cible a fui votre champ de vision »), jamais à la ruelle (vu
@@ -34,10 +37,11 @@ beforeEach(async () => {
   return () => vi.useRealTimers()
 })
 
-const M2 = MISSIONS[1]
+const SANS_REGLES_3B10 = { fuiteMessages: undefined, apresTirManque: undefined, enchainement: undefined }
+const M2 = { ...MISSIONS[1], ...SANS_REGLES_3B10, sorties: [], abris: [], reaction: null, perteDeVueS: null }
 const RUELLE = M2_SORTIE()
 function M2_SORTIE() {
-  return { ...MISSIONS[1], sorties: ['ruelle'], abris: [], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, perteDeVueS: null }
+  return { ...MISSIONS[1], ...SANS_REGLES_3B10, sorties: ['ruelle'], abris: [], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, perteDeVueS: null }
 }
 const LIEUX = { sorties: { ruelle: { x: -10, z: -22 } }, abris: {} }
 
@@ -121,7 +125,7 @@ describe('le son du départ : un tir manqué fait réagir les cibles d\'une miss
     expect([luc.state, marc.state]).toEqual([STATES.IDLE, STATES.IDLE])
   })
 
-  it('une mission sans sortie (M2 d\'aujourd\'hui) : le son ne fait réagir personne, comme avant', () => {
+  it('une mission sans sortie (M2 de 3b.9) : le son ne fait réagir personne, comme avant', () => {
     const { luc, marc } = freres(M2)
     const h = harnais({ mission: M2, lieux: { sorties: {}, abris: {} }, cibles: [luc, marc], camera: cameraM2() })
     h.s.poser({ statShots: 1 })
@@ -186,7 +190,7 @@ describe('l\'impact ne fige pas les cibles d\'une mission à sorties : seule leu
   })
 })
 
-describe('non-régression : M2 d\'aujourd\'hui, sans sortie', () => {
+describe('non-régression : M2 de 3b.9, sans sortie', () => {
   it('Marc abattu : Luc fuit dès le coup, à l\'opposé de Marc, et la mission échoue par le cône', () => {
     const { luc, marc } = freres(M2)
     const h = harnais({ mission: M2, lieux: { sorties: {}, abris: {} }, cibles: [luc, marc], camera: cameraM2(), silencieux: true })

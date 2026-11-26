@@ -81,3 +81,28 @@ describe('mentionsDuRapport : ce que la mission promet et que le bilan tient', (
     expect(rouge(() => expect(sans.mentionsDuRapport(m1, bilan(1, [0]))).toEqual(['UNE BALLE']))).toBe(true)
   })
 })
+
+// M2 (tâche 3b.10) : « Enchaîne, Viktor », « TIR 1 → TIR 2 < 2 s » au briefing : la règle de la vraie mission, 2 s, 100
+// points, « ⚡ ENCHAÎNÉ (+100 pts) » au fil et ENCHAÎNÉ au rapport. Témoin : la règle par défaut (4 s) appliquée à M2, qui
+// donne le bonus à 2,1 s (vu rouge sur le m2.js de 3b.9, sans enchaînement).
+describe('M2 : ENCHAÎNÉ sous 2 s', () => {
+  const m2 = missionFor(2)
+  const casM2 = regle => {
+    expect(MENTIONS.bonusEnchainement(1.9, regle)).toEqual({ points: 100, fil: '⚡ ENCHAÎNÉ (+100 pts)', mention: 'ENCHAÎNÉ' })
+    expect(MENTIONS.bonusEnchainement(2.1, regle), '2,1 s : rien').toBe(null)
+  }
+
+  it('1,9 s : 100 points, « ⚡ ENCHAÎNÉ (+100 pts) » et la mention ; 2,1 s : rien', () => {
+    expect(m2.enchainement).toEqual({ fenetreS: 2, points: 100, fil: '⚡ ENCHAÎNÉ (+100 pts)', mention: 'ENCHAÎNÉ' })
+    casM2(m2.enchainement)
+  })
+
+  it('le rapport : Luc à 5 s, Marc à 6,9 s, deux tirs, l\'enchaînement donné : ENCHAÎNÉ', () => {
+    expect(MENTIONS.mentionsDuRapport(m2, { tirs: 2, morts: [{ cibleId: 0, t: 5 }, { cibleId: 1, t: 6.9 }], enchaine: true })).toEqual(['ENCHAÎNÉ'])
+    expect(MENTIONS.mentionsDuRapport(m2, { tirs: 2, morts: [{ cibleId: 0, t: 5 }, { cibleId: 1, t: 8 }], enchaine: false })).toEqual([])
+  })
+
+  it('témoin : la règle par défaut (4 s) appliquée à M2 donne le bonus à 2,1 s : rouge', () => {
+    expect(rouge(() => casM2(undefined))).toBe(true)
+  })
+})

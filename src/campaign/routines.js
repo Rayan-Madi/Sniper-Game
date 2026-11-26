@@ -39,7 +39,10 @@ const vitesseDe = n => (n.state === 'walk' ? (n.routine ? n.vitesseRoutine : n.s
 // Le suiveur (la paire des frères de M2, le garde du corps de M1, Mira en M3) : il rejoint sa place, la plus proche des
 // places symétriques, au pas de son meneur plus un rattrapage proportionnel à son retard (gain), sans dépasser
 // rattrapage fois le pas du meneur, ni son propre pas s'il est plus grand ; le meneur arrêté, il s'arrête à sa place,
-// tourné comme lui. Il apparaît à la place du décalage, avec le cap de son meneur.
+// tourné comme lui. Il apparaît à la place du décalage, avec le cap de son meneur. Il ne passe jamais à moins de
+// reglages.ecartMinM de lui (tâche 3b.10) : quand le meneur se retourne vers son côté et vient sur lui, le pas qui l'en
+// approcherait davantage est repoussé sur ce cercle (il s'écarte en rejoignant sa place), au lieu de le frôler sur la
+// corde entre ses deux places ; il reste dans le cercle du décalage, que la carte garantit libre.
 export function suiveur({ meneur, decalage, reglages = SUIVEUR, vitesseMS }) {
   const p0 = pointDuSuiveur({ x: meneur.mesh.position.x, z: meneur.mesh.position.z, cap: meneur.mesh.rotation.y }, decalage)
   return {
@@ -56,11 +59,16 @@ export function suiveur({ meneur, decalage, reglages = SUIVEUR, vitesseMS }) {
       const v = Math.min(vMax, vM + reglages.gain * ecart)
       const pas = Math.min(ecart, v * dt)
       const loin = ecart > 1e-6
+      let x = pos.x + (loin ? dx / ecart * pas : 0), z = pos.z + (loin ? dz / ecart * pas : 0)
+      // Jamais plus près de son meneur que l'écart minimum : repoussé sur ce cercle, du côté où il est
+      const mx = meneur.mesh.position.x, mz = meneur.mesh.position.z, dm = Math.hypot(x - mx, z - mz)
+      if (dm < reglages.ecartMinM && dm > 1e-6) { x = mx + (x - mx) / dm * reglages.ecartMinM; z = mz + (z - mz) / dm * reglages.ecartMinM }
+      const fait = Math.hypot(x - pos.x, z - pos.z)
       return {
-        x: pos.x + (loin ? dx / ecart * pas : 0), z: pos.z + (loin ? dz / ecart * pas : 0),
-        cap: loin ? Math.atan2(dx, dz) : meneur.mesh.rotation.y,
+        x, z,
+        cap: fait > 1e-6 ? Math.atan2(x - pos.x, z - pos.z) : loin ? Math.atan2(dx, dz) : meneur.mesh.rotation.y,
         // la vitesse vraie de l'image (la visée qui mène un PNJ, __aimAt, la lit), pas celle visée
-        etat: 'marche', clip: 'Walk', vitesse: dt > 0 ? pas / dt : v, telephone: false, evenement: null,
+        etat: 'marche', clip: 'Walk', vitesse: dt > 0 ? fait / dt : v, telephone: false, evenement: null,
       }
     },
   }

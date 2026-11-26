@@ -49,9 +49,13 @@ export function arrive([x, z], issue) {
 }
 
 // Le texte de l'échec quand une cible atteint cette issue : celui que la mission donne pour elle (fuiteMessages, par nom
-// d'issue), sinon celui de sa sorte.
-export function messageDeFuite(m, issue) {
-  return (m.fuiteMessages && m.fuiteMessages[issue.nom]) || MESSAGES_DE_FUITE[issue.sorte]
+// d'issue), {prenom} remplacé par le prénom de la cible (casting.cibles[cible.cibleId].prenom, « La cible » sans lui ;
+// tâche 3b.10 : « Luc a filé par la ruelle. »), sinon celui de sa sorte.
+export function messageDeFuite(m, issue, cible = null) {
+  const texte = m.fuiteMessages && m.fuiteMessages[issue.nom]
+  if (!texte) return MESSAGES_DE_FUITE[issue.sorte]
+  const prenom = cible ? m.casting?.cibles?.[cible.cibleId]?.prenom : null
+  return texte.replaceAll('{prenom}', prenom || 'La cible')
 }
 
 // La fuite de la mission m, sur ses lieux. verifier(cibles, dt, { horsDuCone, enVue }), à chaque image : la première
@@ -76,7 +80,7 @@ export function creerFuite(m, lieux) {
         }
         const p = c.mesh.position
         for (const issue of issues) {
-          if (arrive([p.x, p.z], issue)) return { cible: c, cause: issue.sorte, issue, message: messageDeFuite(m, issue) }
+          if (arrive([p.x, p.z], issue)) return { cible: c, cause: issue.sorte, issue, message: messageDeFuite(m, issue, c) }
         }
         if (m.perteDeVueS != null) {
           const s = enVue(c) ? 0 : (cachee.get(c) || 0) + dt

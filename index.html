@@ -120,6 +120,12 @@
     }
     .fiche-role { color: rgba(240,224,176,0.55); font-size: 10px; letter-spacing: 0.06em; }
     .fiche-role + .fiche-signe { margin-top: 2px; }
+    /* Ligne commune aux cibles (M2 : « DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE »), sous les entrées, au ton du rôle :
+       ce que le briefing dit d'elles toutes, en retrait des signes de chacune */
+    .fiche-commun {
+      margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,212,78,0.2);
+      color: rgba(240,224,176,0.7); font-size: 10px; letter-spacing: 0.06em;
+    }
     /* Cible abattue : le nom barré d'un trait tiré, le portrait éteint ; d'un coup en effets atténués */
     .fiche-entree.abattue { opacity: 0.5; }
     .fiche-entree.abattue img { filter: grayscale(1); }

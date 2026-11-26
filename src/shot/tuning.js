@@ -206,4 +206,5 @@ export const SUIVEUR = {
   arretM: 0.05,         // le meneur arrêté, il s'arrête à moins de cette distance de sa place (m)
   gain: 1.5,            // à son pas s'ajoute ce gain (1/s) fois son retard sur sa place (m) : il la rattrape
   rattrapage: 1.5,      // sans dépasser ce multiple du pas du meneur (ni le sien propre, s'il est plus grand)
+  ecartMinM: 0.9,       // jamais plus près de son meneur (m) : il s'écarte quand le meneur vient sur lui (tâche 3b.10)
 }

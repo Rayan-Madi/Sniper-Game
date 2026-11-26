@@ -30,10 +30,15 @@ const DASH = String.fromCodePoint(0x2014)   // le tiret cadratin
 // Ce que dit chaque briefing (docs/superpowers/maquettes/cinematiques/briefing-m<n>.html : NOM, RÔLE ou ACTIVITÉ,
 // GRADE, SIGNE ; M4 : les signes de ses portraits, spec §3), cible par cible, dans l'ordre de casting.cibles. Markov
 // (tâche 3b.8 du lot 3) : « IL TÉLÉPHONE » est dit par Anton (« Costume bleu nuit, il téléphone avant de livrer. »), et
-// le jeu le montre depuis cette tâche (son appel au point d'appel).
+// le jeu le montre depuis cette tâche (son appel au point d'appel). Luc (tâche 3b.10) : « SACOCHE » est un signe de la
+// fiche seule, absent du briefing (briefing-m2.html dit « POLO BLANC ») : la décision 10 de la spec du lot 3 (« sacoche
+// de Luc dans la fiche HUD seulement »), lue de la première façon, en attendant la réponse de Rayan ; le jeu la montre
+// (Luc porte la sacoche, src/npc.js, ACCESSOIRES). commun : la ligne commune aux cibles, sous leurs entrées (M2 : ce que
+// le briefing dit des deux frères, « devant la boucherie », « Ils ne se quittent jamais »).
 const BRIEFINGS = {
   1: { ordre: false, entrees: [['MARKOV', 'TRAITE HUMAINE', 'COSTUME BLEU NUIT · IL TÉLÉPHONE', 'gangster-man-01']] },
-  2: { ordre: false, entrees: [['LUC SANCTECHAIR', 'L\'AÎNÉ', 'POLO BLANC', 'freres-a'], ['MARC SANCTECHAIR', 'LE CADET', 'POLO BEIGE', 'freres-b']] },
+  2: { ordre: false, entrees: [['LUC SANCTECHAIR', 'L\'AÎNÉ', 'POLO BLANC · SACOCHE', 'freres-a'], ['MARC SANCTECHAIR', 'LE CADET', 'POLO BEIGE', 'freres-b']],
+    commun: 'DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE' },
   3: { ordre: true, entrees: [['VOSKO', 'LE PASSEUR', 'COSTUME SOMBRE · CHEVEUX PLAQUÉS', 'passeur-cam'],
     ['MIRA', 'LA SECONDE', 'T-SHIRT CLAIR · CHIGNON', 'seconde-cam']] },
   4: { ordre: true, entrees: [['VERNE', 'COMMANDANT', 'TAILLEUR BLEU NUIT · CHIGNON', 'mafia-woman-02'],
@@ -46,7 +51,15 @@ const BRIEFINGS = {
 function avecFiche(numero) {
   const b = BRIEFINGS[numero]
   return { ...MISSIONS[numero - 1], fiche: { ordre: b.ordre,
-    entrees: b.entrees.map(([nom, role, signe, portrait], cibleId) => ({ cibleId, nom, role, signe, portrait })) } }
+    entrees: b.entrees.map(([nom, role, signe, portrait], cibleId) => ({ cibleId, nom, role, signe, portrait })),
+    ...(b.commun ? { commun: b.commun } : {}) } }
+}
+
+// Une fiche ne promet qu'un signe que le jeu montre : une entrée dont le signe nomme une sacoche a sa cible à
+// accessoire: 'sacoche' (tâche 3b.10). → les défauts, vides si conforme.
+function sacochesPromises(m) {
+  return m.fiche.entrees.filter(e => e.signe.split(' · ').includes('SACOCHE') && m.casting.cibles[e.cibleId]?.accessoire !== 'sacoche')
+    .map(e => `${e.nom} : SACOCHE dans la fiche, sans accessoire`)
 }
 
 // Ce qui ne va pas dans la fiche d'une mission (vide : conforme).
@@ -78,8 +91,20 @@ describe('données : une fiche par mission, une entrée par cible, retrouvée pa
       expect(m.fiche.ordre, 'ordre de tir').toBe(b.ordre)
       expect(m.fiche.entrees.map(e => [e.nom, e.role, e.signe, e.portrait])).toEqual(b.entrees)
       expect(m.fiche.entrees.map(e => e.cibleId)).toEqual(b.entrees.map((_, i) => i))
+      expect(m.fiche.commun, 'la ligne commune').toBe(b.commun)
+      expect(sacochesPromises(m), 'la sacoche que la fiche nomme est portée').toEqual([])
     })
   }
+
+  it('M2 : Luc porte la sacoche que nomme sa fiche, Marc non', () => {
+    expect(MISSIONS[1].casting.cibles.map(c => c.accessoire ?? null)).toEqual(['sacoche', null])
+  })
+
+  it('témoin : « POLO BLANC · SACOCHE » sans accessoire (la fiche promettrait un signe que le jeu ne montre pas) : relevé', () => {
+    const m = MISSIONS[1]
+    const sans = { ...m, casting: { ...m.casting, cibles: m.casting.cibles.map(({ accessoire, ...c }) => c) } }
+    expect(sacochesPromises(sans)).toEqual(['LUC SANCTECHAIR : SACOCHE dans la fiche, sans accessoire'])
+  })
 
   it.each([
     ['une fiche absente (M1 à M5 avant la tâche)', m => ({ ...m, fiche: null }), 'pas de fiche'],
@@ -145,9 +170,22 @@ function ficheModifiee(avant, apres) {
   const source = FICHE_SRC.replace(avant, () => apres).replace(/^export /gm, '')
   return executer(['titreDeFiche', 'div', 'afficherFiche', 'entreeDeFiche', 'barrerCible'], { portrait }, source).fns
 }
-// Les passages remplacés : la fiche vidée à chaque départ (afficherFiche), l'entrée d'une cible (entreeDeFiche).
+// Les passages remplacés : la fiche vidée à chaque départ (afficherFiche), l'entrée d'une cible (entreeDeFiche), la ligne
+// commune (afficherFiche, tâche 3b.10).
 const VIDER = 'el.replaceChildren(div(doc, \'fiche-titre\', titreDeFiche(mission)))'
 const PAR_CIBLE_ID = 'return el.querySelector(`.fiche-entree[data-cible-id="${Number(cibleId)}"]`)'
+const COMMUN = 'if (mission.fiche.commun) {'
+
+// La ligne commune de la fiche de la mission numero rendue par le module f : ses lignes, et si elle vient après la
+// dernière entrée.
+function communDe(f, numero) {
+  const el = neuf()
+  f.afficherFiche(el, avecFiche(numero))
+  const lignes = [...el.querySelectorAll('.fiche-commun-ligne')].map(n => n.textContent)
+  const bloc = el.querySelector('.fiche-commun')
+  const derniere = [...el.querySelectorAll('.fiche-entree')].at(-1)
+  return { lignes, ...(bloc ? { apresLesEntrees: !!(derniere.compareDocumentPosition(bloc) & 4) } : {}) }
+}
 
 // M4 relancée après la mort de Halder, puis M2 : ce que montre la fiche du module f (le vrai, ou une version fautive).
 function relancee(f) {
@@ -206,6 +244,17 @@ describe('afficherFiche : titre « DOSSIER 0n », une entrée par cible, dans l\
     })
   }
 
+  it('M2 : la ligne commune sous les entrées, un élément par ligne (« DEVANT LA BOUCHERIE », « TOUJOURS ENSEMBLE ») ; aucune ailleurs', () => {
+    expect(communDe(ficheModule, 2)).toEqual({ lignes: ['DEVANT LA BOUCHERIE', 'TOUJOURS ENSEMBLE'], apresLesEntrees: true })
+    for (const n of [1, 3, 4, 5, 6]) expect(communDe(ficheModule, n).lignes, `M${n}`).toEqual([])
+  })
+
+  // Témoin : le rendu d'A7, qui ignore la ligne commune
+  it('témoin : fiche.js sans la ligne commune (le rendu d\'A7) : rien sous les entrées de M2', () => {
+    const f = ficheModifiee(COMMUN, 'if (false) {')
+    expect(communDe(f, 2).lignes).toEqual([])
+  })
+
   it('une mission relancée, ou la suivante : la fiche repart vierge (ni entrée en double, ni ligne barrée)', () => {
     expect(relancee(ficheModule)).toEqual(VIERGE)
   })
@@ -261,6 +310,7 @@ describe('les témoins exécutent fiche.js', () => {
   it('la copie sans rien remplacer se comporte comme le module', () => {
     expect(relancee(ficheModifiee(VIDER, VIDER))).toEqual(VIERGE)
     expect(retrouvees(ficheModifiee(PAR_CIBLE_ID, PAR_CIBLE_ID))).toEqual(RETROUVEES)
+    expect(communDe(ficheModifiee(COMMUN, COMMUN), 2)).toEqual(communDe(ficheModule, 2))
   })
 
   it('un passage absent de fiche.js : le témoin est refusé', () => {

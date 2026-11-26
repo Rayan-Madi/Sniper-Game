@@ -52,7 +52,8 @@
 //                ancre de places, où la cible est posée au lieu du hasard), routine (ce qui la mène, un objet ; tâche
 //                3b.6, src/campaign/routines.js), prenom (son prénom pour les messages d'échec et la radio, 'Luc' ; tâche
 //                3b.4), zone (une ancre de zones : la cible y apparaît, hors des obstacles, et y marche, au lieu de la
-//                zone de la mission ; tâche 3b.4).
+//                zone de la mission ; tâche 3b.4), accessoire (un objet porté, tenu sur un os, un nom d'ACCESSOIRES_CONNUS :
+//                'sacoche', la sacoche d'encaissement de Luc en M2, que sa fiche nomme ; tâche 3b.10, src/npc.js).
 //                routine : { type: 'telephone' } (au téléphone à sa place, assise s'il y a lieu, tant qu'elle ne fuit
 //                pas : le commanditaire de M6) ; { type: 'appel', point } (elle marche dans sa zone, qu'elle doit avoir,
 //                le long de X, puis téléphone au point, une ancre du groupe points ; Markov en M1) ; { type: 'suiveur',
@@ -82,7 +83,8 @@
 //                dans casting.cibles (le HUD la barre à sa mort, le lot 4 la retrouve par lui) ; nom, role et signe,
 //                ceux de son briefing ; portrait, le nom de l'image de son briefing (portrait(nom),
 //                src/campaign/portraits.js), ou null sans photo. ordre : les entrées suivent l'ordre de tir du
-//                briefing, numérotées dans le HUD (M3, M4)
+//                briefing, numérotées dans le HUD (M3, M4). commun, facultatif (tâche 3b.10) : une ligne commune aux
+//                cibles, écrite sous leurs entrées (M2 : « DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE »)
 //   fuite        'opposee' : un PNJ fuit à l'opposé du tir ; 'laterale' : vers la sortie latérale la plus proche (±X) ;
 //                la fuite immédiate autour d'un impact (main.js, fleeNearby), celle des civils et des gardes, et celle des
 //                cibles d'une mission sans sortie ni abri
@@ -96,8 +98,13 @@
 //                d'un collègue (cible ou garde) tombé à moins de rayonChuteM (m) et en vue, se fige stupeurS (s), puis fuit
 //   perteDeVueS  null, ou N (s) : dans une mission à sorties ou abris, une cible en fuite hors de la vue du tireur plus
 //                de N s d'affilée fait aussi échouer la mission (un rayon contre le décor solide)
-//   fuiteMessages  facultatif, { <nom d'une sortie ou d'un abri>: texte } : l'écran d'échec quand une cible l'atteint ;
-//                sinon celui de sa sorte (MESSAGES_DE_FUITE, src/campaign/escape.js)
+//   fuiteMessages  facultatif, { <nom d'une sortie ou d'un abri>: texte } : l'écran d'échec quand une cible l'atteint,
+//                {prenom} remplacé par le prénom de la cible (« Luc a filé par la ruelle. ») ; sinon celui de sa sorte
+//                (MESSAGES_DE_FUITE, src/campaign/escape.js)
+//   apresTirManque facultatif (tâche 3b.10), { accroupiS }, dans une mission à sorties ou abris : la seconde chance. Un coup
+//                qui n'a tué aucune cible quand son départ s'entend : ses cibles, à leur instant de réaction (le son, d /
+//                343), s'accroupissent sur place accroupiS s (sans stupeur), puis fuient vers l'issue la plus proche
+//                (src/campaign/alarm.js ; décision 13 : M2, 2,5 s). La chute d'un collègue vue garde la réaction d'A8
 //   fenetres     fenêtres de tir (spec §2 g ; src/campaign/window.js) : [{ nom, depart, dureeS, echeance }] ; ouverte au
 //                premier signal de son événement depart (EVENEMENTS), son échéance tombe dureeS s plus tard, une fois :
 //                { echec: texte } (la mission échoue), { penalite: points, fil } (le score perd ces points, le fil le
@@ -143,6 +150,10 @@ export const MISSIONS = [m1, m2, m3, m4, m5, m6]
 //   decroche      une cible décroche son téléphone (sa routine d'appel, src/campaign/routines.js : Markov en M1 ; tâche
 //                 3b.8), signalé par la boucle (main.js, signalerEvenementsDesPnj)
 export const EVENEMENTS = ['depart', 'premier-tir', 'tir', 'cible', 'fuite', 'alerte', 'calme', 'cadenas', 'decroche']
+
+// Les accessoires qu'une cible peut porter (casting.cibles[i].accessoire) : les clés d'ACCESSOIRES de src/npc.js, que ce
+// module pur n'importe pas (tests/npc.accessoires.test.js les compare). 3c y ajoute casque, registre et planchette.
+export const ACCESSOIRES_CONNUS = ['sacoche']
 
 // La mission n (1 à 6), celle de la carte MAP_BUILDERS[(n - 1) % 6].
 export function missionFor(n) {

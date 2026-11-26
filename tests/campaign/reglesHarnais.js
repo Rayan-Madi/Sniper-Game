@@ -15,6 +15,7 @@ import { creerRadio } from '../../src/campaign/radio.js'
 import { canFinish, canFail, canPause, creerFin } from '../../src/campaign/phase.js'
 import { solidHit } from '../../src/shot/occlusion.js'
 import { bonusEnchainement } from '../../src/campaign/mentions.js'
+import { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } from '../../src/campaign/panique.js'
 import { FUITE, OCCLUSION, STRESS } from '../../src/shot/tuning.js'
 
 export const NOMS_REGLES = [
@@ -50,6 +51,8 @@ export function harnais({ mission, lieux, cibles = [], gardes = [], autres = [],
     // les règles (tâche A8) : neuves à chaque départ, comme startLevel les monte (monterRegles)
     alarme: creerAlarme(), fuite: null, fenetres: null, radio: null, fin: null,
     reagir, creerFuite, fuiteParSorties, issueLaPlusProche, creerFenetres, creerRadio, creerFin, canFinish, creerAlarme,
+    // la panique autour d'un coup (tâche 3b.10 : fleeNearby, reactNearby et killTarget passent par elle)
+    fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues,
     solidHit, missionSolids: () => objets,
     missionPhase: () => { const e = etat(); return { phase: e.gamePhase, killcam: e.killcamActive, failPending: e.failPending } },
     // le reste du jeu

@@ -109,6 +109,7 @@ export function optionsDeCible(c, i, lieux, commun, routine = null) {
     // Sans marqueur (de M2 à M6, tâche A7), l'ombre des civils : une ombre que les civils n'ont pas la désignerait
     shadowRole: commun.marqueurs ? 'cible' : 'civil',
     female: c.femme,   // le personnage de secours, sans modèle chargé
+    accessoire: c.accessoire ?? null,   // l'objet qu'elle porte (src/npc.js, ACCESSOIRES : la sacoche de Luc ; tâche 3b.10)
   }
 }
 

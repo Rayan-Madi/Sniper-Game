@@ -26,7 +26,8 @@ import { planShotSounds } from './shot/soundPlan.js'
 import { MAX_LEVEL, recordClear, jumpToLevel } from './campaign/progress.js'
 import { canPause, canShoot, canClear, canFail, canRebrief, canFinish, creerFin } from './campaign/phase.js'
 import { creerAlarme, reagir } from './campaign/alarm.js'
-import { creerFuite, fuiteParSorties, issueLaPlusProche } from './campaign/escape.js'
+import { creerFuite, issueLaPlusProche } from './campaign/escape.js'
+import { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } from './campaign/panique.js'
 import { creerFenetres } from './campaign/window.js'
 import { creerRadio } from './campaign/radio.js'
 import { rankFor, precisionOf, isHit } from './campaign/rank.js'
@@ -887,9 +888,11 @@ function coupEntendu(stats) {
 }
 
 // Une mort dans la mission (cible, garde, civil) : la fin différée garde les corps dès la première (contrat avec le lot
-// 4), et les cibles qui voient tomber un collègue (une cible ou un garde, jamais un civil) réagiront à sa chute.
+// 4), et les cibles qui voient tomber un collègue (une cible ou un garde, jamais un civil) réagiront à sa chute. Une
+// cible tombée est dite à l'alarme : le coup qui l'a tuée n'accroupit personne (la seconde chance de M2, alarm.js).
 function surUneMort(npc) {
   if (fin.differee) garderLesCorps()
+  if (npc.isTarget) alarme.cibleAbattue(missionClock)
   planifierReactions({ son: null, chutes: [{ t: missionClock, pnj: npc }] })
 }
 
@@ -937,11 +940,13 @@ function fuirVersLaSortie(npc) {
 }
 
 // Les règles, à chaque image, au temps de la mission, après la balle (dont l'arrivée peut tuer et lancer la fin) : les
-// réactions des cibles (la stupeur, puis la fuite vers une issue), les échéances des fenêtres de tir, la radio d'Anton,
+// réactions des cibles (la stupeur, puis la fuite vers une issue ; ou, à la seconde chance d'un tir manqué, accroupies,
+// la course vers l'issue en suite de leur réaction : tâche 3b.10), les échéances des fenêtres de tir, la radio d'Anton,
 // et l'échéance du calme d'une fin différée (le ralenti, jamais avec un échec en attente : canFinish).
 function avancerRegles() {
   for (const r of alarme.avancer(missionClock)) {
     if (r.quoi === 'stupeur') r.pnj.react(new THREE.Vector3(...r.depuis))
+    else if (r.quoi === 'accroupi') r.pnj.react(new THREE.Vector3(...r.depuis), { dureeS: r.dureeS, puis: npc => fuirVersLaSortie(npc) })
     else fuirVersLaSortie(r.pnj)
   }
   for (const e of fenetres.avancer(missionClock)) {
@@ -1233,8 +1238,9 @@ function resolveBullet(arrivee) {
     if (!stats.silenced) {
       stress = Math.min(1, stress + STRESS.tirManque)
       if (role === 'decor') {
-        fuyards = fleeNearby(shotPos, 20)
-        reactNearby(shotPos, 28)
+        // la fuite à 20 m et la réaction à 28 m, sans les cibles d'une mission à issues (src/campaign/panique.js : elles
+        // ne fuient que par leur réaction, alarm.js, accroupies d'abord en M2)
+        fuyards = reactionsAuTirManque(npcs, shotPos, currentMission)
         checkGuardAlert(shotPos, stats)
       }
     }
@@ -1297,8 +1303,9 @@ function killTarget(npc, part = 'torse') {
   }
 
   const shotPos = npc.mesh.position.clone()
-  // Témoins fuient, gardes réagissent
-  fleeNearby(shotPos, 18)
+  // Témoins fuient, gardes réagissent ; les cibles d'une mission à issues attendent leur réaction (alarm.js) : en M2, le
+  // survivant ne fuit pas sur-le-champ, à l'opposé de son frère, il se fige, puis court vers la ruelle
+  fleeNearby(shotPos, 18, { exclure: ciblesExclues(currentMission) })
   reactNearby(shotPos, 30)
 
   for (const g of guards) {
@@ -1345,34 +1352,20 @@ function checkGuardAlert(shotPos, stats) {
   }
 }
 
-// Fait fuir les PNJ vivants à moins de `radius` de `pos` ; rend le nombre de ceux qui fuient (une cible à bord d'un
-// véhicule ne fuit pas à pied). Dans une mission à sorties ou abris, les cibles n'y fuient pas : leur fuite passe par leur
-// réaction au coup (src/campaign/alarm.js), vers une issue (tâche A8).
-function fleeNearby(pos, radius) {
-  const ciblesAPart = fuiteParSorties(currentMission)
-  let fuyards = 0
-  for (const npc of npcs) {
-    if (!npc.alive || (ciblesAPart && npc.isTarget)) continue
-    if (npc.mesh.position.distanceTo(pos) < radius) {
-      npc.flee(pos)
-      if (npc.state === 'flee') fuyards++
-    }
-  }
-  return fuyards
+// Fait fuir les PNJ vivants à moins de `radius` de `pos` (fuirAutour, src/campaign/panique.js) ; rend le nombre de ceux
+// qui fuient (une cible à bord d'un véhicule ne fuit pas à pied). exclure : ceux qui n'y fuient pas ; par défaut, les
+// cibles d'une mission à sorties, à abris ou à seconde chance (ciblesExclues) : leur fuite passe par leur réaction au coup
+// (src/campaign/alarm.js), vers une issue (tâches A8 et 3b.10).
+function fleeNearby(pos, radius, { exclure = ciblesExclues(currentMission) } = {}) {
+  return fuirAutour(npcs, pos, radius, { exclure })
 }
 
-// Fige (react) les PNJ vivants à moins de `radius` de `pos`, à l'instant de l'impact. Dans une mission à sorties ou abris,
-// les cibles n'y réagissent pas : elles se figent au plus tôt du son du départ et de la chute vue d'un collègue (leur
-// réaction au coup, src/campaign/alarm.js), jamais à l'arrivée de la balle, ni au silencieux sans chute vue (relecture
-// de A8).
-function reactNearby(pos, radius) {
-  const ciblesAPart = fuiteParSorties(currentMission)
-  for (const npc of npcs) {
-    if (!npc.alive || npc.state === 'flee' || (ciblesAPart && npc.isTarget)) continue
-    if (npc.mesh.position.distanceTo(pos) < radius) {
-      npc.react(pos)
-    }
-  }
+// Fige (react) les PNJ vivants à moins de `radius` de `pos`, à l'instant de l'impact (reagirAutour, src/campaign/
+// panique.js). exclure : par défaut, les cibles d'une mission à issues (ciblesExclues) : elles se figent au plus tôt du son
+// du départ et de la chute vue d'un collègue (leur réaction au coup, src/campaign/alarm.js), jamais à l'arrivée de la
+// balle, ni au silencieux sans chute vue (relecture de A8).
+function reactNearby(pos, radius, { exclure = ciblesExclues(currentMission) } = {}) {
+  reagirAutour(npcs, pos, radius, { exclure })
 }
 
 function isInCameraFOV(worldPos) {
@@ -1884,15 +1877,22 @@ if (import.meta.env.DEV) {
   // troisième civil vivant ('cible', 'garde', 'civil'). Rend le point visé ([x, y, z], dans le monde), faux si rien ne
   // correspond. Le tir reste celui du joueur.
   // avance (s) : vise là où le PNJ sera après le vol de la balle : une cible du convoi, qui roule (M5), ou un PNJ qui
-  // marche ou qui fuit (vitesses de NPC._move : speed en marche, ou le pas de sa routine, vitesseRoutine ; speed × 8 en
-  // fuite ; déviations ignorées). 'balle' : le
+  // marche ou qui fuit (vitesses de NPC._move : speed en marche, ou le pas de sa routine, vitesseRoutine ; en fuite, vers
+  // son point de fuite à vitesseFuite (tâche 3b.10 : la ruelle de M2), sinon speed × 8 ; déviations ignorées). 'balle' : le
   // temps de vol de la balle jusqu'au point visé (sa distance à la vitesse de la Vélocité), plus l'image où la visée est
   // prise.
   // zone : 'torse' (défaut), 'tete' ou 'membre' : vise le milieu de la première zone touchée de cette partie (pour la
   // tête, le crâne), sur la pose du moment (NPC.hitZones, src/shot/hitzones.js) ; le milieu de sa boîte grossière s'il
   // n'en a pas.
-  const vitessePnj = npc => npc.state === STATES.FLEE ? npc.fleeDir.clone().multiplyScalar(npc.speed * 8)
-    : npc.state === STATES.WALK ? npc.walkDir.clone().multiplyScalar(npc.routine ? npc.vitesseRoutine : npc.speed) : new THREE.Vector3()
+  const vitessePnj = npc => {
+    if (npc.state === STATES.FLEE) {
+      const v = npc.vitesseFuite ?? npc.speed * 8
+      if (!npc.cibleFuite) return npc.fleeDir.clone().multiplyScalar(v)
+      const p = npc.mesh.position, vers = new THREE.Vector3(npc.cibleFuite[0] - p.x, 0, npc.cibleFuite[1] - p.z)
+      return vers.length() > 1e-6 ? vers.normalize().multiplyScalar(v) : vers
+    }
+    return npc.state === STATES.WALK ? npc.walkDir.clone().multiplyScalar(npc.routine ? npc.vitesseRoutine : npc.speed) : new THREE.Vector3()
+  }
   const role = npc => npc.isTarget ? 'cible' : npc.isCivilian ? 'civil' : 'garde'
   window.__aimAt = (what, n = 0, avance = 0, zone = 'torse') => {
     const npc = what === 'cadenas' ? null : npcs.filter(x => x.alive && role(x) === what)[n]

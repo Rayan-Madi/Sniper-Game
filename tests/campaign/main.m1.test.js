@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { MAIN_SRC, analyse, executer } from '../gfx/mainSource.js'
 import { missionFor } from '../../src/campaign/missions/index.js'
 import { bonusEnchainement, mentionsDuRapport } from '../../src/campaign/mentions.js'
+import { ciblesExclues } from '../../src/campaign/panique.js'
 import { creerRadio } from '../../src/campaign/radio.js'
 import { canClear } from '../../src/campaign/phase.js'
 import { rankFor, precisionOf } from '../../src/campaign/rank.js'
@@ -61,6 +62,7 @@ function jeu(source = MAIN_SRC, { mission = missionFor(1) } = {}) {
     // mort d'une cible
     targetScore: () => 100, STRESS: { cibleAbattue: 0.1 }, convoyTarget: null, convoyCar: null,
     fleeNearby: () => 0, reactNearby: () => {}, guards: [], camera: { position: new THREE.Vector3() },
+    ciblesExclues,   // la fuite autour de la cible abattue, sans les cibles que la mission écarte (tâche 3b.10)
     getStats: () => ({ silenced: true }), checkGuardAlert: () => {}, checkWin: () => {},
     monterRegles: () => {}, signaler: () => {}, surUneMort: () => {},
     dossierEl: document.getElementById('target-dossier'), afficherFiche: () => {}, barrerCible: () => {}, effectsReduced: () => false,

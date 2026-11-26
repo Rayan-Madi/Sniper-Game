@@ -51,6 +51,7 @@ const { isShared } = await import('../../src/gfx/dispose.js')
 const { MISSIONS, missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../../src/campaign/missions/index.js')
 const APPARITIONS = await import('../../src/campaign/apparitions.js')
 const { creerRoutine, pointDuSuiveur } = await import('../../src/campaign/routines.js')
+const { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } = await import('../../src/campaign/panique.js')
 const { moduleModifie } = await import('./moduleModifie.js')
 
 // Les cartes, construites une fois (hasard à graine) : mountLevel les reçoit telles quelles à chaque montage.
@@ -299,6 +300,7 @@ describe('les victimes libérées par le cadenas de M3 : aucun sosie des cibles'
       currentMission: M3, currentAnchors: resoudreAncres(M3, CARTES[2].ancres), mapGround: () => 0,
       NPC, npcs: [], civilians, castingDesCivils,
       signaler: () => {},   // l'événement du cadenas (tâche A8), hors de ce que vérifie ce test
+      fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues,   // la branche du tir manqué (tâche 3b.10)
     }, source)
     const hasard = vi.spyOn(Math, 'random').mockReturnValue(r)
     try {

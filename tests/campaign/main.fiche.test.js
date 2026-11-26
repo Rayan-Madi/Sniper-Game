@@ -6,6 +6,7 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 import { MISSIONS, missionFor } from '../../src/campaign/missions/index.js'
 import { afficherFiche, barrerCible } from '../../src/campaign/fiche.js'
 import { bonusEnchainement } from '../../src/campaign/mentions.js'
+import { ciblesExclues } from '../../src/campaign/panique.js'
 
 // La fiche des cibles dans le jeu (spec du lot 3, §2 e et tests 3a : « Fiche : nombre d'entrées = cibles nommées » ;
 // plan du lot 3a, tâche A7). startLevel et killTarget de main.js sont exécutés tels quels (executer,
@@ -50,6 +51,7 @@ function jeu(source = MAIN_SRC, { reduit = false } = {}) {
     // mort d'une cible
     targetScore: () => 100, STRESS: { cibleAbattue: 0.1 }, convoyTarget: null, convoyCar: null,
     fleeNearby: () => 0, reactNearby: () => {}, guards: [], camera: { position: new THREE.Vector3() },
+    ciblesExclues,   // la fuite autour de la cible abattue, sans les cibles que la mission écarte (tâche 3b.10)
     getStats: () => ({ silenced: true }), checkGuardAlert: () => {}, checkWin: () => {},
     // les règles de la mission (tâche A8), hors de ce que vérifie ce test
     monterRegles: () => {}, signaler: () => {}, surUneMort: () => {},

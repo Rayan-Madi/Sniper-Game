@@ -202,7 +202,7 @@ describe('routines.js : creerRoutine, la fabrique', () => {
 describe('réglages (src/shot/tuning.js)', () => {
   it('APPEL et SUIVEUR : ceux du plan du sous-lot', () => {
     expect(APPEL).toEqual({ premierApresS: 6, dureeS: [15, 25], entreS: [10, 15], arriveeM: 0.25, poseS: 0.3 })
-    expect(SUIVEUR).toEqual({ arretM: 0.05, gain: 1.5, rattrapage: 1.5 })
+    expect(SUIVEUR).toEqual({ arretM: 0.05, gain: 1.5, rattrapage: 1.5, ecartMinM: 0.9 })
   })
 })
 
@@ -233,5 +233,37 @@ describe('témoins rejoués', () => {
   })
   it.each(TEMOINS)('%s : la copie neutre passe le cas', (_, __, neutre) => {
     neutre()
+  })
+})
+
+// Le suiveur ne passe jamais à moins de SUIVEUR.ecartMinM (0,9 m) de son meneur (tâche 3b.10 : la paire des frères de
+// M2, « aucun passage au travers ») : le meneur qui se retourne de 90° vers lui et marche droit sur lui (Luc qui repart
+// vers le côté où se tient Marc), le suiveur rejoint sa nouvelle place en s'écartant, au lieu de le frôler (0,55 m avant
+// la tâche, sur la corde entre ses deux places). Témoin : le routines.js de 3b.6, rejoué plus bas (vu rouge).
+function casEcartMin(R) {
+  const meneur = meneurEn(0, 0, -Math.PI / 2, { speed: 0.6 })   // il regarde -X, vers le suiveur, et marche à 0,6 m/s
+  const s = R.suiveur({ meneur, decalage: [1.2, 0], vitesseMS: 0.6 })
+  const pos = { x: -1.2, z: 0 }   // le suiveur, à sa place d'avant le quart de tour (à sa droite quand il regardait +Z)
+  let min = Infinity
+  for (let k = 1; k <= 3 * 60; k++) {
+    meneur.mesh.position.x -= 0.6 * DT
+    const r = s.pas(DT, pos)
+    pos.x = r.x; pos.z = r.z
+    min = Math.min(min, Math.hypot(pos.x - meneur.mesh.position.x, pos.z - meneur.mesh.position.z))
+  }
+  expect(min, 'au plus près de son meneur').toBeGreaterThanOrEqual(SUIVEUR.ecartMinM - 1e-9)
+  // et il a rejoint sa nouvelle place, à 1,2 m sur le côté
+  const place = R.placeLaPlusProche(meneur, [1.2, 0], pos)
+  expect(Math.hypot(place.x - pos.x, place.z - pos.z)).toBeLessThanOrEqual(0.05)
+}
+
+describe('routines.js : le suiveur ne frôle jamais son meneur', () => {
+  it(`le meneur qui marche droit sur lui : jamais à moins de ${SUIVEUR.ecartMinM} m, puis à sa place`, () => casEcartMin(ROUTINES))
+
+  it('témoin : le suiveur de 3b.6, sans l\'écart minimum, frôle son meneur : rouge', () => {
+    const avant = moduleModifie('src/campaign/routines.js', ['if (dm < reglages.ecartMinM', 'if (false && dm < reglages.ecartMinM'], { APPEL, SUIVEUR })
+    let rougi = false
+    try { casEcartMin(avant) } catch (e) { if (e?.name !== 'AssertionError') throw e; rougi = true }
+    expect(rougi).toBe(true)
   })
 })

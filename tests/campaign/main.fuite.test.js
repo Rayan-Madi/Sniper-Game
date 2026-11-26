@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { MAIN_SRC, analyse, executer } from '../gfx/mainSource.js'
 import { MISSIONS } from '../../src/campaign/missions/index.js'
 import { creerFuite, fuiteParSorties, MESSAGES_DE_FUITE } from '../../src/campaign/escape.js'
+import { fuirAutour, ciblesExclues } from '../../src/campaign/panique.js'
 import { solidHit } from '../../src/shot/occlusion.js'
 import { FUITE, OCCLUSION } from '../../src/shot/tuning.js'
 
@@ -30,7 +31,11 @@ function executerPresentes(portee, source) {
   return executer(NOMS.filter(n => a.fns.has(n)), portee, source)
 }
 
-const AVEC_SORTIE = { ...MISSIONS[1], sorties: ['ruelle'], abris: [], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, perteDeVueS: null }
+// Les règles de la tâche 3b.10 (le message de la ruelle, la seconde chance, ENCHAÎNÉ) retirées de M2 : la copie à
+// sorties d'ici est celle d'A8 (au texte des sorties), et M2_3B9 la mission sans sortie de la tâche 3b.9.
+const SANS_REGLES_3B10 = { fuiteMessages: undefined, apresTirManque: undefined, enchainement: undefined }
+const AVEC_SORTIE = { ...MISSIONS[1], ...SANS_REGLES_3B10, sorties: ['ruelle'], abris: [], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, perteDeVueS: null }
+const M2_3B9 = { ...MISSIONS[1], ...SANS_REGLES_3B10, sorties: [], abris: [], reaction: null, perteDeVueS: null }
 const LIEUX = { sorties: { ruelle: { x: -10, z: -22 } }, abris: { igloo: { x: 8, z: -30 } } }
 
 // Une cible (ou un civil) réduite à ce que lisent ces fonctions.
@@ -59,6 +64,7 @@ function jeu(m, cibles, { autres = [], objets = [], source = MAIN_SRC } = {}) {
   const s = executerPresentes({
     THREE, camera, FUITE, OCCLUSION, solidHit, missionSolids: () => objets,
     targets: cibles, npcs: [...cibles, ...autres], currentMission: m, fuiteParSorties,
+    fuirAutour, ciblesExclues,   // fleeNearby passe par la panique (tâche 3b.10)
     fuite: creerFuite(m, LIEUX),
     triggerGameOver: raison => journal.echecs.push(raison), triggerFleeGameOver: () => journal.fuites++,
   }, source)
@@ -131,9 +137,9 @@ describe('autour d\'un impact (fleeNearby) : dans une mission à sorties, les ci
     expect(civil.fuites).toHaveLength(1)
   })
 
-  it('M2 d\'aujourd\'hui, sans sortie : la cible fuit aussi, comme avant', () => {
+  it('M2 de la tâche 3b.9, sans sortie : la cible fuit aussi, comme avant', () => {
     const cible = pnj(1, 0, { state: 'walk' }), civil = pnj(-1, 0, { state: 'walk', isTarget: false, isCivilian: true })
-    const { s } = jeu(MISSIONS[1], [cible], { autres: [civil] })
+    const { s } = jeu(M2_3B9, [cible], { autres: [civil] })
     expect(s.fns.fleeNearby(new THREE.Vector3(0, 0, 0), 20)).toBe(2)
     expect(cible.fuites).toHaveLength(1)
   })

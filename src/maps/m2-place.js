@@ -18,9 +18,13 @@ import { scene, setLighting } from '../scene.js'
 import { clear, add, box, plane, cylinder, car, solide, traversable, immeuble, fenetres, lampe, panneau, blocs, addObstacle } from './prims.js'
 import { fusionnerGeometries } from './geometries.js'
 
-// La façade de la rangée du nord (boucherie et immeuble de droite), et l'embouchure de la ruelle, 0,58 m devant elle.
+// La façade de la rangée du nord (boucherie et immeuble de droite), et l'embouchure de la ruelle, 0,43 m devant elle. La
+// sortie de la mission (tâche 3b.10) : un frère en fuite l'atteint à FUITE.rayonArriveeM (0,5 m, src/shot/tuning.js) ;
+// l'ancre est donc reculée de 0,5 m depuis (9 ; −22,92), le long de l'axe qui vient du milieu de l'encaissement
+// (−2 ; −19,5), pour que la sortie soit atteinte à 11,52 m de lui : 2,8 s après la chute de son frère, 0,4 s de stupeur
+// et 2,4 s de course à 4,8 m/s (spec du lot 3, §3, M2 ; plan du sous-lot 3b, tâche 3b.10).
 const Z_FACADES = -23.5
-const RUELLE = { x: 9, z: -22.92 }
+const RUELLE = { x: 9.48, z: -23.07 }
 
 // Des pièces fusionnées en un maillage de la carte, qui ne sont pas solides (peinture, toile) : la balle les traverse.
 // Rend le maillage.
@@ -250,7 +254,7 @@ export function buildMapWarehouse() {
         gardeOuest: { minX: -8.5, maxX: -5.5, minZ: -15.5, maxZ: -12.5 },  // les deux gardes, de part et d'autre,
         gardeEst: { minX: 3.5, maxX: 6.5, minZ: -15.5, maxZ: -12.5 },      //   côté poste
       },
-      // L'embouchure de la ruelle, 0,58 m devant le plan des façades (la mission la cite en 3b.10)
+      // L'embouchure de la ruelle, 0,43 m devant le plan des façades : la sortie de la mission (tâche 3b.10)
       sorties: { ruelle: { ...RUELLE } },
       places: {}, abris: {},
     },

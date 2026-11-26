@@ -103,9 +103,11 @@ describe('impact sur le décor', () => {
     expect(texteAppel('resolveBullet', 'spawnBulletHole')).toMatch(/\.normal\b/)
   })
 
+  // Depuis la tâche 3b.10 du lot 3, la fuite et la réaction passent par reactionsAuTirManque (src/campaign/panique.js :
+  // fuirAutour à 20 m, reagirAutour à 28 m, sans les cibles d'une mission à issues)
   it('les PNJ proches réagissent comme à un tir manqué (fuite, réaction, gardes), au point d\'impact', () => {
     const c = appels('resolveBullet')
-    for (const f of ['fleeNearby', 'reactNearby', 'checkGuardAlert']) expect(c, f).toContain(f)
+    for (const f of ['reactionsAuTirManque', 'checkGuardAlert']) expect(c, f).toContain(f)
   })
 
   // Relecture de T5 : une balle partie au loin (point à 1 km) ne fait fuir personne, le fil disait pourtant « cibles en
@@ -115,8 +117,8 @@ describe('impact sur le décor', () => {
     expect(a.imports.get('missFeed')?.from).toBe('./shot/score.js')
     expect(texteFn('fleeNearby')).toMatch(/\breturn\s+\w+/)
     const rb = texteFn('resolveBullet')
-    const fuyards = rb.match(/(\w+)\s*=[^\n;]*\bfleeNearby\(/)?.[1]
-    expect(fuyards, 'le nombre de fuyards, rendu par fleeNearby').toBeTruthy()
+    const fuyards = rb.match(/(\w+)\s*=[^\n;]*\breactionsAuTirManque\(/)?.[1]
+    expect(fuyards, 'le nombre de fuyards, rendu par reactionsAuTirManque').toBeTruthy()
     const fils = (callsIn(a, 'resolveBullet') || []).filter(c => c.callee === 'addKillFeed').map(c => a.source.slice(c.start, c.end))
     expect(fils.some(t => new RegExp(`missFeed\\(\\s*${fuyards}\\s*\\)`).test(t)), fils.join('\n')).toBe(true)
     expect(MAIN_SRC).not.toMatch(/cibles en fuite/)

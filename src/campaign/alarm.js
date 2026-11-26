@@ -11,6 +11,13 @@
 // la fuite immédiate autour du point d'impact et le cône d'avant le lot 3 restent la règle (main.js : fleeNearby,
 // checkFledTargets). Avec eux, l'impact ne fait ni fuir ni se figer ces cibles (fleeNearby, reactNearby) : seule leur
 // réaction le fait. Les civils et les gardes gardent partout la réaction d'avant le lot 3.
+//
+// La seconde chance (tâche 3b.10 du lot 3 ; décision 13 : les frères de M2) : dans une mission à apresTirManque
+// { accroupiS }, une cible alertée par le son d'un coup qui n'a tué aucune cible quand ce son lui parvient s'accroupit à
+// cet instant, accroupiS s, sans stupeur ; sa course vers l'issue est la suite de sa réaction (NPC.react(pos, { dureeS,
+// puis }), main.js). Une balle va plus vite que le son : quand le départ s'entend près du point visé, la balle y est déjà
+// arrivée, et l'on sait si elle a tué. Une cible tuée par le coup (cibleAbattue), ou la chute d'un collègue vue, donne la
+// réaction d'A8 (la stupeur, puis la fuite).
 import { SON } from '../shot/tuning.js'
 import { fuiteParSorties } from './escape.js'
 
@@ -35,7 +42,8 @@ const aPied = p => p.alive && p.isTarget && !p.onVehicle && p.state !== 'flee'
 //   enVue(observateur, tombe) → booléen : la ligne de vue entre eux, contre le décor ; demandée seulement pour une chute
 //         à portée (rayonChuteM), un rayon par cible et par chute
 // → [{ pnj, tBrut, t, depuis }] : depuis, la source de l'alerte retenue (l'œil du tireur, ou le collègue tombé), où la
-//   cible se tourne. Rien pour une mission sans sortie ni abri.
+//   cible se tourne. Rien pour une mission sans sortie ni abri. Dans une mission à seconde chance (apresTirManque), une
+//   réaction au son porte aussi accroupiS et tTir (l'instant du coup) : creerAlarme décide à tBrut de l'accroupissement.
 export function reagir(coup, pnjs, mission, { enVue = () => true } = {}) {
   if (!fuiteParSorties(mission)) return []
   const { stupeurS, rayonChuteM } = mission.reaction
@@ -56,7 +64,9 @@ export function reagir(coup, pnjs, mission, { enVue = () => true } = {}) {
     const tBrut = instantDeReaction({ ...son, chutes, rayonChuteM })
     if (tBrut === Infinity) continue
     const vue = chutes.find(c => c.enVue && c.t === tBrut)
-    out.push({ pnj, tBrut, t: tBrut + stupeurS, depuis: vue ? vue.depuis : coup.son.depuis })
+    const r = { pnj, tBrut, t: tBrut + stupeurS, depuis: vue ? vue.depuis : coup.son.depuis }
+    if (!vue && mission.apresTirManque) Object.assign(r, { accroupiS: mission.apresTirManque.accroupiS, tTir: coup.son.t })
+    out.push(r)
   }
   return out
 }
@@ -65,27 +75,47 @@ export function reagir(coup, pnjs, mission, { enVue = () => true } = {}) {
 // en a déjà une, la plus tôt l'emporte : le plus tôt du son et des chutes) ; avancer(t) rend, dans l'ordre de leurs
 // instants, ce qui arrive d'ici t : { pnj, quoi: 'stupeur' | 'fuite', depuis }, la stupeur à tBrut, la fuite à t, une
 // fois chacune. Une cible morte ou déjà en fuite d'ici là est oubliée. vider() : au départ de chaque mission.
+// La seconde chance : à tBrut, une réaction au son (accroupiS) d'un coup qui n'a tué aucune cible depuis son départ
+// (cibleAbattue(t), à chaque cible tuée) rend { pnj, quoi: 'accroupi', depuis, dureeS } au lieu de la stupeur, et plus
+// aucune fuite : la course est la suite de la réaction ; jusqu'à la fin de l'accroupissement, sa place dans l'attente
+// garde son instant, qu'une réaction plus tôt (un second coup, une chute vue) remplace, sans nouvelle stupeur.
 export function creerAlarme() {
-  const attente = new Map()   // pnj → { tBrut, t, depuis, stupefaite }
+  const attente = new Map()   // pnj → { tBrut, t, depuis, stupefaite, accroupiS, tTir, parLaSuite }
+  let derniereCible = -Infinity   // l'instant de la dernière cible tuée de la mission
   return {
     planifier(reactions) {
       for (const r of reactions) {
         const a = attente.get(r.pnj)
-        if (!a || r.t < a.t) attente.set(r.pnj, { tBrut: r.tBrut, t: r.t, depuis: r.depuis, stupefaite: !!a && a.stupefaite })
+        if (!a || r.t < a.t) {
+          attente.set(r.pnj, { tBrut: r.tBrut, t: r.t, depuis: r.depuis, stupefaite: !!a && a.stupefaite,
+            accroupiS: r.accroupiS ?? null, tTir: r.tTir ?? null, parLaSuite: false })
+        }
       }
     },
     avancer(t) {
       const evts = []
       for (const [pnj, a] of attente) {
         if (!pnj.alive || pnj.state === 'flee') { attente.delete(pnj); continue }
-        if (!a.stupefaite && a.tBrut <= t) { a.stupefaite = true; evts.push({ a: a.tBrut, rang: 0, e: { pnj, quoi: 'stupeur', depuis: a.depuis } }) }
-        if (a.t <= t) { attente.delete(pnj); evts.push({ a: a.t, rang: 1, e: { pnj, quoi: 'fuite', depuis: a.depuis } }) }
+        if (!a.stupefaite && a.tBrut <= t) {
+          a.stupefaite = true
+          if (a.accroupiS !== null && !(derniereCible >= a.tTir)) {
+            a.t = a.tBrut + a.accroupiS
+            a.parLaSuite = true
+            evts.push({ a: a.tBrut, rang: 0, e: { pnj, quoi: 'accroupi', depuis: a.depuis, dureeS: a.accroupiS } })
+          } else evts.push({ a: a.tBrut, rang: 0, e: { pnj, quoi: 'stupeur', depuis: a.depuis } })
+        }
+        if (a.t <= t) {
+          attente.delete(pnj)
+          if (!a.parLaSuite) evts.push({ a: a.t, rang: 1, e: { pnj, quoi: 'fuite', depuis: a.depuis } })
+        }
       }
       return evts.sort((x, y) => x.a - y.a || x.rang - y.rang).map(x => x.e)
     },
+    // Une cible de la mission tuée à l'instant t (main.js, surUneMort) : un coup parti avant n'accroupit plus personne.
+    cibleAbattue(t) { derniereCible = Math.max(derniereCible, t) },
     enAttente() {
       return [...attente].map(([pnj, a]) => ({ pnj, tBrut: a.tBrut, t: a.t }))
     },
-    vider() { attente.clear() },
+    vider() { attente.clear(); derniereCible = -Infinity },
   }
 }

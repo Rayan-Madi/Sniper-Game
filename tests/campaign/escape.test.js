@@ -34,8 +34,9 @@ function casQuiMarche({ creerFuite }) {
 }
 
 describe('fuiteParSorties : une mission à sorties ou abris', () => {
-  it('les six missions d\'aujourd\'hui n\'en ont pas : le cône décide', () => {
-    for (const m of MISSIONS) expect(fuiteParSorties(m), `M${m.numero}`).toBe(false)
+  // Les sous-lots y basculent leurs missions une à une : M2 depuis la tâche 3b.10 (la ruelle)
+  it('M2 a la ruelle ; les autres missions n\'en ont pas encore : le cône décide', () => {
+    for (const m of MISSIONS) expect(fuiteParSorties(m), `M${m.numero}`).toBe(m.numero === 2)
   })
   it('une sortie ou un abri suffit', () => {
     expect(fuiteParSorties(mission({ sorties: ['ruelle'] }))).toBe(true)
@@ -138,5 +139,37 @@ describe('témoins rejoués', () => {
   it('témoin des témoins : la copie neutre passe les deux cas', () => {
     const neutre = copie([CONE, CONE])
     casSortieSansCone(neutre); casQuiMarche(neutre)
+  })
+})
+
+// Le prénom de la cible dans le message de la mission (plan du sous-lot 3b, tâche 3b.10) : « {prenom} a filé par la
+// ruelle. » devient « Luc a filé par la ruelle. » quand Luc l'atteint (son prénom : casting.cibles[cible.cibleId].prenom).
+// Témoin : le messageDeFuite de la tâche A8, qui rend le texte tel quel (vu rouge).
+describe('le message de la mission, au prénom de la cible qui atteint l\'issue', () => {
+  const freres = mission({ sorties: ['ruelle'], fuiteMessages: { ruelle: '{prenom} a filé par la ruelle.' },
+    casting: { cibles: [{ prenom: 'Luc' }, { prenom: 'Marc' }] } })
+  const [ruelle] = issuesDe(freres, LIEUX)
+
+  it('messageDeFuite(m, issue, cible) : {prenom} remplacé par le prénom de la cible', () => {
+    expect(messageDeFuite(freres, ruelle, pnj(0, 0, { cibleId: 0 }))).toBe('Luc a filé par la ruelle.')
+    expect(messageDeFuite(freres, ruelle, pnj(0, 0, { cibleId: 1 }))).toBe('Marc a filé par la ruelle.')
+  })
+
+  it('verifier : Marc qui atteint la ruelle, « Marc a filé par la ruelle. »', () => {
+    const f = creerFuite(freres, LIEUX)
+    const marc = pnj(-10.2, -22.1, { cibleId: 1 })
+    expect(f.verifier([marc], 1 / 60, { horsDuCone: jamais, enVue: toujours })).toMatchObject({ cause: 'sortie', message: 'Marc a filé par la ruelle.' })
+  })
+
+  it('une cible sans prénom : « La cible » ; un message sans {prenom}, tel quel', () => {
+    const m = { ...freres, casting: { cibles: [{}] } }
+    expect(messageDeFuite(m, ruelle, pnj(0, 0, { cibleId: 0 }))).toBe('La cible a filé par la ruelle.')
+    expect(messageDeFuite({ ...freres, fuiteMessages: { ruelle: 'Il a filé.' } }, ruelle, pnj(0, 0, { cibleId: 0 }))).toBe('Il a filé.')
+  })
+
+  it('la vraie M2 : « Luc a filé par la ruelle. », « Marc a filé par la ruelle. »', () => {
+    const m2 = MISSIONS[1]
+    const issue = { nom: 'ruelle', sorte: 'sortie', x: 0, z: 0 }
+    expect([0, 1].map(cibleId => messageDeFuite(m2, issue, pnj(0, 0, { cibleId })))).toEqual(['Luc a filé par la ruelle.', 'Marc a filé par la ruelle.'])
   })
 })

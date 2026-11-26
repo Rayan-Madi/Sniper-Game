@@ -4,7 +4,7 @@ import { spawnCharacter, animateRig } from './characters.js'
 import { getObstacles } from './maps/index.js'
 import { disposeObject } from './gfx/dispose.js'
 import { npcCastsShadow } from './gfx/quality.js'
-import { zonesFromSkeleton, zonesFromProcedural } from './shot/hitzones.js'
+import { zonesFromSkeleton, zonesFromProcedural, boneKey } from './shot/hitzones.js'
 import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran } from './gfx/phonePose.js'
 import { APPEL } from './shot/tuning.js'
 
@@ -26,6 +26,29 @@ const CLIP_FADE = 0.25
 // la kill-cam) : coupée net, la pose laissait le clip réécrire le bras à l'image suivante, la main passant de l'oreille
 // aux genoux en une image (relecture de 3b.5).
 const POSE_MORT_S = 0.35
+
+// Durée d'une réaction sans durée donnée (react) : figé, accroupi, avant le retour au calme (s de jeu).
+const REACT_S = 3
+
+// Accessoires tenus sur un os (tâche 3b.10 du lot 3 ; contrat livré à 3c et à 3d) : option accessoire du NPC, un nom de
+// cette table (casting.cibles[i].accessoire d'une mission ; ACCESSOIRES_CONNUS de src/campaign/missions/index.js en
+// recopie les noms). os : le nom Mixamo nu de l'os qui le porte (boneKey, src/shot/hitzones.js : le préfixe change d'un
+// modèle à l'autre) ; decalage : [x, y, z] (m) dans le repère de cet os, l'échelle du monde compensée (une armature
+// exportée de FBX met les os à 0,01) : pour les modèles du jeu, x vers la gauche du personnage, y vers le haut, z devant
+// lui ; repli : sur le personnage de secours, le pivot de userData qui le porte (pivot), sinon le groupe du PNJ à cette
+// hauteur (hauteur, m) ; fabrique : l'objet, sa géométrie et sa matière propres au PNJ (dispose() les libère, rien n'est
+// marqué partagé). Ni ombre, ni solide, ni zone touchée (les zones suivent les os), aucun tirage. 3c.8 y ajoute casque,
+// registre et planchette ; 3d.11 passe un objet déjà construit (la casquette de Haas).
+export const ACCESSOIRES = {
+  // La sacoche d'encaissement de Luc (M2 ; décision 10 de la spec du lot 3, première lecture : la fiche la nomme, le jeu
+  // la montre), à la taille, devant la hanche gauche, portée sur le polo : cuir sombre sur le polo blanc, une boîte de 12
+  // triangles. Décalage réglé sur gangster_man_02 (le modèle de Luc) : le bas du polo est 8 cm sous l'os Hips et le
+  // devant du corps à 11 cm devant lui, de ce côté ; la sacoche descend de 3 cm sous l'os (de -0,11 à +0,05 m : sur le
+  // polo, son bas sur l'ourlet) et son dos touche le polo (15,5 cm devant l'os, 4 cm d'épaisseur de chaque côté)
+  sacoche: { os: 'Hips', decalage: [0.12, -0.03, 0.155], repli: { hauteur: 0.95 },
+    fabrique: () => new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.7 })) },
+}
 
 // Collision XZ contre les obstacles de la map (rayon PNJ ~0.35)
 function blocked(x, z, r = 0.35) {
@@ -215,7 +238,9 @@ export class NPC {
   // routine (tâche 3b.6, src/campaign/routines.js) : l'objet de creerRoutine (suiveur, appel ; 3c y ajoute la navette et
   // le poste fixe), qui mène sa place, son cap, son état, son clip et son téléphone à chaque image, tant qu'il ne réagit
   // ni ne fuit (update) ; sans elle, rien ne change. Ni elle ni le téléphone ne tirent au hasard.
-  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null, routine = null }) {
+  // accessoire (tâche 3b.10) : un nom d'ACCESSOIRES, l'objet porté sur son os (la sacoche de Luc) ; npc.accessoire, l'objet
+  // posé (null sans lui). Aucun tirage.
+  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null, routine = null, accessoire = null }) {
     if (onPhone !== undefined) throw new Error('NPC : l\'option onPhone est retirée (assise et telephone)')
     this.groundY    = groundY
     this.isTarget   = isTarget
@@ -254,6 +279,7 @@ export class NPC {
     this._osTel    = null
     this._auTelephone = telephone === true   // décroché : la routine raccroche quand son appel finit (decrocher, raccrocher)
     if (telephone) this._prendreTelephone(telephone)
+    this.accessoire = accessoire ? this._addAccessoire(accessoire) : null
     this.mesh.position.set(x, assise ?? groundY, z)   // les pieds sur le sol de la carte, pas sous la dalle ; assis, à l'assise
     this.mesh.rotation.y = cap
     // Ombre : le rôle que montre le personnage, donné par qui le crée, sinon son rôle ; jamais le pool de son modèle
@@ -271,6 +297,9 @@ export class NPC {
     this.walkDir      = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()
     this.fleeDir      = new THREE.Vector3()
     this.cibleFuite   = null    // [x, z] : le point vers lequel il fuit (fuirVers : une sortie, un abri), null sinon
+    this.vitesseFuite = null    // m/s : la vitesse de sa fuite vers un point (fuirVers) ; null : speed × 8
+    this._dureeReaction = REACT_S   // la durée de la réaction en cours (react), s de jeu
+    this._suiteReaction = null      // ce qui suit la réaction en cours (react, option puis), appelé une fois à sa fin
     this.corpsGarde   = false   // garderCorps : abattu, son corps reste jusqu'au démontage de la mission
     this.animT        = Math.random() * Math.PI * 2
     this.ringPulse    = 0
@@ -350,11 +379,10 @@ export class NPC {
       }
     }
 
-    const reactDur  = 3
     const alertDur  = 4
 
     // FLEE : ne s'arrête JAMAIS seul — checkFledTargets() dans main.js gère la sortie du FOV
-    if (this.state === STATES.REACT && this.stateTimer > reactDur) this._changeState()
+    if (this.state === STATES.REACT && this.stateTimer > this._dureeReaction) this._finirReaction()
     else if (this.state === STATES.ALERT && this.stateTimer > alertDur) this._changeState()
     else if (![STATES.FLEE, STATES.REACT, STATES.ALERT].includes(this.state) && this.stateTimer > this.stateInterval) {
       this._changeState()
@@ -478,6 +506,32 @@ export class NPC {
     this._poidsTel = aLOreille ? 1 : 0
   }
 
+  // L'accessoire nom (ACCESSOIRES) posé sur son os, l'échelle du monde compensée, ou sur le personnage de secours ; rend
+  // l'objet. Un nom inconnu est une erreur qui le nomme.
+  _addAccessoire(nom) {
+    const def = ACCESSOIRES[nom]
+    if (!def) throw new Error(`NPC : accessoire inconnu : « ${nom} »`)
+    const objet = def.fabrique()
+    objet.name = `accessoire:${nom}`
+    objet.traverse(o => { o.castShadow = false })
+    let os = null
+    if (this.character) {
+      this.character.model.updateWorldMatrix(true, true)
+      this.character.model.traverse(o => { if (!os && o.isBone && boneKey(o.name) === def.os) os = o })
+    }
+    if (os) {
+      const e = os.getWorldScale(new THREE.Vector3())
+      objet.scale.set(1 / e.x, 1 / e.y, 1 / e.z)
+      objet.position.set(def.decalage[0] / e.x, def.decalage[1] / e.y, def.decalage[2] / e.z)
+      os.add(objet)
+    } else {
+      const pivot = def.repli.pivot && this.mesh.userData[def.repli.pivot]
+      objet.position.set(def.decalage[0], def.decalage[1] + (pivot ? 0 : def.repli.hauteur ?? 0), def.decalage[2])
+      ;(pivot || this.mesh).add(objet)
+    }
+    return objet
+  }
+
   // Le téléphone est-il à l'oreille (visible, la pose du bras en cours) ?
   _telephoneALOreille() {
     return !!this.telephone && this.telephone.visible && this._poidsTel > 0
@@ -589,12 +643,17 @@ export class NPC {
   }
 
   // Fuit vers le point [x, z] (spec du lot 3, §2 f ; fuirVersLaSortie, main.js) : une sortie ou un abri de la mission, au
-  // bout de la réaction d'une cible (src/campaign/alarm.js). Tout d'une fuite (état, lever du canapé), à la vitesse d'une
-  // fuite ; le cap est repris vers le point à chaque image (_move), et elle s'y arrête.
-  fuirVers([x, z]) {
+  // bout de la réaction d'une cible (src/campaign/alarm.js). Tout d'une fuite (_commencerFuite : état, routine suspendue,
+  // téléphone lâché, lever du canapé), le verrou d'état levé (lockState : le commanditaire au téléphone), à vitesseMS
+  // (vitesseFuite ; sans elle, celle d'avant, speed × 8 ; tâche 3b.10 du lot 3). En ligne droite, le cap repris vers le
+  // point à chaque image (_move), sans détour (chaque carte garantit ce chemin libre : cheminsLibres, src/maps/
+  // controle.js) ; elle s'arrête au point.
+  fuirVers([x, z], vitesseMS) {
     if (this.onVehicle) return
     this._commencerFuite()
+    this.lockState = null
     this.cibleFuite = [x, z]
+    if (vitesseMS != null) this.vitesseFuite = vitesseMS
     this._capVersLaCible()
   }
 
@@ -604,6 +663,7 @@ export class NPC {
   _commencerFuite() {
     this.state      = STATES.FLEE
     this.stateTimer = 0
+    this._suiteReaction = null   // la réaction en cours ne finira pas : sa suite n'a plus lieu
     this.suspendreRoutine()
     this._lacherTelephone()
     if (this.assis) {
@@ -621,19 +681,36 @@ export class NPC {
     return d
   }
 
-  react(shotPos) {
+  // Réagit à ce qui se passe en pos : figé, accroupi (clip Crouch), tourné vers pos, dureeS s de jeu ; puis le retour au
+  // calme, ou, avec puis, puis(npc) appelée une fois à la place (la seconde chance des frères de M2 : accroupis 2,5 s,
+  // puis la course vers la ruelle ; tâche 3b.10 du lot 3). Une réaction à suite remplace la réaction en cours ; une
+  // réaction sans suite ne remplace pas une réaction à suite : le PNJ se tourne seulement vers pos. Fuir l'emporte.
+  react(shotPos, { dureeS = REACT_S, puis = null } = {}) {
     if (this.state === STATES.FLEE) return  // fuir > réagir
-    this.state      = STATES.REACT
-    this.stateTimer = 0
     const dir = new THREE.Vector3().subVectors(shotPos, this.mesh.position).setY(0)
     if (dir.length() > 0.01) {
       this.mesh.rotation.y = Math.atan2(dir.x, dir.z)
     }
+    if (!puis && this.state === STATES.REACT && this._suiteReaction) return
+    this.state      = STATES.REACT
+    this.stateTimer = 0
+    this._dureeReaction = dureeS
+    this._suiteReaction = puis
+  }
+
+  // La réaction finie : sa suite, une fois, s'il y en a une ; sinon (ou si la suite le laisse figé) le retour au calme.
+  _finirReaction() {
+    const suite = this._suiteReaction
+    this._suiteReaction = null
+    this._dureeReaction = REACT_S
+    if (suite) suite(this)
+    if (this.state === STATES.REACT) this._changeState()
   }
 
   alertReact(camPos) {
     this.state      = STATES.ALERT
     this.stateTimer = 0
+    this._suiteReaction = null
     const dir = new THREE.Vector3().subVectors(camPos, this.mesh.position).setY(0)
     if (dir.length() > 0.01) {
       this.mesh.rotation.y = Math.atan2(dir.x, dir.z)
@@ -714,16 +791,19 @@ export class NPC {
     const pos = this.mesh.position
 
     if (this.state === STATES.FLEE) {
-      // Vitesse de fuite très élevée — sort du champ de vision rapidement
-      const spd = this.speed * 8.0 * dt
-      // Fuite vers un point : le cap est repris à chaque image ; arrivée, elle s'y arrête
+      // Fuite vers un point (fuirVers) : en ligne droite, le cap repris à chaque image, sans le détour d'en dessous (la
+      // carte garantit le chemin libre : règle « Lignes droites » du lot 3) ; arrivée, elle s'y arrête
       if (this.cibleFuite) {
         const reste = this._capVersLaCible()
-        if (reste <= spd) {
-          pos.x = this.cibleFuite[0]; pos.z = this.cibleFuite[1]
-          return
-        }
+        const pas = Math.min(reste, (this.vitesseFuite ?? this.speed * 8) * dt)
+        pos.x += this.fleeDir.x * pas
+        pos.z += this.fleeDir.z * pas
+        if (pas === reste) { pos.x = this.cibleFuite[0]; pos.z = this.cibleFuite[1] }
+        this.mesh.rotation.y = Math.atan2(this.fleeDir.x, this.fleeDir.z)
+        return
       }
+      // Vitesse de fuite très élevée : sort du champ de vision rapidement
+      const spd = this.speed * 8.0 * dt
       // Contourne les bâtiments : si le chemin est bloqué, dévie à 90°
       const wasInside = blocked(pos.x, pos.z)
       if (!wasInside && blocked(pos.x + this.fleeDir.x * spd * 4, pos.z + this.fleeDir.z * spd * 4)) {

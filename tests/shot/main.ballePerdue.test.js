@@ -9,6 +9,7 @@ import { isHit } from '../../src/campaign/rank.js'
 import { STRESS } from '../../src/shot/tuning.js'
 import { MISSIONS } from '../../src/campaign/missions/index.js'
 import { fuiteParSorties } from '../../src/campaign/escape.js'
+import { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } from '../../src/campaign/panique.js'
 
 // Ce qu'un tir manqué fait autour de lui (spec du lot 3, §2 c, précisions de la tâche A4 ; relecture de A4). Une balle
 // perdue (rien rencontré au bout de BALLE.volMaxS, 0,6 s, soit 480 m) l'est là où elle est : ni son ni réaction, même
@@ -70,6 +71,7 @@ function tirManque(objets, source = MAIN_SRC) {
   const s = executer(['resolveBullet', 'roleDe', 'fleeNearby', 'reactNearby', 'checkGuardAlert'], {
     balle, stress: 0, lastImpact: null, statHits: 0, dernierTirMortel: null, alertActive: false,
     npcs: [civil, garde], guards: [garde], currentMission: MISSIONS[3], fuiteParSorties,
+    fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues,   // la branche du tir manqué (tâche 3b.10)
     STRESS, planShotSounds, missFeed, isHit,
     getStats: () => ({ silenced: false }),
     retargetTrail: () => {}, playShotSounds: sons => journal.sons.push(...sons),
@@ -115,9 +117,10 @@ describe('une balle perdue : ni son ni réaction, même près de PNJ', () => {
 
 describe('témoin', () => {
   it('le resolveBullet d\'avant la relecture de A4 : le civil fuit le point de la balle perdue, le garde donne l\'alerte', () => {
-    const condition = "if (role === 'decor') {\n        fuyards = fleeNearby(shotPos, 20)"
+    // (depuis la tâche 3b.10, la branche passe par reactionsAuTirManque : son commentaire la désigne)
+    const condition = "if (role === 'decor') {\n        // la fuite à 20 m"
     expect(MAIN_SRC.split(condition), 'condition sur le décor introuvable dans resolveBullet, ou plusieurs fois : témoin impossible').toHaveLength(2)
-    const avant = MAIN_SRC.replace(condition, '{\n        fuyards = fleeNearby(shotPos, 20)')
+    const avant = MAIN_SRC.replace(condition, '{\n        // la fuite à 20 m')
     const { arrivee, civil, garde, journal } = tirManque([], avant)
     expect(arrivee.impact.kind).toBe('rien')
     expect(civil.fuites).toHaveLength(1)

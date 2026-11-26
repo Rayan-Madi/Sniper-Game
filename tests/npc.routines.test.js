@@ -36,6 +36,9 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
         g.scene.traverse(o => { if (o.isSkinnedMesh) o.name = `${PREFIXES_MAILLAGES[key]}_Shirt` })
         g.animations.push(new THREE.AnimationClip('Run', 0.6, [
           new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 0.6], [0, 0, 0, 1, 0, 0, 0, 1])]))
+        // Accroupi (la réaction, STATES.REACT : tâche 3b.10, la seconde chance des frères de M2)
+        g.animations.push(new THREE.AnimationClip('Crouch', 1, [
+          new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])]))
         // Chaque clip mène le bras droit à chaque image (un balancement de 3°), comme les clips Mixamo : la pose du
         // téléphone se pose par-dessus (tests/npc.telephone.test.js)
         const balance = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.06, 0, 0)).toArray()
@@ -400,5 +403,173 @@ describe('après la construction, une routine ne tire aucun Math.random', () => 
       }
       expect(r.mock.calls.length).toBe(0)
     } finally { r.mockRestore() }
+  })
+})
+
+// ─── La fuite vers un point et la réaction à suite (tâche 3b.10) ───────
+// La fuite vers un point (la ruelle de M2, la porte de M6) : fuirVers([x, z], vitesseMS) passe par tout ce que fait une
+// fuite (_commencerFuite : lever devant l'assise, téléphone lâché, routine suspendue), lève le verrou d'état (lockState),
+// court à vitesseMS (vitesseFuite ; sans elle, speed × 8 comme la fuite d'avant), en ligne droite, le cap repris vers le
+// point à chaque image, sans le quart de tour de la fuite d'avant (règle « Lignes droites » : chaque carte garantit ses
+// chemins libres, cheminsLibres), et s'arrête au point.
+// La réaction à suite (la seconde chance des frères de M2, décision 13) : react(pos, { dureeS, puis }) le fige dureeS s,
+// accroupi (STATES.REACT, clip Crouch), puis appelle puis une fois au lieu du retour au calme ; une réaction à suite
+// remplace la réaction en cours, une réaction sans suite ne remplace pas une réaction à suite (il se tourne seulement).
+// Témoins : le src/npc.js de 3b.9 (fuirVers sans vitesse ni levée du verrou, avec le quart de tour d'avant ; react à
+// durée fixe de 3 s, sans suite), vu rouge ; les mutations de src/npc.js du rapport de la tâche (fuirVers sans
+// _commencerFuite ; react qui remplace toujours la réaction en cours).
+const { getObstacles, clearMap } = await import('../src/maps/index.js')
+
+describe('fuirVers([x, z], vitesseMS) : vers le point, à sa vitesse, en ligne droite', () => {
+  afterEach(() => clearMap())
+
+  it('debout, à 2,5 m/s vers (10 ; 0) : x = 5 ± 0,05 en 2 s, le cap vers le point à chaque image ; arrivé, il s\'y arrête', () => {
+    const npc = pnj()
+    npc.fuirVers([10, 0], 2.5)
+    const caps = []
+    for (let k = 1; k <= 120; k++) {
+      const p = npc.mesh.position.clone()
+      npc.update(DT)
+      const ecart = Math.abs(npc.mesh.rotation.y - Math.atan2(10 - p.x, 0 - p.z))
+      if (ecart > 1e-9) caps.push(`${(k * DT).toFixed(2)} s : cap ${npc.mesh.rotation.y.toFixed(3)}`)
+    }
+    expect(caps.slice(0, 3), 'cap vers le point').toEqual([])
+    expect(Math.abs(npc.mesh.position.x - 5), `x = ${npc.mesh.position.x.toFixed(3)} à 2 s`).toBeLessThanOrEqual(0.05)
+    expect(npc.vitesseFuite).toBe(2.5)
+    run(npc, 4)
+    expect([npc.mesh.position.x, npc.mesh.position.z, npc.state]).toEqual([10, 0, STATES.FLEE])
+  })
+
+  it('sans vitesse : speed × 8, la vitesse de la fuite d\'avant (3,2 m/s à l\'allure de 0,4)', () => {
+    const npc = pnj()
+    npc.fuirVers([10, 0])
+    run(npc, 1)
+    expect(Math.abs(npc.mesh.position.x - 3.2)).toBeLessThanOrEqual(0.05)
+  })
+
+  // Un obstacle juste derrière le point (son bord élargi de 0,35 m à 5 cm du point) : la course ne le touche pas, mais le
+  // quart de tour de la fuite d'avant, qui regarde quatre pas devant, le voit et dévie.
+  it('sans détour : un obstacle juste derrière le point ne la fait pas dévier, elle y arrive droit', () => {
+    getObstacles().push({ minX: 10.4, maxX: 11, minZ: -1, maxZ: 1 })
+    const npc = pnj()
+    npc.fuirVers([10, 0])
+    const devie = []
+    for (let k = 1; k <= 4 * 60; k++) {
+      const p = npc.mesh.position.clone()
+      npc.update(DT)
+      if (npc.mesh.position.z !== 0 || (p.x < 10 && Math.abs(npc.mesh.rotation.y - Math.PI / 2) > 1e-9)) {
+        devie.push(`${(k * DT).toFixed(2)} s : (${npc.mesh.position.x.toFixed(2)} ; ${npc.mesh.position.z.toFixed(2)}), cap ${npc.mesh.rotation.y.toFixed(2)}`)
+      }
+    }
+    expect(devie.slice(0, 3)).toEqual([])
+    expect([npc.mesh.position.x, npc.mesh.position.z]).toEqual([10, 0])
+  })
+
+  // Le commanditaire de M6 assis au téléphone, en (0 ; 0), regardant +Z, debout 1,2 m devant son assise
+  it('assis au téléphone : il se lève devant l\'assise au fil du fondu, lâche le téléphone, perd son verrou, puis court à 2,5 m/s', () => {
+    const npc = pnj({ assise: 0.2, telephone: true, standUp: [0, 1.2], lockState: STATES.PHONE, cap: 0, groundY: 0 })
+    run(npc, 1)
+    expect([npc.mesh.position.y, npc.poidsTelephone]).toEqual([0.2, 1])
+    const depart = npc.mesh.position.clone()
+    npc.fuirVers([-6, 3], 2.5)
+    expect(npc.lockState, 'le verrou du téléphone levé').toBe(null)
+    // 16 images (le fondu de 0,25 s, et une de plus) : les pas de course relevés, vers le point depuis la position d'avant
+    // chaque image
+    const course = new THREE.Vector3()
+    for (let k = 0; k < 16; k++) {
+      const p = npc.mesh.position
+      course.add(new THREE.Vector3(-6 - p.x, 0, 3 - p.z).normalize().multiplyScalar(2.5 * DT))
+      npc.update(DT)
+    }
+    const leve = npc.mesh.position.clone().sub(depart).sub(course)
+    expect(npc.mesh.position.y, 'sur le sol').toBe(0)
+    expect(npc.character.actions.Talk.getEffectiveWeight(), 'la pose assise quittée').toBe(0)
+    expect(Math.hypot(leve.x, leve.z - 1.2), 'levé devant l\'assise, standUp à 2 cm près').toBeLessThanOrEqual(0.02)
+    expect([npc.telephone.visible, npc.poidsTelephone], 'le téléphone lâché').toEqual([false, 0])
+    const p0 = npc.mesh.position.clone()
+    run(npc, 1)
+    expect(Math.abs(npc.mesh.position.distanceTo(p0) - 2.5), 'il court à 2,5 m/s').toBeLessThanOrEqual(0.05)
+    expect(npc.state).toBe(STATES.FLEE)
+  })
+
+  it('un suiveur qui reçoit fuirVers : sa routine suspendue, son type gardé', () => {
+    const meneur = pnj()
+    poseDuMeneur(meneur, 0)
+    const suiveur = suiveurDe(meneur)
+    for (let k = 1; k <= 60; k++) { poseDuMeneur(meneur, k * DT); suiveur.update(DT) }
+    suiveur.fuirVers([9, -23], 4.8)
+    expect([suiveur.routine, suiveur.routineType, suiveur.state]).toEqual([null, 'suiveur', STATES.FLEE])
+  })
+})
+
+describe('react(pos, { dureeS, puis }) : la réaction à suite', () => {
+  const P = new THREE.Vector3(0, 0, 5), Q = new THREE.Vector3(5, 0, 0)
+  // Les images jusqu'à secondes, avant(t) au début de chacune ; → les instants des appels de puis, et à 1 s l'état et le
+  // poids du clip Crouch
+  function mener(npc, secondes, puis, avant = () => {}) {
+    const appels = []
+    let a1s = null
+    for (let k = 1; k * DT <= secondes + 1e-9; k++) {
+      avant(k * DT)
+      npc.update(DT)
+      while (puis.mock.calls.length > appels.length) appels.push(k * DT)
+      if (Math.abs(k * DT - 1) < DT / 2) a1s = [npc.state, npc.character.actions.Crouch.getEffectiveWeight()]
+    }
+    return { appels, a1s }
+  }
+
+  it('accroupi (REACT, clip Crouch) 2,5 s, tourné vers pos ; puis appelée une fois, à 2,5 s, au lieu du retour au calme', () => {
+    const npc = pnj({ lockState: STATES.IDLE })
+    const puis = vi.fn()
+    npc.react(P, { dureeS: 2.5, puis })
+    expect(npc.mesh.rotation.y).toBeCloseTo(0, 9)
+    const { appels, a1s } = mener(npc, 5, puis)
+    expect(a1s, 'à 1 s : accroupi').toEqual([STATES.REACT, 1])
+    expect(appels.length, 'appelée une fois').toBe(1)
+    expect(appels[0]).toBeGreaterThan(2.5)
+    expect(appels[0]).toBeLessThanOrEqual(2.5 + DT + 1e-9)
+    expect(puis).toHaveBeenCalledWith(npc)
+  })
+
+  it('une réaction à suite remplace la réaction en cours : le minuteur repart', () => {
+    const npc = pnj({ lockState: STATES.IDLE })
+    const puis = vi.fn()
+    npc.react(Q)
+    const { appels } = mener(npc, 5, puis, t => { if (Math.abs(t - 1) < DT / 2) npc.react(P, { dureeS: 2.5, puis }) })
+    expect(appels.length).toBe(1)
+    expect(appels[0]).toBeGreaterThan(3.5 - DT)
+    expect(appels[0]).toBeLessThanOrEqual(3.5 + DT + 1e-9)
+  })
+
+  it('une réaction sans suite ne remplace pas une réaction à suite : il se tourne seulement, la suite garde son instant', () => {
+    const npc = pnj({ lockState: STATES.IDLE })
+    const puis = vi.fn()
+    npc.react(P, { dureeS: 2.5, puis })
+    let cap = null
+    const { appels } = mener(npc, 5, puis, t => {
+      if (Math.abs(t - 1) < DT / 2) { npc.react(Q); cap = npc.mesh.rotation.y }
+    })
+    expect(cap, 'tourné vers le second point').toBeCloseTo(Math.PI / 2, 9)
+    expect(appels.length).toBe(1)
+    expect(appels[0]).toBeGreaterThan(2.5)
+    expect(appels[0]).toBeLessThanOrEqual(2.5 + DT + 1e-9)
+  })
+
+  it('une fuite pendant la réaction : la suite n\'est jamais appelée', () => {
+    const npc = pnj({ lockState: STATES.IDLE })
+    const puis = vi.fn()
+    npc.react(P, { dureeS: 2.5, puis })
+    const { appels } = mener(npc, 5, puis, t => { if (Math.abs(t - 1) < DT / 2) npc.fuirVers([10, 0], 2.5) })
+    expect(appels).toEqual([])
+    expect(npc.state).toBe(STATES.FLEE)
+  })
+
+  it('sans option : 3 s figé, puis le retour au calme, comme avant', () => {
+    const npc = pnj({ lockState: STATES.IDLE })
+    npc.react(P)
+    run(npc, 2.9)
+    expect(npc.state).toBe(STATES.REACT)
+    run(npc, 0.2)
+    expect(npc.state).toBe(STATES.IDLE)
   })
 })

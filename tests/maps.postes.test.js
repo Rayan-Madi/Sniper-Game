@@ -27,8 +27,9 @@ import * as THREE from 'three'
 // la tête ; le regard, son milieu à hauteur de poitrine, à 45,48 m en oblique pour 42 annoncés (41,70 à l'horizontale),
 // sous la lumière chaude de la vitrine. Pour la paire des frères (3b.10, règle « Lignes droites ») : où que Luc soit dans
 // l'encaissement et quel que soit son cap, les places de Marc à 1,2 m de lui sont libres, le rattrapage de Marc en ligne
-// droite ne rencontre aucun obstacle, et la ligne droite de chacun vers l'embouchure de la ruelle (9 ; −22,92) passe
-// devant l'étal et la boucherie.
+// droite ne rencontre aucun obstacle, et la ligne droite de chacun vers l'embouchure de la ruelle passe devant l'étal et
+// la boucherie : (9,48 ; −23,07) depuis la tâche 3b.10, (9 ; −22,92) reculé du rayon d'atteinte d'une sortie
+// (FUITE.rayonArriveeM, 0,5 m) le long de l'axe qui vient du milieu de l'encaissement.
 // Témoins : la carte et la mission d'avant la tâche (l'œil dans la dalle et le muret, 31,5 m pour 42, lampadaires de
 // 1,2 cd, ni encaissement ni ruelle), vues rouges ; la boucherie et l'étal au premier jet du plan (un mètre plus près de
 // la place), rejoués plus bas sur les obstacles de la vraie carte avancés d'un mètre.
@@ -280,9 +281,10 @@ describe('M2 : témoin de la boucherie au premier jet', () => {
 })
 
 // Le poste de M2, chiffré : l'œil à 45,48 m du regard (41,70 à l'horizontale, 42 annoncés : +8,3 %), une plongée de
-// 23,5° ; le muret à 0,35 m sous l'œil ; l'embouchure de la ruelle 0,58 m devant le plan des façades (z = −23,5).
+// 23,5° ; le muret à 0,35 m sous l'œil ; l'embouchure de la ruelle 0,43 m devant le plan des façades (z = −23,5), à
+// 12,02 m du milieu de l'encaissement : un frère qui en part à 4,8 m/s l'atteint (à 0,5 m) en 2,4 s (tâche 3b.10).
 describe('M2 : le poste chiffré', () => {
-  it('l\'œil à 45,48 m du regard, 41,70 à l\'horizontale, 23,5° de plongée ; le muret à 0,35 m ; l\'embouchure en (9 ; −22,92)', () => {
+  it('l\'œil à 45,48 m du regard, 41,70 à l\'horizontale, 23,5° de plongée ; le muret à 0,35 m ; l\'embouchure en (9,48 ; −23,07)', () => {
     const info = withSeed(1000, MAP_BUILDERS[1])
     const lieux = resoudreAncres(missionFor(2), info.ancres)
     expect(lieux.regard, 'le poste regarde un point').toBeTruthy()
@@ -294,7 +296,9 @@ describe('M2 : le poste chiffré', () => {
     const oeil = new THREE.Vector3(...lieux.oeil)
     const plusProche = solidMeshes().map(s => new THREE.Box3().setFromObject(s).distanceToPoint(oeil)).sort((a, b) => a - b)[0]
     expect(plusProche).toBeCloseTo(0.35, 2)
-    expect(info.ancres.sorties.ruelle).toEqual({ x: 9, z: -22.92 })
+    expect(info.ancres.sorties.ruelle).toEqual({ x: 9.48, z: -23.07 })
+    const r = info.ancres.sorties.ruelle
+    expect(Math.hypot(r.x + 2, r.z + 19.5), 'du milieu de l\'encaissement').toBeCloseTo(12.02, 2)
     clearMap()
   })
 })

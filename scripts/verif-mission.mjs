@@ -389,6 +389,62 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
+  // M2, la ruelle (tâche 3b.10 du lot 3 ; spec du lot 3, Tests 3b : « le survivant atteint l'embouchure de la ruelle
+  // en 2,8 ± 0,1 s, puis échec ») : Luc abattu au torse ; Marc, depuis sa place auprès de lui, se fige 0,4 s à sa chute,
+  // puis court vers la ruelle et l'atteint : l'échec, « Marc a filé par la ruelle. », de 2,2 à 3,4 s après l'arrivée de
+  // la balle (le dernier tir mortel, tImpact, sur l'horloge de la mission, __aim().horloge). Une balle qui ne tue
+  // personne (le stress) : la mission relancée, trois essais au plus.
+  async 'm2-ruelle'() {
+    const c = await play(2)
+    try {
+      let tir = null
+      for (let k = 0; k < 3 && !tir; k++) {
+        if (k) await restart(c)
+        check(await aimAndShoot(c, 'cible', 0), 'Luc visé', null)
+        const m = await mission(c)
+        if (m.cibles === 1) tir = m.tirMortel
+      }
+      check(!!tir, 'une cible abattue (trois essais au plus)', tir)
+      await until(c, `__mission().phase !== 'playing'`, 15000)
+      const fin = { phase: (await mission(c)).phase, horloge: (await js(c, '__aim()')).horloge,
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      check(fin.phase === 'dead' && / a filé par la ruelle\.$/.test(fin.raison), 'l\'échec, au prénom du survivant, à la ruelle', fin)
+      const ecart = fin.horloge - tir.tImpact
+      console.log(`    mesure : ${fin.raison} ${ecart.toFixed(3)} s après l'arrivée de la balle`)
+      check(ecart >= 2.2 && ecart <= 3.4, 'de 2,2 à 3,4 s après l\'arrivée de la balle', +ecart.toFixed(3))
+      await capture(c, 'm2-ruelle')
+    } finally { await c.close() }
+  },
+
+  // M2, « Enchaîne » (tâche 3b.10) : Luc, puis Marc, menés du temps de vol réel (AVANCE), le second dès la culasse
+  // revenue (1,2 s) : Marc, figé 0,4 s à la chute de son frère, court vers la ruelle (4,8 m/s), et tombe avant elle ;
+  // moins de 2 s entre les deux : « ⚡ ENCHAÎNÉ (+100 pts) » dans le fil, ENCHAÎNÉ au rapport, la réussite.
+  async 'm2-enchaine'() {
+    const c = await play(2)
+    try {
+      // Trois essais au plus : un tir manqué (le stress) fait relancer la mission
+      let deux = false
+      for (let k = 0; k < 3 && !deux; k++) {
+        if (k) await restart(c)
+        check(await aimAndShoot(c, 'cible', 0), 'Luc visé', null)
+        if ((await mission(c)).cibles !== 1) continue
+        deux = (await aimAndShoot(c, 'cible', 0)) === true && (await mission(c)).cibles === 0
+        if (!deux) await until(c, `__mission().phase !== 'playing' || (!__mission().balle && !__mission().failPending)`, 8000)
+      }
+      const fil = await js(c, `[...document.querySelectorAll('.kill-entry')].map(e => e.textContent)`)
+      check(deux, 'les deux frères abattus, l\'un après l\'autre (trois essais au plus)', (await mission(c)).cibles)
+      check(fil.some(t => t.includes('ENCHAÎNÉ')), '« ⚡ ENCHAÎNÉ » dans le fil', fil)
+      await until(c, `__mission().phase === 'cleared' || __mission().phase === 'dead'`, 8000)
+      const fin = await mission(c)
+      check(fin.phase === 'cleared', 'la réussite', fin.phase)
+      check(fin.mentions?.includes('ENCHAÎNÉ'), 'la mention ENCHAÎNÉ (__mission().mentions)', fin.mentions)
+      const rapport = await js(c, `document.getElementById('lc-score').textContent`)
+      check(rapport.includes('ENCHAÎNÉ'), 'ENCHAÎNÉ au rapport', rapport)
+      await sleep(600)
+      await capture(c, 'm2-enchaine-rapport')
+    } finally { await c.close() }
+  },
+
   // Port : le cadenas libère les victimes et compte comme une touche (le rang FANTÔME reste possible).
   async cadenas() {
     const c = await play(3)
@@ -529,7 +585,9 @@ const SCENARIOS = {
   //   stress 1, environ 45 % à la tête) ;
   // - une cible en fuite (une balle passée au-dessus d'elle l'a fait fuir, environ 4,8 m/s en M2), visée au torse après
   //   la culasse, sans la mener (avance 0), puis en la menant : ce que coûte la fuite à un joueur qui ne mène pas
-  //   (relecture de T3).
+  //   (relecture de T3). Depuis la tâche 3b.10, un tir manqué laisse une seconde chance en M2 : les frères s'accroupissent
+  //   2,5 s à leur réaction (le son, 0,13 s), relevé à 1 s du tir (__mission().regles.etats), puis courent vers la
+  //   ruelle ; la fuite se mesure passé 2,7 s de mission (0,13 s, 2,5 s, une image), en courant, avant la ruelle.
   // ESSAIS=n : nombre d'essais par mesure (défaut 8).
   async difficulte() {
     const N = +process.env.ESSAIS || 8
@@ -578,6 +636,13 @@ const SCENARIOS = {
           })`)
           need(ok, `${mesure} : cible visée`, null)
           await until(c, `__mission().tirs === 1 && (${BALLE_ARRIVEE})`, 3000)
+          // la seconde chance : accroupie à 1 s du tir, puis la course passé 2,7 s
+          const t0 = (await mission(c)).cibles === 2 ? (await js(c, '__aim()')).horloge : null
+          if (t0 === null || (await mission(c)).phase !== 'playing') { note(mesure, null); continue }
+          await until(c, `__aim().horloge >= ${t0 + 1} || __mission().phase !== 'playing'`, 5000)
+          const a1s = (await mission(c)).regles.etats[0]
+          need(a1s === 'react', `${mesure} : la cible accroupie à 1 s du tir (la seconde chance)`, a1s)
+          await until(c, `__aim().horloge >= ${t0 + 2.7} || __mission().phase !== 'playing'`, 8000)
           const fuite = await groundSpeed(c, 0)   // la première cible, en tête des PNJ
           if (fuite < 2.5 || (await mission(c)).phase !== 'playing') { note(mesure, null); continue }
           const tir = await aimAndShoot(c, 'cible', 0, { apnee: false, avance })

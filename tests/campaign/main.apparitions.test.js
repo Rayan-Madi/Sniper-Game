@@ -112,7 +112,8 @@ function defauts(source) {
   const placer = /window\.__placer = [\s\S]*?\n  \}\n/.exec(a.source)?.[0] ?? ''
   const suspend = placer.indexOf('npc.suspendreRoutine()'), pose = placer.indexOf('npc.mesh.position.set(')
   if (suspend < 0 || pose < 0 || suspend > pose) out.push('__placer ne suspend pas la routine avant de poser le PNJ')
-  const vitesse = /const vitessePnj = [^\n]*\n[^\n]*/.exec(a.source)?.[0] ?? ''
+  // (son corps entier, jusqu'à la déclaration qui le suit : depuis la tâche 3b.10, il mène aussi la fuite vers un point)
+  const vitesse = /const vitessePnj = [\s\S]*?\n {2}const role =/.exec(a.source)?.[0] ?? ''
   if (!vitesse.includes('npc.routine ? npc.vitesseRoutine : npc.speed')) out.push('vitessePnj ne lit pas la vitesse de la routine')
   return out
 }

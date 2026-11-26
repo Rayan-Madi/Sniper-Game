@@ -1,7 +1,7 @@
 // Fiche des cibles dans le HUD (#target-dossier ; spec du lot 3, §2 e ; plan du lot 3a, tâche A7). Sans marqueur
 // après le tutoriel (M1), le joueur reconnaît ses cibles aux signes de leur briefing : la fiche les lui rappelle, une
 // entrée par cible (portrait, nom, rôle, signe), numérotée quand le briefing donne un ordre de tir (M3, M4), barrée à sa
-// mort. Elle se tient en haut à gauche, dans la marge noire de la lunette jusqu'en 4:3 (index.html).
+// mort ; sous les entrées, une ligne commune aux cibles quand la mission en donne une (fiche.commun, M2). Elle se tient en haut à gauche, dans la marge noire de la lunette jusqu'en 4:3 (index.html).
 //
 // Chaque entrée porte le cibleId de sa cible (l'indice dans casting.cibles de sa mission, que mountLevel donne au PNJ,
 // npc.cibleId) : main.js la barre par lui, et le lot 4 (petite fiche, dossier de la kill-cam) la retrouve par lui
@@ -53,6 +53,13 @@ export function afficherFiche(el, mission) {
     entree.append(photo, texte)
     el.append(entree)
   })
+  // La ligne commune aux cibles, sous leurs entrées (tâche 3b.10 du lot 3 : les frères de M2, « DEVANT LA BOUCHERIE ·
+  // TOUJOURS ENSEMBLE »), un élément par ligne comme les signes
+  if (mission.fiche.commun) {
+    const commun = div(doc, 'fiche-commun')
+    for (const element of mission.fiche.commun.split(' · ')) commun.append(div(doc, 'fiche-commun-ligne', element))
+    el.append(commun)
+  }
   el.style.display = 'block'
 }
 

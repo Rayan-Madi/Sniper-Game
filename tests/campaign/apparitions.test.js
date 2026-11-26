@@ -86,7 +86,7 @@ function casCibleSansZone(A) {
     isTarget: true, color: 0xcc4422, x: -5, z: -5, groundY: 0.2, allure: ALLURE, bounds: ZONE, fleeSideways: false,
     hideMarker: false, lockState: null, telephone: false, standUp: null, assise: null, cap: 0,
     casting: { model: 'gangster_man_01', strict: true, teinte: 0xffffff, teinteMaillage: undefined },
-    shadowRole: 'cible', female: false,
+    shadowRole: 'cible', female: false, accessoire: null,
   })
 }
 
@@ -145,7 +145,7 @@ function casPlace(A) {
     isTarget: true, color: 0xcc4422, x: -8, z: -21.7, groundY: 0.2, allure: ALLURE, bounds: ZONE, fleeSideways: true,
     hideMarker: true, lockState: 'phone', telephone: true, standUp: [0, 0.5], assise: 0.2, cap: 1.5,
     casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Ch01_Shirt: 0x3a3f4a } },
-    shadowRole: 'civil', female: false,
+    shadowRole: 'civil', female: false, accessoire: null,
   })
 }
 
@@ -305,6 +305,20 @@ describe('apparitions.js : une cible posée à sa place', () => {
   })
 })
 
+// Tâche 3b.10 : l'accessoire d'une cible (la sacoche de Luc, src/npc.js, ACCESSOIRES) passe à ses options, sans tirage ;
+// null sans lui.
+function casAccessoire(A) {
+  const random = hasard([0.25, 0.75])
+  const o = A.optionsDeCible({ modele: 'gangster_man_02', femme: false, accessoire: 'sacoche' }, 0, LIEUX, commun(random))
+  expect(random.n, 'tirages').toBe(2)
+  expect(o.accessoire).toBe('sacoche')
+  expect(A.optionsDeCible({ modele: 'gangster_man_02', femme: false }, 1, LIEUX, commun(hasard([0.5, 0.5]))).accessoire).toBe(null)
+}
+
+describe('apparitions.js : l\'accessoire d\'une cible (tâche 3b.10)', () => {
+  it('optionsDeCible transmet accessoire (la sacoche de Luc), sans tirage ; null sans lui', () => casAccessoire(APPARITIONS))
+})
+
 describe('apparitions.js : les routines (tâche 3b.6)', () => {
   it('une cible suiveuse apparaît à sa place auprès de son meneur, sans tirage, tournée comme lui', () => casCibleSuiveur(APPARITIONS))
   it('une cible à l\'appel : tirée dans sa zone, tournée vers son point d\'appel, le téléphone dans la poche', () => casCibleAppel(APPARITIONS))
@@ -356,6 +370,8 @@ describe('témoins rejoués', () => {
     temoin('le cap de la routine ignoré', ['cap: routine ? routine.cap0(x, z) : place?.cap ?? 0,', 'cap: place?.cap ?? 0,'], casCibleAppel),
     temoin('la poche de l\'appel oubliée', ["telephone: auTelephone ? true : routine?.type === 'appel' ? 'poche' : false,",
       'telephone: auTelephone,'], casCibleAppel),
+    // Tâche 3b.10
+    temoin('l\'accessoire non transmis', ['accessoire: c.accessoire ?? null,', ''], casAccessoire),
   ]
   // Vrai quand une assertion du cas échoue sur la copie fautive. Une copie qui plante (TypeError, ReferenceError) n'est
   // pas un rouge : son erreur remonte telle quelle, et le test le dit.

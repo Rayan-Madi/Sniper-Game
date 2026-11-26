@@ -24,7 +24,7 @@ const { scene } = await import('../../src/scene.js')
 const { MAP_BUILDERS, clearMap } = await import('../../src/maps/index.js')
 const { withSeed } = await import('../../src/gfx/memtest.js')
 const { MAX_LEVEL } = await import('../../src/campaign/progress.js')
-const { MISSIONS, EVENEMENTS, missionFor, ancresCitees, resoudreAncres, nombreDeCivils } = await import('../../src/campaign/missions/index.js')
+const { MISSIONS, EVENEMENTS, ACCESSOIRES_CONNUS, missionFor, ancresCitees, resoudreAncres, nombreDeCivils } = await import('../../src/campaign/missions/index.js')
 const { CONDITIONS_DE_FIN } = await import('../../src/campaign/phase.js')
 
 const ROOT = resolve(__dirname, '../..')
@@ -177,10 +177,13 @@ function defautsDeForme(m) {
     x.routine.type === 'telephone' ? Object.keys(x.routine).join() === 'type'
       : x.routine.type === 'appel' ? Object.keys(x.routine).sort().join() === 'point,type' && nom(x.routine.point) && nom(x.zone)
         : suiveur(x.routine)))
+  // Tâche 3b.10 : l'accessoire d'une cible, facultatif, un nom de la liste d'index.js (ACCESSOIRES_CONNUS, les clés
+  // d'ACCESSOIRES de src/npc.js : tests/npc.accessoires.test.js) : la sacoche de Luc
+  const accessoire = v => v === undefined || ACCESSOIRES_CONNUS.includes(v)
   exige(Array.isArray(c.cibles) && c.cibles.length > 0 && c.cibles.every(x => !!x && typeof x === 'object' &&
     nom(x.modele) && typeof x.femme === 'boolean' && teinte(x.teinte) && parMaillage(x.teinteMaillage) &&
     facultatif(x.place) && routineDeCible(x) && facultatif(x.prenom) &&
-    facultatif(x.zone)), 'casting.cibles')
+    facultatif(x.zone) && accessoire(x.accessoire)), 'casting.cibles')
   const g = c.gardes || {}
   exige(Number.isInteger(g.nombre) && g.nombre >= 0 && (g.modele === undefined || nom(g.modele)) && teinte(g.teinte) &&
     (g.entrees === undefined || (Array.isArray(g.entrees) && g.entrees.length === g.nombre &&
@@ -201,8 +204,10 @@ function defautsDeForme(m) {
   const a = m.allure || {}
   exige(fini(a.cibles) && fini(a.gardes) && typeof a.imprevisibles === 'boolean', 'allure')
   exige(typeof m.marqueurs === 'boolean', 'marqueurs')
-  // Fiche du HUD (tâche A7) : un ordre de tir ou non, une entrée par cible ; le détail est dans tests/campaign/fiche.test.js
-  exige(!!m.fiche && typeof m.fiche.ordre === 'boolean' && Array.isArray(m.fiche.entrees) && m.fiche.entrees.length > 0, 'fiche')
+  // Fiche du HUD (tâche A7) : un ordre de tir ou non, une entrée par cible ; le détail est dans tests/campaign/fiche.test.js.
+  // Tâche 3b.10 : commun, facultatif, le texte d'une ligne commune aux cibles, sous leurs entrées (M2 : les frères)
+  exige(!!m.fiche && typeof m.fiche.ordre === 'boolean' && Array.isArray(m.fiche.entrees) && m.fiche.entrees.length > 0 &&
+    (m.fiche.commun === undefined || nom(m.fiche.commun)), 'fiche')
   exige(['opposee', 'laterale'].includes(m.fuite), 'fuite')
   for (const k of ['sorties', 'abris']) exige(Array.isArray(m[k]) && m[k].every(nom), k)
   // Réaction, fuite, fenêtres, radio et fin (tâche A8 ; en-tête de src/campaign/missions/index.js)
@@ -214,6 +219,11 @@ function defautsDeForme(m) {
   exige(m.perteDeVueS === null || (fini(m.perteDeVueS) && m.perteDeVueS > 0), 'perteDeVueS')
   exige(m.fuiteMessages === undefined || (!!m.fuiteMessages && typeof m.fuiteMessages === 'object' &&
     Object.entries(m.fuiteMessages).every(([k, t]) => issues.includes(k) && nom(t))), 'fuiteMessages')
+  // Tâche 3b.10 : la seconde chance après un tir manqué, facultative, { accroupiS } (s, plus de 0), dans une mission à
+  // sorties ou abris seulement (les cibles accroupies fuient ensuite vers l'issue la plus proche, alarm.js)
+  const sc = m.apresTirManque
+  exige(sc === undefined || (objet(sc) && Object.keys(sc).join() === 'accroupiS' && fini(sc.accroupiS) && sc.accroupiS > 0 &&
+    issues.length > 0), 'apresTirManque')
   const evenement = e => EVENEMENTS.includes(e)
   const echeance = e => !!e && Object.keys(e).length > 0 && (Object.keys(e).join() === 'echec' ? nom(e.echec)
     : Object.keys(e).sort().join() === 'fil,penalite' ? Number.isInteger(e.penalite) && e.penalite > 0 && nom(e.fil)
@@ -301,8 +311,9 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     expect(MISSIONS[5].casting.cibles[0].routine).toEqual({ type: 'telephone' })
   })
 
-  // Témoins des règles (tâche A8) : chaque champ hors de sa forme est relevé, seul.
-  const M = MISSIONS[1]
+  // Témoins des règles (tâche A8) : chaque champ hors de sa forme est relevé, seul. Sur M1, qui n'a ni sortie ni abri : M2
+  // en a depuis la tâche 3b.10 (la ruelle, sa réaction), et « une sortie sans réaction » y passerait sans la garde.
+  const M = MISSIONS[0]
   it.each([
     ['une sortie sans réaction', { sorties: ['ruelle'] }, 'reaction'],
     ['une réaction sans sortie ni abri', { reaction: { stupeurS: 0.4, rayonChuteM: 15 } }, 'reaction'],
@@ -331,6 +342,12 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     ['un enchaînement sans fil', { enchainement: { fenetreS: 2, points: 150, fil: '', mention: 'ENCHAÎNÉ' } }, 'enchainement'],
     ['une mention vide', { enchainement: { fenetreS: 2, points: 150, fil: 'Enchaîné', mention: '' } }, 'enchainement'],
     ['un enchaînement sans sa mention (ni un nom, ni null)', { enchainement: { fenetreS: 2, points: 150, fil: 'Enchaîné' } }, 'enchainement'],
+    // Tâche 3b.10 : la seconde chance, la ligne commune de la fiche
+    ['une seconde chance sans sortie ni abri', { apresTirManque: { accroupiS: 2.5 } }, 'apresTirManque'],
+    ['une seconde chance de durée nulle', { sorties: ['ruelle'], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, apresTirManque: { accroupiS: 0 } }, 'apresTirManque'],
+    ['une seconde chance en secondes nues', { sorties: ['ruelle'], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, apresTirManque: 2.5 }, 'apresTirManque'],
+    ['une seconde chance au champ inconnu', { sorties: ['ruelle'], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, apresTirManque: { accroupiS: 2.5, courseS: 1 } }, 'apresTirManque'],
+    ['une ligne commune vide', { fiche: { ...MISSIONS[0].fiche, commun: '' } }, 'fiche'],
   ])('témoin des règles : %s : relevé', (_, champs, attendu) => {
     expect(defautsDeForme({ ...M, ...champs })).toEqual([attendu])
   })
@@ -338,7 +355,7 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
   // Sur M3, qui a le cadenas que tantQue nomme
   it('la forme complète des règles, telle que les sous-lots la rempliront, est acceptée', () => {
     expect(defautsDeForme({ ...MISSIONS[2], sorties: ['ruelle'], abris: ['igloo'], reaction: { stupeurS: 0.4, rayonChuteM: 15 }, perteDeVueS: 3,
-      fuiteMessages: { ruelle: 'Luc a filé par la ruelle.' },
+      fuiteMessages: { ruelle: '{prenom} a filé par la ruelle.' }, apresTirManque: { accroupiS: 2.5 },
       fenetres: [{ nom: 'triple', depart: 'premier-tir', dureeS: 6, echeance: { echec: 'Un officier a gagné un igloo.' } },
         { nom: 'lente', depart: 'tir', dureeS: 2, echeance: { penalite: 50, fil: 'Trop lent' } },
         { nom: 'appel', depart: 'depart', dureeS: 90, echeance: { evenement: 'alerte' } }],
@@ -365,6 +382,9 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     ['des entrées qui ne sont pas une liste', c => ({ ...c, gardes: { nombre: 1, entrees: { zone: 'quai' } } }), 'casting.gardes'],
     ['une zone d\'entrée vide', c => ({ ...c, gardes: { nombre: 1, entrees: [{ zone: '' }] } }), 'casting.gardes'],
     ['une zone des civils vide', c => ({ ...c, civils: { ...c.civils, zone: '' } }), 'casting.civils'],
+    // Tâche 3b.10 : l'accessoire d'une cible, un nom connu
+    ['un accessoire inconnu', c => ({ ...c, cibles: [{ ...c.cibles[0], accessoire: 'chapeau' }] }), 'casting.cibles'],
+    ['un accessoire qui n\'est pas un nom', c => ({ ...c, cibles: [{ ...c.cibles[0], accessoire: { os: 'Hips' } }] }), 'casting.cibles'],
   ])('témoin : %s : relevé', (_, casting, attendu) => {
     expect(defautsDeForme({ ...MISSIONS[0], casting: casting(MISSIONS[0].casting) })).toEqual([attendu])
   })
@@ -661,6 +681,12 @@ describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas en
 // de part et d'autre, côté poste, les civils sur la place ; la ruelle, sortie de la carte que la mission citera en 3b.10.
 // Témoin : le m2.js d'avant la tâche (« Niveau 2 : Parking », le regard au centre de la place, la brume de 40 à 100 m, le
 // soleil d'initScene, tous les PNJ au hasard sur la place), vu rouge.
+// M2 (tâche 3b.10) : les frères ne se quittent pas (Marc suit Luc à 1,2 m, à sa droite ou à sa gauche : la place la plus
+// proche) ; la ruelle est la sortie de la mission, « {prenom} a filé par la ruelle. » à l'échec ; le survivant se fige
+// 0,4 s à la chute de son frère, vue jusqu'à 15 m, puis court ; un tir manqué : accroupis 2,5 s (décision 13), puis la
+// ruelle ; ENCHAÎNÉ sous 2 s (« Enchaîne, < 2 s ») ; Luc porte la sacoche que nomme la fiche (décision 10, première
+// lecture), la ligne commune « DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE ». Témoin : le m2.js de 3b.9 (chacun de son côté,
+// ni sortie ni réaction, la fiche d'A7), vu rouge.
 describe('valeurs du sous-lot 3b', () => {
   it('M1 : poste, profil de nuit, zoom, réglage, marqueur, et le ciel de la carte à la couleur de la brume', () => {
     const m = missionFor(1)
@@ -713,19 +739,30 @@ describe('valeurs du sous-lot 3b', () => {
     expect(m.zoom).toEqual({ depart: 4, min: 3, max: 6 })
     expect([m.zero, m.marqueurs]).toEqual([42, false])
     expect(cartes[1].fond?.getHex(), 'le ciel de la carte de M2').toBe(0x0a0a18)
-    // La ruelle et la réaction des frères arrivent en 3b.10 : d'ici là, le cône décide, comme avant
-    expect([m.sorties, m.abris, m.fenetres, m.reaction, m.fin]).toEqual([[], [], [], null, { calmeS: 0 }])
+  })
+
+  it('M2 : la ruelle et son message, la stupeur de 0,4 s, la seconde chance de 2,5 s, ENCHAÎNÉ sous 2 s, la fiche', () => {
+    const m = missionFor(2)
+    expect([m.sorties, m.abris, m.fenetres, m.radio, m.perteDeVueS, m.fin]).toEqual([['ruelle'], [], [], [], null, { calmeS: 0 }])
+    expect(m.reaction).toEqual({ stupeurS: 0.4, rayonChuteM: 15 })
+    expect(m.fuiteMessages).toEqual({ ruelle: '{prenom} a filé par la ruelle.' })
+    expect(m.apresTirManque).toEqual({ accroupiS: 2.5 })
+    expect(m.enchainement).toEqual({ fenetreS: 2, points: 100, fil: '⚡ ENCHAÎNÉ (+100 pts)', mention: 'ENCHAÎNÉ' })
+    expect(m.allure, 'la fuite à 0,6 × 8 = 4,8 m/s').toEqual({ cibles: 0.6, gardes: 0.4, imprevisibles: false })
+    expect(m.fiche.entrees.map(e => e.signe)).toEqual(['POLO BLANC · SACOCHE', 'POLO BEIGE'])
+    expect(m.fiche.commun).toBe('DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE')
   })
 
   // Les frères dans l'encaissement, devant la boucherie, chacun de son côté (la paire arrive en 3b.10) ; les gardes de
   // part et d'autre, côté poste (rapport M2 : « postes fixes vers (−7 ; −14) et (5 ; −14) ») ; les civils sur la place,
   // jusqu'à 2,5 m de l'encaissement. Les visages et le polo de Marc sont ceux d'A6 ; la ruelle, à l'embouchure 0,58 m
   // devant les façades, est une sortie de la carte, citée par la mission en 3b.10.
-  it('M2 : Luc et Marc dans l\'encaissement, les gardes de part et d\'autre, les civils sur la place, la ruelle', () => {
+  it('M2 : Luc dans l\'encaissement avec sa sacoche, Marc qui le suit, les gardes de part et d\'autre, les civils sur la place, la ruelle', () => {
     const { casting } = missionFor(2)
     expect(casting.cibles).toEqual([
-      { modele: 'gangster_man_02', femme: false, prenom: 'Luc', zone: 'encaissement' },
-      { modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0xd9c19a }, femme: false, prenom: 'Marc', zone: 'encaissement' },
+      { modele: 'gangster_man_02', femme: false, prenom: 'Luc', zone: 'encaissement', accessoire: 'sacoche' },
+      { modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0xd9c19a }, femme: false, prenom: 'Marc',
+        routine: { type: 'suiveur', meneur: 0, decalage: [1.2, 0] } },
     ])
     expect(casting.gardes).toEqual({ nombre: 2, entrees: [{ zone: 'gardeOuest' }, { zone: 'gardeEst' }] })
     expect(casting.civils).toEqual({ nombre: [3, 5], zone: 'place', exclure: ['gangster_man_02'] })
@@ -736,6 +773,8 @@ describe('valeurs du sous-lot 3b', () => {
       gardeOuest: { minX: -8.5, maxX: -5.5, minZ: -15.5, maxZ: -12.5 },
       gardeEst: { minX: 3.5, maxX: 6.5, minZ: -15.5, maxZ: -12.5 },
     })
-    expect(cartes[1].info.ancres.sorties).toEqual({ ruelle: { x: 9, z: -22.92 } })
+    // l'embouchure de la ruelle, reculée du rayon d'atteinte (FUITE.rayonArriveeM, 0,5 m) le long de l'axe qui vient du
+    // milieu de l'encaissement : la sortie est atteinte à 11,52 m de Luc, 2,8 s après la chute de Marc (tâche 3b.10)
+    expect(cartes[1].info.ancres.sorties).toEqual({ ruelle: { x: 9.48, z: -23.07 } })
   })
 })
