@@ -99,9 +99,9 @@ function ecrire(racine, chemin, texte) {
 const MO = (nom, octets, champs = {}) => ({ nom, octets, entree: false, importsStatiques: [], importsDynamiques: [], modules: [], ...champs })
 
 describe('scripts/budgets.mjs', () => {
-  it('budgets de la spec du lot 5 (§5, §3.1) ; le seuil des cinématiques est celui de C0', () => {
+  it('budgets de la spec du lot 5 (§5, §3.1) ; le seuil des cinématiques est celui de C0 ; le bar à 170 000 o (décision 15 du bar)', () => {
     expect(BUDGETS).toEqual({
-      demarrage: 700000, morceaux: { scene: 100000, enquete: 110000, bar: 120000, autre: 140000 },
+      demarrage: 700000, morceaux: { scene: 100000, enquete: 110000, bar: 170000, autre: 140000 },
       modeles: 6500000, parModele: 1100000, clips: 700000, briefing: 1500000, audio: 0,
     })
     expect(SEUIL).toBe(1500000)
@@ -246,14 +246,18 @@ describe('checkPoids', () => {
       MO('assets/m3-C.js', 100001, { modules: ['src/briefing/scenes/m3.js'] }),
       MO('assets/m4-D.js', 100000, { modules: ['src/briefing/scenes/m4.js'] }),
       MO('assets/investigation-E.js', 110000, { modules: ['src/prologue/investigation.js', 'src/prologue/enquete.css?raw'] }),
-      MO('assets/salle-F.js', 120001, { modules: ['src/bar/salle.js'] }),
+      MO('assets/salle-F.js', 170001, { modules: ['src/bar/salle.js'] }),
       MO('assets/pvp-G.js', 140001, { modules: ['src/pvp.js'] }),
     ]
     expect(checkPoids(rapportFactice({ morceaux }), { morceaux: BUDGETS.morceaux }).depassements).toEqual([
       { critere: 'morceaux.scene', valeur: 100001, plafond: 100000, detail: 'assets/m3-C.js' },
-      { critere: 'morceaux.bar', valeur: 120001, plafond: 120000, detail: 'assets/salle-F.js' },
+      { critere: 'morceaux.bar', valeur: 170001, plafond: 170000, detail: 'assets/salle-F.js' },
       { critere: 'morceaux.autre', valeur: 140001, plafond: 140000, detail: 'assets/pvp-G.js' },
     ])
+    // le morceau du bar mesuré à sa décision 15 (162 066 o, 25 novembre 2026) tient son plafond (témoin : 120 000 o)
+    const bar = morceaux.map(m => m.nom === 'assets/salle-F.js' ? { ...m, octets: 162066 } : m)
+    expect(checkPoids(rapportFactice({ morceaux: bar }), { morceaux: BUDGETS.morceaux }).depassements.map(d => d.critere))
+      .toEqual(['morceaux.scene', 'morceaux.autre'])
     const enquete = morceaux.map(m => m.nom === 'assets/investigation-E.js' ? { ...m, octets: 110001 } : m)
     expect(checkPoids(rapportFactice({ morceaux: enquete }), { morceaux: BUDGETS.morceaux }).depassements).toContainEqual(
       { critere: 'morceaux.enquete', valeur: 110001, plafond: 110000, detail: 'assets/investigation-E.js' })

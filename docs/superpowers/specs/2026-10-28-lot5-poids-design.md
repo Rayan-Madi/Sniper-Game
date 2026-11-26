@@ -272,7 +272,7 @@ Les 1 à 8 donnent 694 261 o sur `3cd328d` [L2] : 5,7 kB de marge seulement. Les
 - les « +12 kB » et « +6 kB » des lots voisins se comptent **après** le lot 5, dans le même plafond de 700 000 o : leur relecture lance `poids.mjs --check` ;
 - les réserves ne s'activent que si la mesure finale dépasse 700 000 o, la réserve 1 seulement après un parcours complet (fumée Electron, `verif-mission`, captures).
 
-**Le bar de M5** est un morceau à la demande (spec du bar §8 : ≤ 120 kB, `m5-bar-design.md:561`) et entre dans les modules interdits au démarrage.
+**Le bar de M5** est un morceau à la demande (spec du bar §8 : ≤ 120 kB, `m5-bar-design.md:561` ; ≤ 170 000 o bruts depuis la décision 15 du bar, 25 novembre 2026, `decisions-rayan.md`) et entre dans les modules interdits au démarrage.
 
 ## 4. Données et textes
 
@@ -285,7 +285,7 @@ Les 1 à 8 donnent 694 261 o sur `3cd328d` [L2] : 5,7 kB de marge seulement. Les
 | Poste | Plafond | Garde |
 |---|---|---|
 | JS de démarrage (entrée et imports statiques, minifié) | ≤ 700 000 o | `poids.mjs --check`, test |
-| Morceaux à la demande | scène de cinématique ≤ 100 kB ; enquête ≤ 110 kB ; bar ≤ 120 kB ; autre ≤ 140 kB | idem |
+| Morceaux à la demande | scène de cinématique ≤ 100 kB ; enquête ≤ 110 kB ; bar ≤ 170 000 o (décision 15 du bar, 25 novembre 2026 ; 120 kB auparavant) ; autre ≤ 140 kB | idem |
 | `public/models/**` | ≤ 6,5 Mo (≤ 11,5 Mo après l'étape A seule) ; chaque modèle ≤ 1,1 Mo ; clips communs ≤ 0,7 Mo | test du manifeste et des fichiers |
 | Ensemble d'une mission | ≤ 4,0 Mo ; M4 ≤ 5,0 Mo (décision 8, a : son casting du lot 3 prend six modèles sur sept, 4 813 388 o mesurés à D1) | test de `modelesDeLaMission` sur les tailles du manifeste |
 | Triangles, M6 vue de départ | Bas ≤ 0,8 M ; Moyen ≤ 1,0 M | `memtest --check` |

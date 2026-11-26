@@ -11,7 +11,9 @@
 
 export const BUDGETS = {
   demarrage: 700000,                 // JS de démarrage, minifié : l'entrée et la fermeture de ses imports statiques
-  morceaux: { scene: 100000, enquete: 110000, bar: 120000, autre: 140000 },   // chaque morceau chargé à la demande
+  // chaque morceau chargé à la demande ; le bar à 170 000 o bruts depuis la décision 15 du bar (25 novembre 2026 :
+  // 162 066 o mesurés, marge de 5 % comme l'enquête ; 120 000 auparavant, spec du lot 5 §5)
+  morceaux: { scene: 100000, enquete: 110000, bar: 170000, autre: 140000 },
   modeles: 6.5e6,                    // public/models/** (11,5 Mo après l'étape sans perte seule, spec §5)
   parModele: 1.1e6,                  // chaque GLB posé dans public/models/
   clips: 0.7e6,                      // public/models/animations/** (clips communs)
