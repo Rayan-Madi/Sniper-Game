@@ -13,13 +13,15 @@ import { fuiteParSorties } from './escape.js'
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
+// Vrai quand la mission m a des sorties, des abris ou une seconde chance : ses cibles ne fuient que par leur réaction
+const ecarteSesCibles = m => fuiteParSorties(m) || !!m.apresTirManque
+
 // Les cibles que la mission m écarte de la fuite et de la réaction immédiates : npc => booléen. Vrai pour une cible quand
 // la mission a des sorties, des abris ou une seconde chance (elle ne fuit que par sa réaction, alarm.js) ; sinon
 // toujours faux (le cône d'avant décide : spec §2 « 3a » f, « le cône actuel reste la règle quand une mission ne déclare
 // aucune sortie »).
 export function ciblesExclues(m) {
-  const parA8 = fuiteParSorties(m) || !!m.apresTirManque
-  return parA8 ? npc => !!npc.isTarget : () => false
+  return ecarteSesCibles(m) ? npc => !!npc.isTarget : () => false
 }
 
 // Fait fuir les PNJ vivants à moins de rayon de pos (npc.flee(pos) : à l'opposé de pos), sauf ceux qu'exclure écarte ;
@@ -47,11 +49,15 @@ export function reagirAutour(npcs, pos, rayon, { exclure = () => false } = {}) {
 }
 
 // La branche du tir manqué de resolveBullet (sans silencieux, la balle arrêtée par le décor) : la fuite à 20 m, sans les
-// cibles que la mission écarte, puis la réaction à 28 m, sans elles non plus ; rend le nombre de fuyards (le fil : « Tir
-// manqué : cibles en fuite »). L'alerte des gardes reste à main.js (checkGuardAlert).
+// cibles que la mission écarte, puis la réaction à 28 m, sans elles non plus. L'alerte des gardes reste à main.js
+// (checkGuardAlert). Rend le nombre de fuyards dont parle le fil (missFeed : « Tir manqué : cibles en fuite ») : ceux que
+// l'impact fait fuir à 20 m ; dans une mission qui écarte ses cibles, les seules cibles déjà en fuite à moins de 20 m
+// (relecture de 3b.10 : en M2, les frères accroupis par leur seconde chance ne fuient pas, et le civil qui détale n'est
+// pas une cible).
 export function reactionsAuTirManque(npcs, point, m) {
   const exclure = ciblesExclues(m)
   const fuyards = fuirAutour(npcs, point, 20, { exclure })
   reagirAutour(npcs, point, 28, { exclure })
-  return fuyards
+  if (!ecarteSesCibles(m)) return fuyards
+  return npcs.filter(n => n.alive && exclure(n) && n.state === 'flee' && distance(n.mesh.position, point) < 20).length
 }

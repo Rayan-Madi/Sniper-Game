@@ -1,8 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as THREE from 'three'
-import { MAIN_SRC, analyse, callsIn } from '../gfx/mainSource.js'
+import { MAIN_SRC, analyse, callsIn, executer } from '../gfx/mainSource.js'
 import { MISSIONS } from '../../src/campaign/missions/index.js'
 import { harnais } from './reglesHarnais.js'
+import * as PANIQUE from '../../src/campaign/panique.js'
+import { fuiteParSorties } from '../../src/campaign/escape.js'
+import { moduleModifie } from './moduleModifie.js'
+import { missFeed } from '../../src/shot/score.js'
+import { planShotSounds } from '../../src/shot/soundPlan.js'
+import { isHit } from '../../src/campaign/rank.js'
+import { STRESS } from '../../src/shot/tuning.js'
 
 // Le câblage de M2 dans main.js (plan du sous-lot 3b, tâche 3b.10) :
 // - la branche du tir manqué de resolveBullet passe par reactionsAuTirManque (src/campaign/panique.js) au lieu de
@@ -15,11 +22,15 @@ import { harnais } from './reglesHarnais.js'
 // - surUneMort dit à l'alarme qu'une cible est tombée (cibleAbattue) : un coup qui a tué une cible n'accroupit personne,
 //   même une cible qui n'a pas vu la chute (exécuté tel quel, reglesHarnais.js) ;
 // - la visée qui mène un PNJ (__aimAt, vitessePnj) le mène vers son point de fuite, à sa vitesse de fuite.
+// - le fil d'un tir manqué (relecture de 3b.10) : dans une mission qui écarte ses cibles, il ne parle de fuite que si une
+//   cible fuit (reactionsAuTirManque rend les seules cibles en fuite à moins de 20 m du point) ; en M2, les frères
+//   accroupis par leur seconde chance ne fuient pas, le civil qui détale n'est pas une cible : « Tir manqué ».
 // L'échec à la ruelle, au prénom de la cible (« Luc a filé par la ruelle. »), est joué de bout en bout dans
 // tests/m2.ruelle.test.js.
 //
 // Témoin : le main.js de 3b.9 (efae9f0), vu rouge (lecture du source ; l'accroupissement et la cible abattue n'y existent
-// pas) ; par mutation, surUneMort sans cibleAbattue (rejouée plus bas).
+// pas) ; par mutation, surUneMort sans cibleAbattue (rejouée plus bas) ; le fil de 3b.10 avant sa relecture (le nombre de
+// fuyards, civils et gardes compris), rejoué par une copie de panique.js (plus bas).
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -141,5 +152,66 @@ describe('un coup qui a tué une cible : la cible qui ne l\'a pas vue tomber ré
     const { etats, son } = jouer(MAIN_SRC.replace(ligne, 'void 0'))
     const fuite = etats.find(([, s]) => s === STATES.FLEE)?.[0]
     expect(fuite === undefined || fuite > son + 2.4).toBe(true)
+  })
+})
+
+// Le fil d'un tir manqué en M2 (relecture de 3b.10) : resolveBullet exécuté tel quel, avec roleDe, fleeNearby,
+// reactNearby, checkGuardAlert et les vrais modules de la panique ; la balle arrêtée par le décor (pierre) à 3 m des
+// frères, qui marchent, et à 6 m d'un civil, sans silencieux. Le civil fuit ; les frères, que la mission écarte, attendent
+// leur réaction (accroupis à leur instant : la seconde chance, décision 13, tests/m2.ruelle.test.js) : le fil dit
+// « Tir manqué », jamais « cibles en fuite » pendant qu'ils sont accroupis. Une cible déjà en fuite près du point (le
+// survivant qui court vers la ruelle) : « Tir manqué : cibles en fuite ». M1, sans issue : la règle d'avant (tous les
+// fuyards comptent, les frères compris).
+describe('le fil d\'un tir manqué en M2 : il ne parle de fuite que si une cible fuit', () => {
+  const [M1, M2] = MISSIONS
+  const POINT = new THREE.Vector3(-2, 0, -16.5)
+  const OEIL = new THREE.Vector3(0, 19.35, 22.15)
+  // Une doublure posée à (dx ; dz) du point d'impact : elle compte ce qui lui arrive
+  function pnj(dx, dz, role, state) {
+    return {
+      alive: true, state, isTarget: role === 'cible', isCivilian: role === 'civil', isGuard: role === 'garde',
+      mesh: { position: POINT.clone().add(new THREE.Vector3(dx, 0, dz)) }, fuites: 0, reactions: 0,
+      flee() { this.fuites++; this.state = 'flee' }, react() { this.reactions++ },
+    }
+  }
+  // Le tir manqué : Luc à 3 m du point, Marc à sa place de suiveur (3,2 m), le civil à 6 m. panique : le module de la
+  // panique (le vrai, ou une copie modifiée).
+  function tirManque(mission, { lucEnFuite = false, panique = PANIQUE } = {}) {
+    const luc = pnj(0, -3, 'cible', lucEnFuite ? 'flee' : 'walk'), marc = pnj(-1.2, -3, 'cible', 'walk')
+    const civil = pnj(6, 0, 'civil', 'walk')
+    const fil = []
+    const { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } = panique
+    const s = executer(['resolveBullet', 'roleDe', 'fleeNearby', 'reactNearby', 'checkGuardAlert'], {
+      balle: { sillage: {}, tTir: 5, traj: { origine: OEIL } }, stress: 0, lastImpact: null, statHits: 0,
+      dernierTirMortel: null, alertActive: false, npcs: [luc, marc, civil], guards: [], currentMission: mission,
+      fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues,
+      STRESS, planShotSounds, missFeed, isHit, getStats: () => ({ silenced: false }),
+      retargetTrail: () => {}, playShotSounds: () => {}, spawnSpray: () => {}, spawnBulletHole: () => {}, jeepOf: () => null,
+      addKillFeed: texte => fil.push(texte), triggerAlert: () => {}, updateHUD: () => {},
+    }, MAIN_SRC)
+    s.fns.resolveBullet({ t: 5.06, impact: { kind: 'decor', point: POINT.clone(), normal: new THREE.Vector3(0, 1, 0),
+      surface: 'pierre', objet: null } })
+    return { fil, luc, marc, civil }
+  }
+  // Le fil, et ce qui est arrivé à chacun (fuites du civil ; fuites et réactions de chaque frère)
+  const cas = r => ({ fil: r.fil, civil: r.civil.fuites,
+    luc: r.luc.fuites + r.luc.reactions, marc: r.marc.fuites + r.marc.reactions })
+
+  it('les frères qui marchent à 3 m, un civil à 6 m : le civil fuit, les frères attendent leur réaction, « Tir manqué »', () => {
+    expect(cas(tirManque(M2))).toEqual({ fil: ['Tir manqué'], civil: 1, luc: 0, marc: 0 })
+  })
+
+  it('Luc déjà en fuite à 3 m du point (vers la ruelle) : « Tir manqué : cibles en fuite »', () => {
+    expect(tirManque(M2, { lucEnFuite: true }).fil).toEqual(['Tir manqué : cibles en fuite'])
+  })
+
+  it('M1 (sans issue), la même scène : tous les fuyards comptent, comme avant', () => {
+    expect(cas(tirManque(M1))).toEqual({ fil: ['Tir manqué : cibles en fuite'], civil: 1, luc: 1, marc: 1 })
+  })
+
+  it('témoin : le nombre de fuyards d\'avant la relecture (civils et gardes compris), « cibles en fuite » en M2', () => {
+    const copie = moduleModifie('src/campaign/panique.js', ['if (!ecarteSesCibles(m)) return fuyards', 'return fuyards'],
+      { fuiteParSorties })
+    expect(tirManque(M2, { panique: copie }).fil).toEqual(['Tir manqué : cibles en fuite'])
   })
 })

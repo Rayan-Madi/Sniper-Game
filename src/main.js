@@ -1226,7 +1226,8 @@ function resolveBullet(arrivee) {
   // une jeep touchée), ou se perd au bout de son vol (BALLE.volMaxS). Sans silencieux, le stress du tir manqué monte, et
   // les PNJ proches du point d'impact réagissent. Une balle perdue ne fait réagir personne (spec du lot 3, §2 c : ni son
   // ni réaction), où qu'elle se perde : en M4 à 430 m, une balle passée au-dessus des PNJ du fond de la zone se perd à
-  // une trentaine de mètres d'eux. Le fil ne parle de fuite que si des PNJ fuient.
+  // une trentaine de mètres d'eux. Le fil ne parle de fuite que si des PNJ fuient : dans une mission à issues, des cibles
+  // (reactionsAuTirManque, relecture de 3b.10 : en M2, pas pendant la seconde chance des frères).
   if (role === 'decor' || role === 'rien') {
     const shotPos = closestPt
     if (role === 'decor') {

@@ -19,7 +19,8 @@ import * as THREE from 'three'
 // PNJ : de vrais NPC sur le faux modèle Mixamo (tests/shot/fakeMixamo.js, clip Crouch ajouté), ou des doublures qui
 // relèvent leurs appels (non-régression). Témoins rejoués dans le fichier (moduleModifie) : fuirAutour sans exclusion (les
 // cibles fuient dès l'impact) ; l'exclusion de la révision précédente du plan, sur apresTirManque seul (la cible d'une
-// mission à sorties sans seconde chance fuit dès l'impact). Témoin par mutation de src/npc.js (journal de la tâche) :
+// mission à sorties sans seconde chance fuit dès l'impact). Le nombre rendu au fil (relecture de 3b.10) : vu rouge sur le
+// panique.js de 3b.10 (tous les fuyards comptés), son témoin rejoué dans tests/campaign/main.m2.test.js. Témoin par mutation de src/npc.js (journal de la tâche) :
 // react qui remplace toujours la réaction en cours (reagirAutour efface la suite).
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -160,20 +161,45 @@ describe('ciblesExclues : les cibles qui ne fuient que par leur réaction', () =
   })
 
   // Une mission à sorties sans seconde chance : la cible à 3 m de l'impact ne fuit pas (elle attend sa réaction, alarm.js),
-  // le civil à 6 m fuit
+  // le civil à 6 m fuit ; le nombre rendu (le fil) ne compte que les cibles en fuite (relecture de 3b.10) : 0
   function sortiesSeules(P) {
     const { luc, proche, npcs } = scene2()
     const fuyards = P.reactionsAuTirManque(npcs, POINT, M2_SANS_SECONDE_CHANCE)
     return { luc: luc.state, proche: proche.state, fuyards }
   }
-  it('reactionsAuTirManque sur une mission à sorties sans seconde chance : la cible ne fuit pas, le civil à 6 m fuit', () => {
-    expect(sortiesSeules(PANIQUE)).toEqual({ luc: STATES.IDLE, proche: STATES.FLEE, fuyards: 1 })
+  it('reactionsAuTirManque sur une mission à sorties sans seconde chance : la cible ne fuit pas, le civil à 6 m fuit, 0 au fil', () => {
+    expect(sortiesSeules(PANIQUE)).toEqual({ luc: STATES.IDLE, proche: STATES.FLEE, fuyards: 0 })
   })
 
   it('témoin : l\'exclusion sur la seule seconde chance (révision précédente du plan), la cible fuit dès l\'impact', () => {
-    const P = moduleModifie('src/campaign/panique.js', ['const parA8 = fuiteParSorties(m) || !!m.apresTirManque',
-      'const parA8 = !!m.apresTirManque'], { fuiteParSorties })
+    const P = moduleModifie('src/campaign/panique.js', ['const ecarteSesCibles = m => fuiteParSorties(m) || !!m.apresTirManque',
+      'const ecarteSesCibles = m => !!m.apresTirManque'], { fuiteParSorties })
     expect(sortiesSeules(P).luc).toBe(STATES.FLEE)
+  })
+})
+
+// Le nombre que rend reactionsAuTirManque, dont parle le fil (missFeed, relecture de 3b.10) : dans une mission qui écarte
+// ses cibles, les seules cibles en fuite à moins de 20 m du point (celles que la mission y trouve déjà en fuite : elle ne
+// les fait pas fuir), ni civils ni gardes, ni une cible morte ; sans issue, tous les fuyards (non-régression, plus bas).
+describe('reactionsAuTirManque : le nombre rendu au fil, dans une mission qui écarte ses cibles', () => {
+  // Des doublures à d m du point, dans l'état donné
+  const doublure = (role, d, state, alive = true) => ({
+    alive, state, isTarget: role === 'cible', isCivilian: role === 'civil', isGuard: role === 'garde',
+    mesh: { position: POINT.clone().add(new THREE.Vector3(d, 0, 0)) },
+    flee() { this.state = 'flee' }, react() {},
+  })
+
+  it('M2 : une cible en fuite à 5 m compte ; à 21 m, morte, ou un civil et un garde qui fuient : non', () => {
+    const npcs = [doublure('cible', 5, 'flee'), doublure('cible', 21, 'flee'), doublure('cible', 4, 'flee', false),
+      doublure('cible', 3, 'walk'), doublure('civil', 6, 'walk'), doublure('garde', 8, 'idle'), doublure('civil', 10, 'flee')]
+    expect(PANIQUE.reactionsAuTirManque(npcs, POINT, M2)).toBe(1)
+    expect(npcs.map(n => n.state), 'le civil et le garde fuient, la cible qui marche non')
+      .toEqual(['flee', 'flee', 'flee', 'walk', 'flee', 'flee', 'flee'])
+  })
+
+  it('M2, aucune cible en fuite : 0, même si trois civils et gardes fuient', () => {
+    const npcs = [doublure('cible', 3, 'walk'), doublure('civil', 6, 'walk'), doublure('garde', 8, 'idle'), doublure('civil', 10, 'flee')]
+    expect(PANIQUE.reactionsAuTirManque(npcs, POINT, M2)).toBe(0)
   })
 })
 
