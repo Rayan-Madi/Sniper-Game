@@ -171,6 +171,8 @@ initMultiplayerMenu() // mode 1v1 Sniper vs Contre-tueur (voir pvp.js)
 // MULTIJOUEUR, le pool du PvP, pendant la création de la partie (src/pvp/ attend ce pool seul au départ de la manche).
 chargerAuRepos()
 document.getElementById('btn-multiplayer').addEventListener('click', () => chargerModeles(modelesDuPvp()))
+// RETOUR du menu MULTIJOUEUR rend le menu sans passer par showMenu (src/pvp/salon.js) : son repos y est reprogrammé.
+document.getElementById('btn-mp-back').addEventListener('click', () => chargerAuRepos())
 
 // Panneau de performances : ?stats=1 (voir syncStatsPanel)
 const STATS_URL = statsRequested(location.search)

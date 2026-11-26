@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { modelesDuPvp } from '../../src/campaign/modeles.js'
+import { modelesDuPvp, modelesDeLaMission } from '../../src/campaign/modeles.js'
+import { missionFor } from '../../src/campaign/missions/index.js'
+import { MAIN_SRC, analyse, executer } from '../gfx/mainSource.js'
 
 // Départ d'une manche PvP pendant le chargement des modèles (spec du lot 1 §4.4 et §6) : la manche attend les modèles
 // derrière l'écran PRÉPARATION DU DOSSIER, sinon la foule et l'avatar seraient procéduraux (et l'avatar du
@@ -279,5 +281,51 @@ describe('messages de manche reçus pendant l\'attente des modèles', () => {
     $('mp-killfeed').textContent = ''
     for (const kind of ['phone', 'alarm', 'cling']) ws.receive({ t: 'ability', kind })
     expect($('mp-killfeed').textContent).toBe('')
+  })
+})
+
+// Menu MULTIJOUEUR ouvert puis RETOUR pendant le repos du menu (plan du lot 5, relecture de D2). RETOUR rend le menu
+// sans passer par showMenu (src/pvp/salon.js) ; le repos de main.js (chargerAuRepos, exécuté tel quel) renonce tant que
+// le menu est caché, et main.js le reprogramme au RETOUR. Vrais boutons du salon (index.html, initMultiplayerMenu) ; les
+// écoutes de main.js sur RETOUR (instructions de premier niveau qui citent btn-mp-back) posées pour ce test, puis retirées.
+describe('repos du menu et menu MULTIJOUEUR', () => {
+  it('MULTIJOUEUR ouvert pendant le repos, puis RETOUR : l\'ensemble de la mission proposée demandé au repos suivant', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const retirer = []
+    try {
+      const demandes = []
+      const m = executer(['chargerAuRepos'], {
+        afterPaint: fn => setTimeout(fn, 16),
+        requestIdleCallback: fn => setTimeout(fn, 0),
+        gamePhase: 'menu', campaignPaused: false, menuEl: $('menu'),
+        upgradeState: { currentLevel: 3, campaignDone: false },
+        chargerModeles: urls => demandes.push([...urls]),
+        modelesDeLaMission, missionFor,
+      })
+      const ecoutes = analyse(MAIN_SRC).program.body
+        .filter(n => n.type === 'ExpressionStatement' && MAIN_SRC.slice(n.start, n.end).includes("'btn-mp-back'"))
+      const doc = { getElementById: id => ({ addEventListener: (type, fn) => {
+        $(id).addEventListener(type, fn)
+        retirer.push(() => $(id).removeEventListener(type, fn))
+      } }) }
+      for (const n of ecoutes) new Function('document', 'chargerAuRepos', MAIN_SRC.slice(n.start, n.end))(doc, m.fns.chargerAuRepos)
+
+      $('menu').style.display = 'flex'
+      m.fns.chargerAuRepos()         // première image du menu
+      vi.advanceTimersByTime(300)
+      $('btn-multiplayer').click()   // le salon cache le menu
+      vi.advanceTimersByTime(2200)   // le repos est passé sur un menu caché : il a renoncé
+      expect($('menu').style.display).toBe('none')
+      expect(demandes, 'menu MULTIJOUEUR ouvert').toEqual([])
+      $('btn-mp-back').click()       // le salon rend le menu
+      expect($('menu').style.display).toBe('flex')
+      vi.advanceTimersByTime(16 + 999)
+      expect(demandes, 'première seconde après RETOUR').toEqual([])
+      vi.advanceTimersByTime(5000)
+      expect(demandes, 'après RETOUR, au repos du menu').toEqual([modelesDeLaMission(missionFor(3))])
+    } finally {
+      for (const r of retirer) r()
+      vi.useRealTimers()
+    }
   })
 })

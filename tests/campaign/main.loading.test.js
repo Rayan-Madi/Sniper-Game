@@ -303,6 +303,9 @@ function demandeFaults(source) {
   const multi = instruction(a, "getElementById('btn-multiplayer').addEventListener('click'")
   const appels = multi ? callsInNode(a, multi).map(c => a.source.slice(c.start, c.end)) : []
   if (!appels.includes('chargerModeles(modelesDuPvp())')) faults.push('MULTIJOUEUR ne demande pas le pool du PvP')
+  // RETOUR du menu MULTIJOUEUR rend le menu sans showMenu (src/pvp/salon.js) : le repos y est reprogrammé (relecture de D2).
+  const retour = instruction(a, "getElementById('btn-mp-back').addEventListener('click'")
+  if (!retour || !callsInNode(a, retour).some(c => c.callee === 'chargerAuRepos')) faults.push('repos du menu non programmé au RETOUR du menu MULTIJOUEUR')
   const dev = a.program.body.find(n => n.type === 'IfStatement' && a.source.slice(n.test.start, n.test.end) === 'import.meta.env.DEV')
   const route = dev && a.source.slice(dev.start, dev.end).match(/if \(q\.has\('memtest'\)\) \{[\s\S]*?\n {2}\}\n/)
   if (!route || !/await chargerModeles\(TOUS_LES_MODELES\)/.test(route[0])) faults.push('route ?memtest=1 sans les sept modèles')
@@ -310,7 +313,7 @@ function demandeFaults(source) {
 }
 
 describe('main.js : chargement des modèles à la demande (lot 5, D2)', () => {
-  it('aucun modèle au chargement du module ; repos du menu programmé ; MULTIJOUEUR et route memtest câblés', () => {
+  it('aucun modèle au chargement du module ; repos du menu programmé ; MULTIJOUEUR, son RETOUR et route memtest câblés', () => {
     expect(demandeFaults(SRC)).toEqual([])
   })
 })
@@ -324,7 +327,7 @@ describe('témoins de la garde du chargement à la demande', () => {
     expect(demandeFaults(next)).toContain('modèles demandés au chargement du module')
   })
 
-  it('repos du menu oublié au chargement, au retour au menu, à l\'effacement de la sauvegarde : rouge', () => {
+  it('repos du menu oublié au chargement, au retour au menu, à l\'effacement de la sauvegarde, au RETOUR du menu MULTIJOUEUR : rouge', () => {
     expect(demandeFaults(mutated(SRC.replace(/\nchargerAuRepos\(\)/, '\nvoid 0')))).toContain('repos du menu non programmé au chargement')
     const fn = a.fns.get('showMenu')
     const corps = SRC.slice(fn.start, fn.end)
@@ -332,6 +335,10 @@ describe('témoins de la garde du chargement à la demande', () => {
     const reset = instruction(a, 'resetBtn.onclick')
     const texte = SRC.slice(reset.start, reset.end)
     expect(demandeFaults(mutated(SRC.replace(texte, texte.replace('chargerAuRepos()', 'void 0'))))).toContain('repos du menu non programmé quand la sauvegarde est effacée')
+    const retour = instruction(a, "getElementById('btn-mp-back').addEventListener('click'")
+    expect(retour, 'RETOUR non câblé : témoin impossible').toBeDefined()
+    const ecoute = SRC.slice(retour.start, retour.end)
+    expect(demandeFaults(mutated(SRC.replace(ecoute, ecoute.replace('chargerAuRepos()', 'void 0'))))).toContain('repos du menu non programmé au RETOUR du menu MULTIJOUEUR')
   })
 
   it('MULTIJOUEUR sans le pool du PvP : rouge', () => {
