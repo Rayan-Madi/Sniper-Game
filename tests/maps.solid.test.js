@@ -84,6 +84,10 @@ const CAS = [
   // traverse, jusqu'à la façade et au sol
   [1, 'façade de la boucherie derrière l\'enseigne (pierre)', v(0, 3.9, -20), v(0, 0, -1), 'pierre', ['z', -23.5]],
   [1, 'sol sous l\'auvent, tiré d\'au-dessus (sol)', v(-1, 5, -22.75), v(0, -1, 0), 'sol', ['y', 0]],
+  // La potence de la lampe de la ruelle va jusqu'à la façade ouest de l'immeuble de droite (x = 11), où elle est scellée
+  // (« Rien ne flotte ») : tirée d'au-dessus, 1 cm devant la façade, elle arrête le rayon sur son dessus (relecture de
+  // 3b.9 : arrêtée en x = 10,85, elle flottait à 15 cm du mur et le rayon tombait sur le soubassement, à 1,1 m)
+  [1, 'potence de la lampe de la ruelle, contre la façade de l\'immeuble de droite (metal)', v(10.99, 6, -31), v(0, -1, 0), 'metal', ['y', 4.275]],
   // M3 port
   [2, 'conteneurs empilés à droite (metal)', v(10, 1.4, -5), v(1, 0, 0), 'metal', ['x', 18.4]],
   [2, 'conteneur rouge du cadenas (metal)', v(-10, 1.5, 2), v(-1, 0, 0), 'metal', ['x', -15.2]],

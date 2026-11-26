@@ -223,8 +223,9 @@ export function buildMapWarehouse() {
   box(0.3, 8, 18, 0x3a3434, 7, 4, -38.5)            // le mur de gauche, du dos de la boucherie au fond
   box(0.3, 8, 16, 0x3a3434, 11, 4, -39.5)           // le mur de droite, du dos de l'immeuble au fond
   box(4, 8, 0.3, 0x3a3434, 9, 4, -47.6)             // le fond, où la ruelle tourne
-  // Sa lampe de 3 cd, au bout d'une potence scellée dans le mur de droite (rien ne flotte)
-  solide(box(1.85, 0.05, 0.05, 0x2a2a2a, 9.925, 4.25, -31), 'metal')
+  // Sa lampe de 3 cd, au bout d'une potence de 2 m scellée dans la façade ouest de l'immeuble de droite (x = 11 ; le
+  // mur de droite s'arrête en z = −31,5) : rien ne flotte
+  solide(box(2, 0.05, 0.05, 0x2a2a2a, 10, 4.25, -31), 'metal')
   solide(cylinder(0.012, 0.012, 0.1, 0x2a2a2a, 9, 4.18, -31), 'metal')
   lampe(9, 4, -31, { candelas: 3, portee: 10 })
 
