@@ -30,18 +30,23 @@ export const CATEGORIES = [
   { categorie: 'bar', motif: /^src\/bar\// },
 ]
 
-// Modules qui n'ont rien à faire au démarrage (spec §3.1 ; §3.6 ligne 8 pour la kill-cam du lot 4) : propres à une
-// mission, au PvP, aux cinématiques, à l'enquête, au bar, à la kill-cam ou aux modèles. Motif sur le chemin du module
-// depuis la racine mesurée, « / » partout, requête comprise (src/briefing/kit.css?raw) ; « * » ne passe pas un « / ».
+// Modules qui n'ont rien à faire au démarrage (spec §3.1 ; §3.6 ligne 8 pour la kill-cam du lot 4, ligne 6 pour le
+// panneau de performances) : propres à une mission, au PvP, aux cinématiques, à l'enquête, au bar, à la kill-cam, aux
+// modèles ou au panneau. Motif sur le chemin du module depuis la racine mesurée, « / » partout, requête comprise
+// (src/briefing/kit.css?raw) ; « * » ne passe pas un « / ». src/prologue/ laisse stop.js : la fin de l'enquête vue du jeu
+// (plan du lot 3a, A3), qui rend son profil à la caméra même quand le module de l'enquête n'est jamais arrivé ; elle
+// sert le jeu, pas l'enquête (plan du lot 5, tâche J2, écart 1). src/gfx/stats.js : le panneau seul, ses calculs purs
+// (src/gfx/statsCalcul.js) restent au démarrage, lus par la résolution dynamique (src/gfx/quality.js).
 export const INTERDITS_VISES = [
   { nom: 'src/pvp*', motif: /^src\/pvp[^/]*$/ },
   { nom: 'src/pvp/', motif: /^src\/pvp\// },
   { nom: 'src/briefing/', motif: /^src\/briefing\// },
-  { nom: 'src/prologue/', motif: /^src\/prologue\// },
+  { nom: 'src/prologue/', motif: /^src\/prologue\/(?!stop\.js$)/ },
   { nom: 'src/bar/', motif: /^src\/bar\// },
   { nom: 'src/maps/m[1-6]', motif: /^src\/maps\/m[1-6]/ },
   { nom: 'src/campaign/missions/m[1-6]', motif: /^src\/campaign\/missions\/m[1-6]/ },
   { nom: 'src/killcam/', motif: /^src\/killcam\// },
+  { nom: 'src/gfx/stats.js', motif: /^src\/gfx\/stats\.js$/ },
   { nom: 'three/examples/jsm/loaders/GLTFLoader', motif: /three\/examples\/jsm\/loaders\/GLTFLoader/ },
   { nom: 'SkeletonUtils', motif: /SkeletonUtils/ },
   { nom: 'BufferGeometryUtils', motif: /BufferGeometryUtils/ },
@@ -52,4 +57,7 @@ export const INTERDITS_VISES = [
 // Modules de INTERDITS_VISES déjà sortis du démarrage (vide au départ du lot 5, tâche E0). G2 : le chargeur des modèles
 // (GLTFLoader, et BufferGeometryUtils qu'il importe), SkeletonUtils et le décodeur meshopt, importés à la demande par
 // src/gfx/gltf.js. J1 : « ?raw », les feuilles des cinématiques et de l'enquête importées en ?inline (minifiées au build).
-export const INTERDITS_AU_DEMARRAGE = ['three/examples/jsm/loaders/GLTFLoader', 'SkeletonUtils', 'BufferGeometryUtils', 'meshopt_decoder', '?raw']
+// J2 : le kit des cinématiques et ses scènes, importés par main.js à la première cinématique ; l'enquête (déjà à la
+// demande, sa fin vue du jeu exceptée) ; le panneau de performances, importé une fois demandé.
+export const INTERDITS_AU_DEMARRAGE = ['three/examples/jsm/loaders/GLTFLoader', 'SkeletonUtils', 'BufferGeometryUtils', 'meshopt_decoder', '?raw',
+  'src/briefing/', 'src/prologue/', 'src/gfx/stats.js']

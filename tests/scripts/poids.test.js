@@ -108,9 +108,9 @@ describe('scripts/budgets.mjs', () => {
     expect(BUDGETS.briefing).toBe(SEUIL)
   })
 
-  it('modules interdits visés : la liste de la spec (§3.1), plus la kill-cam du lot 4 (§3.6, ligne 8)', () => {
+  it('modules interdits visés : la liste de la spec (§3.1), plus la kill-cam du lot 4 (§3.6, ligne 8) et le panneau de performances (§3.6, ligne 6)', () => {
     expect(INTERDITS_VISES.map(i => i.nom)).toEqual(['src/pvp*', 'src/pvp/', 'src/briefing/', 'src/prologue/', 'src/bar/',
-      'src/maps/m[1-6]', 'src/campaign/missions/m[1-6]', 'src/killcam/', 'three/examples/jsm/loaders/GLTFLoader',
+      'src/maps/m[1-6]', 'src/campaign/missions/m[1-6]', 'src/killcam/', 'src/gfx/stats.js', 'three/examples/jsm/loaders/GLTFLoader',
       'SkeletonUtils', 'BufferGeometryUtils', 'meshopt_decoder', '?raw'])
   })
 
@@ -121,11 +121,16 @@ describe('scripts/budgets.mjs', () => {
       'src/pvp*': [['src/pvp.js', 'src/pvpMap.js', 'src/pvpIntro.js', 'src/pvpMath.js'], ['src/pvp/menu.js', 'src/campaign/pvp.js', 'src/npc.js']],
       'src/pvp/': [['src/pvp/menu.js', 'src/pvp/arene/sol.js'], ['src/pvp.js', 'src/pvpMap.js']],
       'src/briefing/': [['src/briefing/kit.js', 'src/briefing/kit.css?raw', 'src/briefing/scenes/m1.js'], ['src/briefingX.js', 'tests/briefing/kit.js']],
-      'src/prologue/': [['src/prologue/ambience.js', 'src/prologue/enquete.css?raw'], ['src/prologues.js', 'src/sons/pluie.js']],
+      // stop.js : la fin de l'enquête vue du jeu (plan du lot 3a, A3), qui rend le profil de caméra même quand le module
+      // de l'enquête n'est jamais arrivé ; elle reste au démarrage (plan du lot 5, tâche J2)
+      'src/prologue/': [['src/prologue/ambience.js', 'src/prologue/enquete.css?raw', 'src/prologue/investigation.js', 'src/prologue/stop.json'],
+        ['src/prologues.js', 'src/sons/pluie.js', 'src/prologue/stop.js']],
       'src/bar/': [['src/bar/index.js'], ['src/barre.js', 'src/campaign/bar.js']],
       'src/maps/m[1-6]': [['src/maps/m1-rue.js', 'src/maps/m6-fete.js'], ['src/maps/menu.js', 'src/maps/prims.js', 'src/maps/index.js', 'src/maps/m7.js', 'src/maps.js']],
       'src/campaign/missions/m[1-6]': [['src/campaign/missions/m1.js', 'src/campaign/missions/m6.js'], ['src/campaign/missions/index.js', 'src/campaign/modeles.js']],
       'src/killcam/': [['src/killcam/index.js'], ['src/killcamera.js', 'src/briefing/scenes/killcam.js']],
+      // le panneau seul : ses calculs purs (src/gfx/statsCalcul.js) restent au démarrage, lus par la résolution dynamique
+      'src/gfx/stats.js': [['src/gfx/stats.js'], ['src/gfx/statsCalcul.js', 'src/gfx/quality.js', 'src/stats.js', 'tests/gfx/stats.js']],
       'three/examples/jsm/loaders/GLTFLoader': [['node_modules/three/examples/jsm/loaders/GLTFLoader.js', '../node_modules/three/examples/jsm/loaders/GLTFLoader.js'],
         ['node_modules/three/build/three.module.js', 'node_modules/three/examples/jsm/loaders/OBJLoader.js']],
       'SkeletonUtils': [['node_modules/three/examples/jsm/utils/SkeletonUtils.js'], ['node_modules/three/examples/jsm/utils/BufferGeometryUtils.js']],

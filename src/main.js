@@ -11,7 +11,6 @@ import { settings, loadSettings, saveSettings, applySettings, sensMultiplier, in
 import { chargerModeles, TOUS_LES_MODELES, charactersReady, charactersProgress, charactersSettled, modelResources, loadedModel } from './characters.js'
 import { modelesDeLaMission, modelesDuPvp } from './campaign/modeles.js'
 import { initMultiplayerMenu, buildRoundScene, releaseRoundScene } from './pvp/index.js'
-import { playCinematic } from './briefing/index.js'
 import { aimAngles, stepStress, clampPitch, bornesDuZoom, zoomApresCran } from './aim.js'
 import { STRESS, APNEE, SILLAGE, BALLE, TELEMETRE, FUITE, OCCLUSION } from './shot/tuning.js'
 import { createRecoil } from './shot/recoil.js'
@@ -34,7 +33,7 @@ import { stepConvoy, releaseConvoy, abscisseConvoi, supportDuTir } from './campa
 import { buildMoralLock, releaseMoralLock } from './campaign/lock.js'
 import { afficherFiche, barrerCible } from './campaign/fiche.js'
 import { journalNote, JOURNAL_PAPER } from './campaign/journal.js'
-import { createStatsPanel, statsRequested } from './gfx/stats.js'
+import { statsRequested } from './gfx/statsCalcul.js'   // le panneau (gfx/stats.js) se charge une fois demandé : syncStatsPanel
 import { PRESETS, presetFor, createResolutionController, npcCastsShadow } from './gfx/quality.js'
 import { onPixelRatioChange } from './gfx/pixelRatio.js'
 import { applyCameraProfile } from './gfx/cameraProfile.js'
@@ -176,7 +175,7 @@ document.getElementById('btn-mp-back').addEventListener('click', () => chargerAu
 
 // Panneau de performances : ?stats=1 (voir syncStatsPanel)
 const STATS_URL = statsRequested(location.search)
-const statsPanel = createStatsPanel({ renderer })
+let statsPanel = null, statsDemande = false   // créé à l'arrivée de son module, demandé une seule fois
 
 // Libellé du bouton selon la progression sauvegardée
 function refreshMenuButtons() {
@@ -407,8 +406,31 @@ function closeSettings() {
 // ─── Flow ──────────────────────────────────────────────────────────
 // playCinematic ne doit jamais bloquer la partie : si la scène ne se charge pas, on enchaîne quand même.
 // Toute cinématique passe par ici : elle suit les effets atténués du moment (réglage, ou système en Auto).
+// Le kit et ses scènes (src/briefing/) arrivent à la première cinématique (spec du lot 5 §3.6, ligne 5 ; plan du lot 5,
+// tâche J2) ; un kit qui ne se charge pas ne bloque pas plus la partie qu'une scène. Le kit là, la cinématique part dans
+// l'appel, comme avant. Sinon, le fond noir de sa feuille est posé dans l'appel (fondNoir), puis rendu au kit à son
+// arrivée : l'image du jeu ne se voit pas plus qu'avant, et la mission montée pendant son briefing (launchLevel,
+// afterPaint) l'est toujours sur un écran noir.
+let kitCinematiques = null   // src/briefing/index.js, une fois arrivé
+let kitEnRoute = null        // sa promesse ; oubliée s'il échoue, pour que la cinématique suivante le redemande
+function chargerCinematiques() {
+  if (!kitEnRoute) kitEnRoute = import('./briefing/index.js').then(m => (kitCinematiques = m), err => { kitEnRoute = null; throw err })
+  return kitEnRoute
+}
 function cinematic(id, opts) {
-  playCinematic(id, { ...opts, reducedMotion: effectsReduced() }).catch(err => { console.error('[cinématique]', err); opts.onDone() })
+  const jouer = ({ playCinematic }) => playCinematic(id, { ...opts, reducedMotion: effectsReduced() })
+    .catch(err => { console.error('[cinématique]', err); opts.onDone() })
+  if (kitCinematiques) { jouer(kitCinematiques); return }
+  const root = document.getElementById('briefing-root')
+  fondNoir(root, true)
+  chargerCinematiques().then(m => { fondNoir(root, false); jouer(m) },
+    err => { fondNoir(root, false); console.error('[cinématique]', err); opts.onDone() })
+}
+// Le fond que la feuille du kit donne à #briefing-root (src/briefing/kit.css), posé à la main le temps que le kit arrive ;
+// retiré (conteneur caché, sans style à la main) juste avant que playCinematic ne le montre avec cette feuille.
+function fondNoir(root, pose) {
+  if (pose) { root.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:400;background:#000;cursor:pointer'; root.hidden = false }
+  else if (root.style.cssText) { root.style.cssText = ''; root.hidden = true }
 }
 
 function cinematicAudio() {
@@ -1670,10 +1692,18 @@ function feedResolution(frameMs, t) {
 
 // Panneau de performances (?stats=1 ou réglage « Afficher les performances ») : toutes les phases, PvP compris (sa
 // boucle rend, celle-ci mesure), sauf l'enquête, qui affiche son propre compteur au même endroit. Il relève la
-// dernière image rendue.
+// dernière image rendue. Son module n'est chargé qu'une fois le panneau demandé (spec du lot 5 §3.6, ligne 6 ; plan du
+// lot 5, tâche J2), rien n'est affiché avant son arrivée ; en échec, le jeu continue sans panneau, sans nouvel essai.
 let lastFrameAt = performance.now()
 function syncStatsPanel(frameMs) {
   const wanted = (STATS_URL || settings.showStats) && gamePhase !== 'investigation'
+  if (!statsPanel) {
+    if (wanted && !statsDemande) {
+      statsDemande = true
+      import('./gfx/stats.js').then(m => { statsPanel = m.createStatsPanel({ renderer }) }, err => console.error('[performances]', err))
+    }
+    return
+  }
   if (wanted && !statsPanel.visible) statsPanel.show()
   else if (!wanted && statsPanel.visible) statsPanel.hide()
   statsPanel.update(frameMs)
