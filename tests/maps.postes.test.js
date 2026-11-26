@@ -21,6 +21,17 @@ import * as THREE from 'three'
 // pour 31 annoncés.
 // Témoin : la carte et la mission d'avant la tâche (l'œil à 8 m au-dessus de la route, sans regard, des voitures dans la
 // zone, un kiosque, 18 arbres tirés au hasard, six lampadaires de 1,2 cd), vues rouges (journal de la tâche).
+//
+// M2 (tâche 3b.9) : la place de nuit vue du toit de 18 m. L'œil en (0 ; 19,35 ; 22,15), 0,35 m au-dessus du muret ;
+// l'encaissement devant la boucherie, où Luc et Marc se tiennent (x de −3 à −1, z de −20,5 à −18,5), se voit des genoux à
+// la tête ; le regard, son milieu à hauteur de poitrine, à 45,48 m en oblique pour 42 annoncés (41,70 à l'horizontale),
+// sous la lumière chaude de la vitrine. Pour la paire des frères (3b.10, règle « Lignes droites ») : où que Luc soit dans
+// l'encaissement et quel que soit son cap, les places de Marc à 1,2 m de lui sont libres, le rattrapage de Marc en ligne
+// droite ne rencontre aucun obstacle, et la ligne droite de chacun vers l'embouchure de la ruelle (9 ; −22,92) passe
+// devant l'étal et la boucherie.
+// Témoins : la carte et la mission d'avant la tâche (l'œil dans la dalle et le muret, 31,5 m pour 42, lampadaires de
+// 1,2 cd, ni encaissement ni ruelle), vues rouges ; la boucherie et l'étal au premier jet du plan (un mètre plus près de
+// la place), rejoués plus bas sur les obstacles de la vraie carte avancés d'un mètre.
 
 // Les cartes posent leurs objets dans la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../src/scene.js', async () => {
@@ -59,6 +70,15 @@ const POSTES = [
     // lignes) et ses deux caps (le long de l'allée), chaque place de son suiveur (pointDuSuiveur, le décalage de la
     // mission et son symétrique devant lui)
     garde: { grille: [[-1.6, 8.4, 0.25], [-1.1, -1.0, -0.9]], caps: [Math.PI / 2, -Math.PI / 2] },
+  },
+  {
+    numero: 2,
+    // L'encaissement devant la boucherie (x de −3 à −1, z de −20,5 à −18,5 par 0,5 m), des genoux à la tête
+    lignes: grille([-3, -1, 0.5], [-20.5, -20, -19.5, -19, -18.5], [0.5, 1.0, 1.5, 1.8]),
+    lampe: { point: [-2, 1.2, -19.5], min: 1.0 },
+    // La paire des frères (tâche 3b.10) : Luc sur la grille de l'encaissement (pas de 0,25 m), à 24 caps (tous les 15°) ;
+    // Marc à 1,2 m de lui, à sa droite ou à sa gauche ; l'embouchure de la ruelle, la sortie de la carte
+    paire: { zone: 'encaissement', pas: 0.25, caps: 24, decalage: 1.2, sortie: 'ruelle' },
   },
 ]
 
@@ -151,7 +171,46 @@ describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe }) => {
     expect(suivi?.routine, 'un garde de la mission suit sa cible').toBeTruthy()
     for (const c of lesCartes) expect(placesDuGarde(numero, suivi.routine.decalage, c.obstacles), `graine ${c.graine}`).toEqual([])
   })
+
+  // La paire des frères de M2 (3b.10 : le suiveur à 1,2 m, la fuite vers la ruelle en ligne droite)
+  const paire = POSTES.find(p => p.numero === numero).paire
+  it.runIf(!!paire)('les places du frère qui suit l\'autre sont libres, où qu\'il soit dans l\'encaissement et quel que soit son cap', () => {
+    for (const c of lesCartes) expect(defautsDeLaPaire(paire, c.info.ancres, c.obstacles).places, `graine ${c.graine}`).toEqual([])
+  })
+  it.runIf(!!paire)('aucun obstacle n\'entre dans l\'encaissement élargi de la distance du suiveur : il rattrape l\'autre en ligne droite', () => {
+    for (const c of lesCartes) expect(defautsDeLaPaire(paire, c.info.ancres, c.obstacles).rattrapage, `graine ${c.graine}`).toEqual([])
+  })
+  it.runIf(!!paire)('de chaque point de l\'encaissement et de chaque place du suiveur, la ligne droite vers la sortie est libre', () => {
+    for (const c of lesCartes) expect(defautsDeLaPaire(paire, c.info.ancres, c.obstacles).chemins, `graine ${c.graine}`).toEqual([])
+  })
 })
+
+// Les défauts de la paire d'une carte (paire : l'entrée de POSTES ; ancres : celles de la carte ; obstacles : les siens).
+// places : les places du suiveur (pointDuSuiveur, à ±decalage à droite) dans un obstacle élargi de 0,35 m, le meneur sur
+// la grille de sa zone (bords compris) à chacun des caps ; rattrapage : les obstacles élargis de 0,35 m qui recoupent sa
+// zone élargie de decalage (le suiveur, toujours à decalage de son meneur, ne sort pas de ce rectangle : s'il est libre,
+// tout rattrapage en ligne droite l'est) ; chemins : les segments de chaque point de la grille et de chaque place du
+// suiveur à la sortie, coupés par un obstacle élargi (cheminsLibres).
+function defautsDeLaPaire({ zone, pas, caps, decalage, sortie }, ancres, obstacles) {
+  const z = ancres.zones[zone], s = ancres.sorties[sortie]
+  const points = [], places = []
+  for (let x = z.minX; x <= z.maxX + 1e-9; x += pas) for (let zz = z.minZ; zz <= z.maxZ + 1e-9; zz += pas) {
+    const p = { x: Math.round(x * 100) / 100, z: Math.round(zz * 100) / 100 }
+    points.push({ nom: `meneur en (${p.x} ; ${p.z})`, ...p })
+    for (let k = 0; k < caps; k++) {
+      const cap = k * 2 * Math.PI / caps
+      for (const cote of [1, -1]) {
+        const q = pointDuSuiveur({ ...p, cap }, [cote * decalage, 0])
+        places.push({ nom: `suiveur du meneur en (${p.x} ; ${p.z}), cap ${Math.round(cap * 180 / Math.PI)}°, ${cote > 0 ? 'à droite' : 'à gauche'}`, x: q.x, z: q.z })
+      }
+    }
+  }
+  const r = { minX: z.minX - decalage, maxX: z.maxX + decalage, minZ: z.minZ - decalage, maxZ: z.maxZ + decalage }
+  const rattrapage = obstacles.filter(o => o.minX - 0.35 < r.maxX && o.maxX + 0.35 > r.minX && o.minZ - 0.35 < r.maxZ && o.maxZ + 0.35 > r.minZ)
+    .map(o => `obstacle (${o.minX.toFixed(2)} ; ${o.minZ.toFixed(2)}) à (${o.maxX.toFixed(2)} ; ${o.maxZ.toFixed(2)}) dans la zone élargie`)
+  const chemins = cheminsLibres([...points, ...places].map(p => ({ nom: p.nom, de: [p.x, p.z], vers: [s.x, s.z] })), obstacles)
+  return { places: apparitionsLibres(places, obstacles), rattrapage, chemins }
+}
 
 // Les défauts des places du garde qui suit une cible (decalage : [à sa droite, devant elle], m) : la cible sur la grille
 // de l'entrée, à chacun de ses caps ; les places du décalage et de son symétrique (placeLaPlusProche, src/campaign/
@@ -193,6 +252,49 @@ describe('M1 : le poste chiffré', () => {
     const oeil = new THREE.Vector3(...lieux.oeil)
     const muret = solidMeshes().map(s => new THREE.Box3().setFromObject(s).distanceToPoint(oeil)).sort((a, b) => a - b)[0]
     expect(muret).toBeCloseTo(0.47, 2)
+    clearMap()
+  })
+})
+
+// Témoin de la paire de M2 (plan du sous-lot, écart 14) : la boucherie et son étal au premier jet du plan, un mètre plus
+// près de la place (façade en z = −22,5, étal de z = −22,2 à −21,4), l'embouchure de la ruelle avec eux. Les obstacles
+// de la vraie carte qui sont devant la place (entre x = −7,2 et 7,2, en deçà de z = −22,3 : le corps de la boucherie et
+// l'étal) sont avancés d'un mètre : les places de Marc tombent dans l'étal et l'étal entre dans le rectangle du
+// rattrapage, relevés.
+describe('M2 : témoin de la boucherie au premier jet', () => {
+  it('la boucherie et l\'étal un mètre plus près : places de Marc dans l\'étal et rattrapage coupé, relevés', () => {
+    const info = withSeed(1000, MAP_BUILDERS[1])
+    const avance = o => (o.minX >= -7.2 && o.maxX <= 7.2 && o.maxZ <= -22.3 && o.minZ >= -30 ? { ...o, minZ: o.minZ + 1, maxZ: o.maxZ + 1 } : o)
+    const vrais = getObstacles().slice()
+    const obstacles = vrais.map(avance)
+    const ruelle = info.ancres.sorties.ruelle
+    const ancres = { ...info.ancres, sorties: { ruelle: { x: ruelle.x, z: ruelle.z + 1 } } }
+    clearMap()
+    expect(obstacles.filter((o, i) => o !== vrais[i]).length, 'obstacles avancés').toBeGreaterThan(0)
+    // Sur la vraie carte, rien à relever : le témoin ne rougit que par l'avance
+    expect(defautsDeLaPaire(POSTES.find(p => p.numero === 2).paire, info.ancres, vrais)).toEqual({ places: [], rattrapage: [], chemins: [] })
+    const d = defautsDeLaPaire(POSTES.find(p => p.numero === 2).paire, ancres, obstacles)
+    expect(d.places.length, 'places de Marc dans l\'étal').toBeGreaterThan(0)
+    expect(d.rattrapage.length, 'l\'étal dans le rectangle du rattrapage').toBeGreaterThan(0)
+  })
+})
+
+// Le poste de M2, chiffré : l'œil à 45,48 m du regard (41,70 à l'horizontale, 42 annoncés : +8,3 %), une plongée de
+// 23,5° ; le muret à 0,35 m sous l'œil ; l'embouchure de la ruelle 0,58 m devant le plan des façades (z = −23,5).
+describe('M2 : le poste chiffré', () => {
+  it('l\'œil à 45,48 m du regard, 41,70 à l\'horizontale, 23,5° de plongée ; le muret à 0,35 m ; l\'embouchure en (9 ; −22,92)', () => {
+    const info = withSeed(1000, MAP_BUILDERS[1])
+    const lieux = resoudreAncres(missionFor(2), info.ancres)
+    expect(lieux.regard, 'le poste regarde un point').toBeTruthy()
+    const [dx, dy, dz] = lieux.oeil.map((v, i) => v - lieux.regard[i])
+    expect(Math.hypot(dx, dy, dz)).toBeCloseTo(45.48, 2)
+    expect(Math.hypot(dx, dz)).toBeCloseTo(41.70, 2)
+    expect(Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI).toBeCloseTo(23.5, 1)
+    expect(ecartALAnnonce(lieux.oeil, lieux.regard, 42)).toBeCloseTo(0.083, 3)
+    const oeil = new THREE.Vector3(...lieux.oeil)
+    const plusProche = solidMeshes().map(s => new THREE.Box3().setFromObject(s).distanceToPoint(oeil)).sort((a, b) => a - b)[0]
+    expect(plusProche).toBeCloseTo(0.35, 2)
+    expect(info.ancres.sorties.ruelle).toEqual({ x: 9, z: -22.92 })
     clearMap()
   })
 })

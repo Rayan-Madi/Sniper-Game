@@ -68,12 +68,22 @@ const CAS = [
   // d'au-dessus de la rue, 1,6 m devant la façade du poste
   [0, 'chaussée (sol), tirée d\'au-dessus de la rue', v(10, 14.2, 24), v(3 - 10, 0 - 14.2, 12 - 24), 'sol', ['y', 0.01]],
   [0, 'sol du marché, tiré de l\'œil par-dessus le muret', v(10, 14.2, 26.1), v(3 - 10, 0 - 14.2, 4 - 26.1), 'sol', ['y', 0]],
-  // M2 place
+  // M2 place (réécrite au sous-lot 3b, tâche 3b.9 : le toit de 18 m, la boucherie, la ruelle ; les cinq premiers cas
+  // sont ceux d'avant, toujours vrais)
   [1, 'immeuble de la place (pierre)', v(0, 6, 0.5), v(-1, 0, 0), 'pierre', ['x', -17]],
   [1, 'voiture garée (metal)', v(-15, 0.6, 10), v(0, 0, 1), 'metal', ['z', 15.8]],
   [1, 'banc (bois)', v(5, 0.2, 0), v(1, 0, 0), 'bois', ['x', 9.1]],
   [1, 'vasque de la fontaine (pierre)', v(0, 0.4, 8), v(0, 0, -1), 'pierre', null],
   [1, 'dalles de la place (sol)', v(0, 10, 0), v(-7, -10, -7), 'sol', ['y', 0]],
+  [1, 'muret du poste (pierre), tiré de la place sous l\'œil', v(0, 18.5, 10), v(0, 0, 1), 'pierre', ['z', 22.0]],
+  // Son dessus, à 1 m au-dessus du toit de 18 m, 0,35 m sous l'œil (le rayon d'au-dessus de la place le distingue du mur
+  // de l'immeuble d'avant, de 22 m, au même z)
+  [1, 'dessus du muret du poste, sous l\'œil (pierre)', v(0, 25, 22.15), v(0, -1, 0), 'pierre', ['y', 19.0]],
+  [1, 'étal bâché devant la boucherie (bois)', v(-3.2, 0.5, -20), v(0, 0, -1), 'bois', ['z', -22.4]],
+  // L'enseigne (y de 3,5 à 4,3) et l'auvent rayé (y de 3,05 à 3,15) sont de la toile et du panneau peint : la balle les
+  // traverse, jusqu'à la façade et au sol
+  [1, 'façade de la boucherie derrière l\'enseigne (pierre)', v(0, 3.9, -20), v(0, 0, -1), 'pierre', ['z', -23.5]],
+  [1, 'sol sous l\'auvent, tiré d\'au-dessus (sol)', v(-1, 5, -22.75), v(0, -1, 0), 'sol', ['y', 0]],
   // M3 port
   [2, 'conteneurs empilés à droite (metal)', v(10, 1.4, -5), v(1, 0, 0), 'metal', ['x', 18.4]],
   [2, 'conteneur rouge du cadenas (metal)', v(-10, 1.5, 2), v(-1, 0, 0), 'metal', ['x', -15.2]],

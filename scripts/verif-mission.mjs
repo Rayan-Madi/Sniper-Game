@@ -421,12 +421,12 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
-  // Tir à la tête au repos (spec du lot 2, §4 et §5) : la tête est détectée sur l'os, en plongée (M2, du toit, à une
-  // trentaine de mètres) comme sur une cible assise (M6, le commanditaire sur son canapé). Lunette ouverte, souffle
-  // retenu, visée au milieu du crâne (__aimAt, zone 'tete'), sur une cible immobile : en M2, elle est posée à découvert
-  // sur la place, entre la fontaine et les bancs (__placer), car une cible qui marche peut changer de pas pendant le vol
-  // de la balle et le tir mené passer à côté de la tête (vu une fois sur une vingtaine ; les tirs sur des cibles qui
-  // marchent sont mesurés par le scénario difficulte). Avant le lot 2, la tête était « tout ce qui dépasse 1,45 m »
+  // Tir à la tête au repos (spec du lot 2, §4 et §5) : la tête est détectée sur l'os, en plongée (M2, du toit de 18 m,
+  // à 33 m : sous-lot 3b du lot 3, tâche 3b.9) comme sur une cible assise (M6, le commanditaire sur son canapé). Lunette
+  // ouverte, souffle retenu, visée au milieu du crâne (__aimAt, zone 'tete'), sur une cible immobile : en M2, elle est
+  // posée à découvert en (5 ; −5), entre la fontaine et les bancs, à mi-chemin du poste et de la boucherie (__placer),
+  // car une cible qui marche peut changer de pas pendant le vol de la balle et le tir mené passer à côté de la tête (vu
+  // une fois sur une vingtaine ; les tirs sur des cibles qui marchent sont mesurés par le scénario difficulte). Avant le lot 2, la tête était « tout ce qui dépasse 1,45 m »
   // au-dessus des pieds, sur une boîte de 0,8 × 2 × 0,8 m : la tête d'une cible assise n'y était jamais. En M2, la
   // cible est visée debout, puis accroupie (__placer, état 'react' : la pose Crouch d'un PNJ qui se baisse après un
   // tir proche), le milieu de son crâne de 0,87 à 0,96 m au-dessus des pieds selon le modèle : debout, toute sa tête
@@ -521,8 +521,9 @@ const SCENARIOS = {
   },
 
   // Surveillance de la difficulté (spec du lot 2, §6 ; plan, tâche T8) : rapport sans seuil, le scénario ne rougit que
-  // si la mesure elle-même échoue. En M2, à une trentaine de mètres en plongée, la mission relancée avant chaque essai,
-  // souffle relâché (apnée en moins : le tremblement entier) :
+  // si la mesure elle-même échoue. En M2, à 45 m en plongée (les frères dans l'encaissement, devant la boucherie, depuis
+  // la tâche 3b.9 du lot 3 ; une trentaine de mètres avant), la mission relancée avant chaque essai, souffle relâché
+  // (apnée en moins : le tremblement entier) :
   // - au repos (stress proche de 0), visée au crâne d'une cible qui marche, menée : la touche doit rester quasi certaine ;
   // - sous le stress (lunette tenue jusqu'au stress plein, 14 s), même visée : elle doit devenir incertaine (§3.6 : à
   //   stress 1, environ 45 % à la tête) ;

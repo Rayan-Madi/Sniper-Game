@@ -12,7 +12,7 @@ import { scene } from '../src/scene.js'
 import { MAP_BUILDERS, solidMeshes } from '../src/maps/index.js'
 import { NPC } from '../src/npc.js'
 
-const NAMES = ['M1 marché', 'M2 parking', 'M3 port', 'M4 base', 'M5 convoi', 'M6 fête']
+const NAMES = ['M1 marché', 'M2 place', 'M3 port', 'M4 base', 'M5 convoi', 'M6 fête']
 
 // Le sol est une grande surface horizontale tournée vers le haut : plus de 8 m de côté dans les deux sens (pas une
 // flaque, un passage piéton, une ligne de marquage ni une fontaine). Un sol de zone d'apparition est sous 3 m :

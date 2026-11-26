@@ -604,7 +604,7 @@ describe('nombreDeCivils', () => {
 const BRUMES_D_AVANT_A3 = [
   [0x87a0b0, 50, 140], [0x0a0a18, 40, 100], [0x0a1520, 35, 95], [0x9ab0c0, 70, 160], [0xb0a088, 80, 180], [0x0a0a14, 60, 130],
 ]
-const REFAITES_3B = [1]
+const REFAITES_3B = [1, 2]
 const D_AUJOURDHUI = MISSIONS.filter(m => !REFAITES_3B.includes(m.numero))
 describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas encore refaites)', () => {
   it('profil : la brume que posait sa carte ; plans de la caméra, soleil et cadre d\'ombre d\'avant la tâche A3', () => {
@@ -654,6 +654,13 @@ describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas en
 // M1 (tâche 3b.8) : Markov à l'appel dans l'allée, son garde du corps qui le suit à 1,8 m (derrière ou devant lui), Anton
 // qui dit « Il décroche. » au premier appel, la mention UNE BALLE au rapport, « IL TÉLÉPHONE » dans la fiche. Témoin : le
 // m1.js de 3b.7 (Markov et son garde au hasard dans le marché, ni radio ni rapport), vu rouge.
+// M2 (tâche 3b.9) : « La place », de nuit (23 h), vue du toit de 18 m. Le poste regarde le milieu de l'encaissement, devant
+// la boucherie, à hauteur de poitrine ; la brume de nuit de 55 à 140 m (10 % à 45 m avant la tâche : 0 désormais) ; la
+// lune derrière le tireur, à sa gauche, visée vers l'encaissement ; zoom et réglage inchangés (×4 au départ, de ×3 à ×6 ;
+// 42 m) ; sans marqueur. Luc et Marc dans l'encaissement, chacun de son côté (la paire arrive en 3b.10), les deux gardes
+// de part et d'autre, côté poste, les civils sur la place ; la ruelle, sortie de la carte que la mission citera en 3b.10.
+// Témoin : le m2.js d'avant la tâche (« Niveau 2 : Parking », le regard au centre de la place, la brume de 40 à 100 m, le
+// soleil d'initScene, tous les PNJ au hasard sur la place), vu rouge.
 describe('valeurs du sous-lot 3b', () => {
   it('M1 : poste, profil de nuit, zoom, réglage, marqueur, et le ciel de la carte à la couleur de la brume', () => {
     const m = missionFor(1)
@@ -691,5 +698,44 @@ describe('valeurs du sous-lot 3b', () => {
       marche: { minX: -9, maxX: 9, minZ: -5, maxZ: 4 }, allee: { minX: -1.6, maxX: 8.4, minZ: -1.1, maxZ: -0.9 },
     })
     expect(cartes[0].info.ancres.points).toEqual({ appel: [2, 0, -1] })
+  })
+
+  it('M2 : « La place », poste, profil de nuit, zoom, réglage, sans marqueur, et le ciel de la carte à la couleur de la brume', () => {
+    const m = missionFor(2)
+    expect(m.nom).toBe('Niveau 2 : La place')
+    expect(m.poste).toEqual({ oeil: 'oeil', regard: 'regard' })
+    expect(m.profil).toEqual({
+      near: 0.1, far: 200,
+      brume: { type: 'lin', couleur: 0x0a0a18, debut: 55, fin: 140 },
+      soleil: { pos: [-10, 45, 60], cible: [-2, 0, -19.5] },
+      cadreOmbre: 60,
+    })
+    expect(m.zoom).toEqual({ depart: 4, min: 3, max: 6 })
+    expect([m.zero, m.marqueurs]).toEqual([42, false])
+    expect(cartes[1].fond?.getHex(), 'le ciel de la carte de M2').toBe(0x0a0a18)
+    // La ruelle et la réaction des frères arrivent en 3b.10 : d'ici là, le cône décide, comme avant
+    expect([m.sorties, m.abris, m.fenetres, m.reaction, m.fin]).toEqual([[], [], [], null, { calmeS: 0 }])
+  })
+
+  // Les frères dans l'encaissement, devant la boucherie, chacun de son côté (la paire arrive en 3b.10) ; les gardes de
+  // part et d'autre, côté poste (rapport M2 : « postes fixes vers (−7 ; −14) et (5 ; −14) ») ; les civils sur la place,
+  // jusqu'à 2,5 m de l'encaissement. Les visages et le polo de Marc sont ceux d'A6 ; la ruelle, à l'embouchure 0,58 m
+  // devant les façades, est une sortie de la carte, citée par la mission en 3b.10.
+  it('M2 : Luc et Marc dans l\'encaissement, les gardes de part et d\'autre, les civils sur la place, la ruelle', () => {
+    const { casting } = missionFor(2)
+    expect(casting.cibles).toEqual([
+      { modele: 'gangster_man_02', femme: false, prenom: 'Luc', zone: 'encaissement' },
+      { modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0xd9c19a }, femme: false, prenom: 'Marc', zone: 'encaissement' },
+    ])
+    expect(casting.gardes).toEqual({ nombre: 2, entrees: [{ zone: 'gardeOuest' }, { zone: 'gardeEst' }] })
+    expect(casting.civils).toEqual({ nombre: [3, 5], zone: 'place', exclure: ['gangster_man_02'] })
+    expect(cartes[1].info.ancres.zone).toEqual({ minX: -14, maxX: 14, minZ: -21, maxZ: 14 })
+    expect(cartes[1].info.ancres.zones).toEqual({
+      place: { minX: -14, maxX: 14, minZ: -16, maxZ: 14 },
+      encaissement: { minX: -3, maxX: -1, minZ: -20.5, maxZ: -18.5 },
+      gardeOuest: { minX: -8.5, maxX: -5.5, minZ: -15.5, maxZ: -12.5 },
+      gardeEst: { minX: 3.5, maxX: 6.5, minZ: -15.5, maxZ: -12.5 },
+    })
+    expect(cartes[1].info.ancres.sorties).toEqual({ ruelle: { x: 9, z: -22.92 } })
   })
 })

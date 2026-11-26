@@ -17,7 +17,7 @@ import { MAP_BUILDERS } from '../../src/maps/index.js'
 // lue dans le source et évaluée telle quelle (main.js ne s'importe pas sous jsdom). Avant le lot 2, c'était
 // Math.max(-1.1, Math.min(0.5, pitch)).
 
-const NAMES = ['M1 marché', 'M2 parking', 'M3 port', 'M4 base', 'M5 convoi', 'M6 fête']
+const NAMES = ['M1 marché', 'M2 place', 'M3 port', 'M4 base', 'M5 convoi', 'M6 fête']
 
 // Borne du tangage de main.js : la dernière affectation `pitch = …` de l'écouteur document.addEventListener('mousemove').
 function borneDeMain() {
@@ -84,14 +84,18 @@ describe('plongée de la lunette', () => {
     })
   })
 
-  it('témoin : l\'ancienne borne (-1,1) laisse en M2 une bande d\'environ 3 m de la place hors d\'atteinte', () => {
+  // Depuis le toit de 18 m de M2 (sous-lot 3b, tâche 3b.9 : l'œil à 19,35 m, 8,15 m en retrait du bord de la place), la
+  // borne de -1,1 rad laisse hors d'atteinte les pieds au pied de l'immeuble du poste, de z ≈ 12,3 à 14 (de 12,5 à 14
+  // sur la grille de 0,5 m) : une bande de 1,4 à 2 m. Avant la tâche (le toit à 22,5 m), elle allait de 2,5 à 4 m.
+  it('témoin : l\'ancienne borne (-1,1) laisse en M2 une bande de pieds de 1,4 à 2 m de la place hors d\'atteinte', () => {
     const info = MAP_BUILDERS[1]()
     const hors = horsDAtteinte(info, p => Math.max(-1.1, Math.min(0.5, p)))
     expect(hors.length).toBeGreaterThan(0)
     const zs = hors.filter(p => p[1] === (info.groundY ?? 0)).map(p => p[2])
     const bande = Math.max(...zs) - Math.min(...zs)
-    expect(bande).toBeGreaterThan(2.5)
-    expect(bande).toBeLessThan(4)
+    expect(bande).toBeGreaterThan(1.4)
+    expect(bande).toBeLessThan(2.0)
+    expect(Math.max(...zs)).toBe(14)
   })
 
   it('clampPitch (src/aim.js) : bornes exportées, celles de la spec', () => {
