@@ -104,12 +104,20 @@
 //                dit) ou { evenement } (signalé à la mission) ; la mort de la dernière cible les arrête. Aucune aujourd'hui
 //   radio        lignes d'Anton dans le fil, avec ses bips (spec §2 g ; src/campaign/radio.js) : [{ evenement, texte,
 //                apresS, fois }] ; dite apresS s (0 par défaut) après son événement (EVENEMENTS), au plus fois fois (1 par
-//                défaut), une ligne à la fois. Aucune aujourd'hui
+//                défaut), une ligne à la fois. M1 en a une (« Il décroche. », au premier appel de Markov ; tâche 3b.8)
 //   fin          { calmeS, tantQue } (spec §2 g ; src/campaign/phase.js, creerFin ; lancerFin de main.js) : calmeS, les
 //                secondes de calme après la mort de la dernière cible, en jeu, avant le ralenti et la réussite ; 0 : la fin
 //                d'aujourd'hui, le ralenti tout de suite. Avec un calme, les corps restent dès la première mort.
 //                tantQue, facultatif : une condition de CONDITIONS_DE_FIN (phase.js) ; le calme finit dès qu'elle tombe
 //                ('cadenas' : le cadenas du choix moral tiré ; une mission sans choixMoral ne peut pas la nommer)
+//   rapport      facultatif (tâche 3b.8), { uneBalle } : les mentions que le rapport de fin promet (src/campaign/
+//                mentions.js, mentionsDuRapport) ; uneBalle : UNE BALLE, quand un seul tir a abattu toutes les cibles (M1 :
+//                « Une balle, et tu quittes ce toit »)
+//   enchainement facultatif (tâche 3b.8), { fenetreS, points, fil, mention } : la règle de l'enchaînement de la mission
+//                (bonusEnchainement, mentions.js) : deux cibles abattues à moins de fenetreS s l'une de l'autre, au temps
+//                de la mission, rapportent points, que le fil dit (fil), et mention au rapport (un nom, ou null sans
+//                mention ; ENCHAÎNÉ en M2). Sans elle, la règle par défaut (ENCHAINEMENT, src/shot/tuning.js : 4 s,
+//                100 points, « ⚡ DOUBLE ÉLIMINATION », sans mention)
 //   choixMoral   (M3 seulement) { cadenas, indice { apresS, texte }, points, victimes } : l'ancre du cadenas, l'indice
 //                que le fil donne apresS secondes après le départ, les points et les victimes libérées par un tir sur
 //                le cadenas
@@ -132,7 +140,9 @@ export const MISSIONS = [m1, m2, m3, m4, m5, m6]
 //   alerte        l'alerte des gardes
 //   calme         la mort de la dernière cible, quand la fin est différée : le calme commence
 //   cadenas       le cadenas du choix moral tiré
-export const EVENEMENTS = ['depart', 'premier-tir', 'tir', 'cible', 'fuite', 'alerte', 'calme', 'cadenas']
+//   decroche      une cible décroche son téléphone (sa routine d'appel, src/campaign/routines.js : Markov en M1 ; tâche
+//                 3b.8), signalé par la boucle (main.js, signalerEvenementsDesPnj)
+export const EVENEMENTS = ['depart', 'premier-tir', 'tir', 'cible', 'fuite', 'alerte', 'calme', 'cadenas', 'decroche']
 
 // La mission n (1 à 6), celle de la carte MAP_BUILDERS[(n - 1) % 6].
 export function missionFor(n) {

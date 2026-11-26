@@ -14,6 +14,7 @@ import { creerFenetres } from '../../src/campaign/window.js'
 import { creerRadio } from '../../src/campaign/radio.js'
 import { canFinish, canFail, canPause, creerFin } from '../../src/campaign/phase.js'
 import { solidHit } from '../../src/shot/occlusion.js'
+import { bonusEnchainement } from '../../src/campaign/mentions.js'
 import { FUITE, OCCLUSION, STRESS } from '../../src/shot/tuning.js'
 
 export const NOMS_REGLES = [
@@ -45,7 +46,7 @@ export function harnais({ mission, lieux, cibles = [], gardes = [], autres = [],
     npcs: [...cibles, ...gardes, ...autres], targets: cibles, guards: gardes, civilians: autres.filter(n => n.isCivilian),
     killcamActive: false, timeScale: 1, failPending: false, dernierTirMortel: null, moralLockMesh: null,
     convoyCar: null, convoyTarget: null, alertActive: false, statShots: 0,
-    score: 0, stress: 0, lastTargetKillAt: -99999, STRESS, FUITE, OCCLUSION,
+    score: 0, stress: 0, mortsDeCibles: [], enchaineFait: false, bonusEnchainement, STRESS, FUITE, OCCLUSION,
     // les règles (tâche A8) : neuves à chaque départ, comme startLevel les monte (monterRegles)
     alarme: creerAlarme(), fuite: null, fenetres: null, radio: null, fin: null,
     reagir, creerFuite, fuiteParSorties, issueLaPlusProche, creerFenetres, creerRadio, creerFin, canFinish, creerAlarme,

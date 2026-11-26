@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as THREE from 'three'
-import { MAIN_SRC, analyse, callsIn } from '../gfx/mainSource.js'
+import { resolve } from 'node:path'
+import { MAIN_SRC, analyse, callsIn, readSource } from '../gfx/mainSource.js'
 import { MISSIONS, EVENEMENTS } from '../../src/campaign/missions/index.js'
 import { dureeDeLigne } from '../../src/campaign/radio.js'
 import { harnais } from './reglesHarnais.js'
@@ -114,9 +115,15 @@ describe('câblage', () => {
   const a = analyse(MAIN_SRC)
   const texte = n => MAIN_SRC.slice(a.fns.get(n).start, a.fns.get(n).end)
   const signales = [...MAIN_SRC.matchAll(/\bsignaler\('([^']+)'\)/g)].map(x => x[1])
+  // Les événements des PNJ (tâche 3b.8 du lot 3) : ceux que leurs routines poussent (src/campaign/routines.js, le
+  // quatrième argument de sortie : 'decroche', Markov qui décroche), que la boucle prend et signale pour les cibles
+  // (signalerEvenementsDesPnj, tests/campaign/main.m1.test.js)
+  const desRoutines = [...readSource(resolve(__dirname, '../../src/campaign/routines.js'))
+    .matchAll(/\bsortie\([^,()]+,\s*'[a-z]+',\s*[^,()]+,\s*'([a-z-]+)'\)/g)].map(x => x[1])
 
-  it('chaque événement que main.js signale est un de ceux que les missions peuvent citer (EVENEMENTS), et chacun est signalé', () => {
-    expect([...new Set(signales)].sort()).toEqual([...EVENEMENTS].sort())
+  it('chaque événement que main.js signale, ou que la routine d\'un PNJ pousse, est un de ceux que les missions peuvent citer (EVENEMENTS), et chacun est signalé', () => {
+    expect(desRoutines).toContain('decroche')
+    expect([...new Set([...signales, ...desRoutines])].sort()).toEqual([...EVENEMENTS].sort())
   })
 
   it('startLevel monte les règles de la mission (monterRegles), puis signale le départ, une fois l\'horloge remise à zéro', () => {

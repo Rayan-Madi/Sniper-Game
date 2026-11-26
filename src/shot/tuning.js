@@ -192,6 +192,15 @@ export const APPEL = {
   arriveeM: 0.25,       // il décroche à cette distance du point d'appel (m), le long de l'allée
   poseS: 0.3,           // le bras porte le téléphone à l'oreille, ou le redescend, en ce temps (s de jeu)
 }
+// ─── Enchaînement (src/campaign/mentions.js ; plan du sous-lot 3b, tâche 3b.8) ──
+// La règle par défaut, celle d'avant le lot 3 : deux cibles abattues à moins de fenetreS l'une de l'autre, au temps de la
+// mission (la pause et le ralenti n'y comptent pas), rapportent des points. Une mission peut avoir la sienne
+// (enchainement, src/campaign/missions/index.js : ENCHAÎNÉ en M2).
+export const ENCHAINEMENT = {
+  fenetreS: 4,          // écart au plus (s, exclu) entre deux cibles abattues
+  points: 100,          // ce que rapporte la seconde, en plus de son score (le fil dit « ⚡ DOUBLE ÉLIMINATION »)
+}
+
 // Le suiveur (le frère de M2, le garde du corps de M1, Mira en M3) : sa place auprès de son meneur, qu'il rejoint.
 export const SUIVEUR = {
   arretM: 0.05,         // le meneur arrêté, il s'arrête à moins de cette distance de sa place (m)

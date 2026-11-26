@@ -336,6 +336,59 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
+  // M1 (plan du sous-lot 3b du lot 3, tâche 3b.8) : Markov marche dans l'allée, puis va au point d'appel et décroche,
+  // sous la lampe (25 s de mission au plus : né au bout est de l'allée, en x = 8,4, 6 s de marche vers un point qu'il
+  // atteint en x = 7,9, puis le point d'appel à 0,4 m/s, 20,1 s). Son téléphone, créé caché au montage, est compilé au
+  // départ (compilerLesCaches de main.js : play part sans briefing) : aucun programme de plus au décroché (relevé à
+  // l'image d'avant, puis 1 s de mission après). Un téléphone à l'oreille, « Il décroche. » dans le fil ; 10 s durant,
+  // son garde du corps à 3 m au plus ; puis une balle : la réussite, et UNE BALLE au rapport.
+  async 'm1-appel'() {
+    const c = await play(1)
+    try {
+      const r0 = (await mission(c)).routines || []
+      check(r0.length === 2 && r0[0].routine === 'appel' && r0[1].routine === 'suiveur', 'Markov à l\'appel, son garde suiveur', r0)
+      // À chaque image, jusqu'au décroché : les programmes de l'image d'avant. Les 25 s sont celles de la mission
+      // (__aim().horloge) : sous Chrome sans interface, la boucle tourne parfois sous 20 i/s, et le pas de jeu plafonné
+      // (0,05 s) fait retarder le temps du jeu sur le temps réel (2 minutes réelles au plus).
+      const decroche = await js(c, `new Promise(r => {
+        let avant = null
+        const t0 = performance.now()
+        const f = () => {
+          if (__mission().routines[0].etat === 'appel') return r({ avant, horloge: __aim().horloge })
+          avant = __mem().programmes
+          if (__aim().horloge > 25 || performance.now() - t0 > 120000) return r({ horloge: __aim().horloge, etat: __mission().routines[0].etat })
+          requestAnimationFrame(f)
+        }
+        requestAnimationFrame(f)
+      })`)
+      check(decroche.horloge <= 25 && 'avant' in decroche, 'Markov décroche dans les 25 s de la mission', decroche)
+      await until(c, `__aim().horloge >= ${decroche.horloge + 1}`, 15000)
+      const apres = (await js(c, '__mem()')).programmes
+      check(apres === decroche.avant, 'aucun programme compilé au décroché (le téléphone compilé avec la mission)',
+        { avant: decroche.avant, apres, decrocheA: +decroche.horloge.toFixed(2) })
+      const m = await mission(c)
+      check(m.telephones === 1, 'un téléphone à l\'oreille', m.telephones)
+      const fil = await js(c, `[...document.querySelectorAll('.kill-entry')].map(e => e.textContent)`)
+      check(fil.some(t => t.includes('Il décroche.')), '« Il décroche. » dans le fil', fil)
+      await capture(c, 'm1-appel')
+      let pire = 0
+      for (const t1 = Date.now(); Date.now() - t1 < 10000; await sleep(100)) {
+        const { pnj } = await mission(c)
+        pire = Math.max(pire, Math.hypot(pnj[1][0] - pnj[0][0], pnj[1][2] - pnj[0][2]))
+      }
+      check(pire <= 3, 'le garde à 3 m au plus de Markov pendant 10 s', +pire.toFixed(2))
+      check(await aimAndShoot(c, 'cible', 0), 'Markov visé', null)
+      await until(c, `__mission().phase === 'cleared' || __mission().phase === 'dead'`, 8000)
+      const fin = await mission(c)
+      check(fin.phase === 'cleared' && fin.tirs === 1, 'une balle, la réussite', { phase: fin.phase, tirs: fin.tirs })
+      check(fin.mentions?.includes('UNE BALLE'), 'la mention UNE BALLE (__mission().mentions)', fin.mentions)
+      const rapport = await js(c, `document.getElementById('lc-score').textContent`)
+      check(rapport.includes('UNE BALLE'), 'UNE BALLE au rapport', rapport)
+      await sleep(600)
+      await capture(c, 'm1-appel-rapport')
+    } finally { await c.close() }
+  },
+
   // Port : le cadenas libère les victimes et compte comme une touche (le rang FANTÔME reste possible).
   async cadenas() {
     const c = await play(3)

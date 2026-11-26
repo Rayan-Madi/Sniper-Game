@@ -28,9 +28,11 @@ const ROOT = resolve(__dirname, '../..')
 const DASH = String.fromCodePoint(0x2014)   // le tiret cadratin
 
 // Ce que dit chaque briefing (docs/superpowers/maquettes/cinematiques/briefing-m<n>.html : NOM, RÔLE ou ACTIVITÉ,
-// GRADE, SIGNE ; M4 : les signes de ses portraits, spec §3), cible par cible, dans l'ordre de casting.cibles.
+// GRADE, SIGNE ; M4 : les signes de ses portraits, spec §3), cible par cible, dans l'ordre de casting.cibles. Markov
+// (tâche 3b.8 du lot 3) : « IL TÉLÉPHONE » est dit par Anton (« Costume bleu nuit, il téléphone avant de livrer. »), et
+// le jeu le montre depuis cette tâche (son appel au point d'appel).
 const BRIEFINGS = {
-  1: { ordre: false, entrees: [['MARKOV', 'TRAITE HUMAINE', 'COSTUME BLEU NUIT', 'gangster-man-01']] },
+  1: { ordre: false, entrees: [['MARKOV', 'TRAITE HUMAINE', 'COSTUME BLEU NUIT · IL TÉLÉPHONE', 'gangster-man-01']] },
   2: { ordre: false, entrees: [['LUC SANCTECHAIR', 'L\'AÎNÉ', 'POLO BLANC', 'freres-a'], ['MARC SANCTECHAIR', 'LE CADET', 'POLO BEIGE', 'freres-b']] },
   3: { ordre: true, entrees: [['VOSKO', 'LE PASSEUR', 'COSTUME SOMBRE · CHEVEUX PLAQUÉS', 'passeur-cam'],
     ['MIRA', 'LA SECONDE', 'T-SHIRT CLAIR · CHIGNON', 'seconde-cam']] },

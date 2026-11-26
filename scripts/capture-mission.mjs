@@ -22,6 +22,9 @@
 //   PNJ vivant de ce rôle (0 par défaut), au milieu de sa zone (torse par défaut, tete, membre), à l'ouverture de la
 //   lunette ; ZOOM=<z>, une fois la lunette ouverte, mène le zoom vers z par crans de molette (bornes de la mission), puis
 //   20 images, et la sortie dit le zoom atteint. Sans ces variables, les captures ne changent pas.
+//   ATTENDRE=<expression> (tâche 3b.8 du même plan ; toute capture d'une mission) : après les IMAGES de départ, 30 images
+//   à la fois jusqu'à ce que l'expression, évaluée dans la page, soit vraie (1 800 images au plus, sinon échec qui la
+//   nomme), puis 30 images, avant la lunette ou le tir : ATTENDRE="__mission().routines[0].etat === 'appel'".
 //   sonde : sonde de lisibilité à longue distance (spec du lot 3, porte de décision 3.0 ; scripts/sonde.mjs). Pour
 //   chaque poste (155 m en M3, 138 m en M5, 430 m en M4, 250 m pour son repli), chaque zoom (×8, ×12, ×20 et le zoom
 //   maximum de base de la mission) et chaque qualité (Moyen, Bas) : la route ?sonde=1 en 1920 × 1080, une capture JPEG
@@ -206,6 +209,7 @@ async function shoot(target) {
     }
     if (retour) await missThenMenu(c)
     await js(c, `__step(${IMAGES})`)
+    if (target !== 'menu') await attendre(c)
     if (lunette) {
       await js(c, mouse('mousedown', { button: 2 }))
       await viser(c)
@@ -339,6 +343,21 @@ async function zoomer(c) {
   }
   await js(c, '__step(20)')
   console.log('  zoom :', await js(c, '__aim().zoom'))
+}
+// ATTENDRE=<expression> (plan du sous-lot 3b du lot 3, tâche 3b.8 ; une mission, pas le menu) : après les IMAGES de
+// départ, 30 images à la fois jusqu'à ce que l'expression, évaluée dans la page, soit vraie (1 800 images au plus,
+// sinon la capture échoue en la nommant), puis 30 images ; la sortie dit l'horloge de la mission atteinte. Ex.
+// ATTENDRE="__mission().routines[0].etat === 'appel'" : Markov au téléphone. Sans ATTENDRE, rien ne change.
+const ATTENTE = { pas: 30, max: 1800, apres: 30 }
+async function attendre(c) {
+  const expression = process.env.ATTENDRE
+  if (!expression) return
+  for (let n = 0; !await js(c, `!!(${expression})`); n += ATTENTE.pas) {
+    if (n >= ATTENTE.max) throw new Error(`ATTENDRE : « ${expression} » toujours faux après ${ATTENTE.max} images`)
+    await js(c, `__step(${ATTENTE.pas})`)
+  }
+  await js(c, `__step(${ATTENTE.apres})`)
+  console.log('  attendu :', expression, `(horloge de la mission : ${(await js(c, '__aim().horloge')).toFixed(3)} s)`)
 }
 async function missThenMenu(c) {
   await js(c, mouse('mousedown', { button: 2 }))

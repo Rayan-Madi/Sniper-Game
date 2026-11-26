@@ -34,6 +34,7 @@ import { levelShortcut } from './campaign/shortcuts.js'
 import { stepConvoy, releaseConvoy, abscisseConvoi, supportDuTir } from './campaign/convoy.js'
 import { buildMoralLock, releaseMoralLock } from './campaign/lock.js'
 import { afficherFiche, barrerCible } from './campaign/fiche.js'
+import { bonusEnchainement, mentionsDuRapport } from './campaign/mentions.js'
 import { journalNote, JOURNAL_PAPER } from './campaign/journal.js'
 import { createStatsPanel, statsRequested } from './gfx/stats.js'
 import { PRESETS, presetFor, createResolutionController, npcCastsShadow } from './gfx/quality.js'
@@ -117,8 +118,11 @@ let renderLost = false
 // Choix moral (cadenas du conteneur, niveau du port)
 let moralLockMesh = null, moralLockBox = null, moralLockLight = null
 
-// Bonus de tir
-let lastTargetKillAt = -99999   // double élimination
+// Bilan de la mission (tâche 3b.8 du lot 3) : les cibles abattues, chacune avec l'instant de la mission (missionClock : la
+// pause et le ralenti n'y comptent pas), et la mention d'enchaînement gagnée ; remis à zéro par startLevel. Le bonus
+// d'enchaînement s'y lit, et les mentions du rapport en sortent (bilanDeMission, src/campaign/mentions.js).
+let mortsDeCibles = []
+let enchaineFait = false
 
 // Règles de la mission (spec du lot 3, §2 f et g ; tâche A8), montées à chaque départ (monterRegles) d'après sa mission :
 // les réactions des cibles en attente (src/campaign/alarm.js), leur fuite vers les sorties et les abris, ou le cône
@@ -505,6 +509,15 @@ function prepareLevel(n) {
   renderer.compile(scene, camera)
 }
 
+// Départ sans briefing (le briefing déjà vu, RECOMMENCER, RÉESSAYER : startLevel sans préparation) : rien ne précompile
+// la mission, et la première image ne compile que ce qu'elle voit. Ce que la mission cache encore mais montrera en jeu,
+// le téléphone de Markov dans sa poche jusqu'à son premier appel (tâche 3b.8 du lot 3), se compilait à son apparition :
+// un programme de plus au décroché, dans la lunette. Il est compilé ici, avec l'éclairage de la scène. Avec briefing,
+// prepareLevel l'a déjà fait (renderer.compile prépare aussi les objets cachés).
+function compilerLesCaches() {
+  for (const npc of npcs) if (npc.telephone && !npc.telephone.visible) renderer.compile(npc.telephone, camera, scene)
+}
+
 // Départ de la mission n une fois les modèles chargés (spec du lot 1 §4.4) : tout de suite s'ils le sont, le cas
 // ordinaire (rien ne change alors), sinon derrière l'écran PRÉPARATION DU DOSSIER, 20 s au plus, sans rendu WebGL ni
 // nappe de mission. Sans cette attente, une mission lancée juste après l'ouverture du jeu (REPRENDRE, briefing déjà vu)
@@ -561,11 +574,13 @@ function startLevel(n, prep = null) {
   if (!prepared) clearEntities()
   breathMeter = 1; isHolding = false; holdBreathKey = false
   statShots = 0; statHits = 0; statStart = performance.now(); statAlerts = 0
-  timeScale = 1; killcamActive = false; failPending = false; lastTargetKillAt = -99999
+  mortsDeCibles = []; enchaineFait = false
+  timeScale = 1; killcamActive = false; failPending = false
   const token = missionToken   // minuteurs de cette mission : sans effet si elle est relancée ou abandonnée
   if (missionFor(n).choixMoral) upgradeState.freedVictims = false   // chaque essai du port repart d'un choix vierge
 
   if (!prepared) mountLevel(n)
+  if (!prepared) compilerLesCaches()   // sans briefing : le téléphone caché de Markov, compilé avant la première image
 
   // Cadenas du port : l'indice du choix moral au bout de quelques secondes
   if (moralLockMesh) {
@@ -855,6 +870,13 @@ function signaler(evenement) {
   fenetres.signaler(evenement, missionClock)
 }
 
+// Les événements que les routines des PNJ ont poussés pendant leur mise à jour (NPC.prendreEvenements : 'decroche',
+// Markov qui décroche ; tâche 3b.8 du lot 3), pris à chaque image juste après elle (loop) : ceux des cibles sont signalés
+// à la mission (« Il décroche. » d'Anton), ceux des autres sont pris et tus.
+function signalerEvenementsDesPnj() {
+  for (const npc of npcs) for (const e of npc.prendreEvenements()) if (npc.isTarget) signaler(e)
+}
+
 // Le coup de feu s'entend (shoot) : la radio et les fenêtres apprennent le tir (le premier de la mission, puis chacun),
 // et, dans une mission à sorties ou abris, ses cibles réagiront au son du départ, d / 343 s plus tard (alarm.js) ; au
 // silencieux, rien à entendre.
@@ -1030,8 +1052,12 @@ function triggerLevelClear() {
   const elapsed = Math.max(1, Math.round((performance.now() - statStart) / 1000))
   const precision = precisionOf({ shots: statShots, hits: statHits })
   const { label: rank, color: rankCol } = rankFor({ shots: statShots, hits: statHits, alerts: statAlerts })
+  // Sous le rang, une ligne par mention que la mission promet et que le bilan tient (UNE BALLE en M1 ; src/campaign/
+  // mentions.js), à l'or du jeu
+  const mentions = mentionsDuRapport(currentMission, bilanDeMission())
+    .map(m => `<div class="lc-mention" style="font-size:14px;letter-spacing:0.3em;color:#ffd44e;margin-bottom:10px;">${m}</div>`).join('')
   document.getElementById('lc-score').innerHTML =
-    `<div style="font-size:24px;letter-spacing:0.35em;color:${rankCol};margin-bottom:8px;text-shadow:0 0 18px ${rankCol}55;">${rank}</div>` +
+    `<div style="font-size:24px;letter-spacing:0.35em;color:${rankCol};margin-bottom:8px;text-shadow:0 0 18px ${rankCol}55;">${rank}</div>` + mentions +
     `Score : ${score} pts  ·  +${reward} point${reward > 1 ? 's' : ''} d'amélioration<br>` +
     `<span style="color:rgba(200,240,200,0.55);font-size:12px;">⏱ ${elapsed}s &nbsp;·&nbsp; ${statShots} tir${statShots > 1 ? 's' : ''} &nbsp;·&nbsp; précision ${precision}% &nbsp;·&nbsp; alertes ${statAlerts}</span>`
 
@@ -1232,6 +1258,13 @@ function killCivilian(npc) {
   }, 600)
 }
 
+// Le bilan de la mission en cours, lisible à tout moment (le rapport de fin ; la kill-cam du lot 4, à son gel) : les tirs,
+// les cibles abattues avec leur instant de la mission, l'enchaînement gagné. mentionsDuRapport (src/campaign/
+// mentions.js) en tire les mentions.
+function bilanDeMission() {
+  return { tirs: statShots, morts: mortsDeCibles.slice(), enchaine: enchaineFait }
+}
+
 function killTarget(npc, part = 'torse') {
   npc.die()
   surUneMort(npc)   // ses collègues en vue réagiront ; la fin différée garde les corps
@@ -1245,13 +1278,16 @@ function killTarget(npc, part = 'torse') {
   addKillFeed(part === 'tete' ? `🎯 HEADSHOT : cible éliminée (+${bonus} pts)`
     : part === 'membre' ? `✓ Cible éliminée, touchée au membre (+${bonus} pts)` : `✓ Cible éliminée (+${bonus} pts)`)
 
-  // Double élimination : deux cibles en moins de 4 secondes
-  const nowK = performance.now()
-  if (nowK - lastTargetKillAt < 4000) {
-    score += 100
-    addKillFeed('⚡ DOUBLE ÉLIMINATION (+100 pts)')
+  // Enchaînement (src/campaign/mentions.js) : deux cibles abattues à moins de la fenêtre de la mission, au temps de la
+  // mission (la pause et le ralenti n'y comptent pas) ; par défaut, la double élimination de 4 s
+  const ecart = mortsDeCibles.length ? missionClock - mortsDeCibles.at(-1).t : Infinity
+  mortsDeCibles.push({ cibleId: npc.cibleId, t: missionClock })
+  const enchaine = bonusEnchainement(ecart, currentMission.enchainement)
+  if (enchaine) {
+    score += enchaine.points
+    addKillFeed(enchaine.fil)
+    if (enchaine.mention) enchaineFait = true
   }
-  lastTargetKillAt = nowK
   signaler('cible')
 
   // Si c'était la cible du convoi, la jeep part en roue libre et s'arrête
@@ -1647,6 +1683,7 @@ function loop(rafAt) {
     // halo du cadenas moral qui pulse (attire l'œil)
     if (moralLockLight) moralLockLight.intensity = 1.5 + Math.sin(performance.now() / 170) * 0.9
     for (const npc of npcs) npc.update(dt)
+    signalerEvenementsDesPnj()   // Markov qui décroche (« Il décroche. »)
 
     // ── Déplacement du convoi (plusieurs jeeps + occupants, abattus compris) ──
     // Convoi sorti par la droite : s'il reste un colonel VIVANT à bord, il a filé → mission ratée. Sinon (déjà
@@ -1825,7 +1862,10 @@ if (import.meta.env.DEV) {
   // (instants, temps de vol, distance, zone, cible, derniere, fin, réglage, vitesse, vitres traversées ; le PNJ et les
   // vecteurs restent dans la page) ; regles : les règles de la mission (tâche A8 du lot 3) : les réactions en attente,
   // les fenêtres ouvertes, les lignes d'Anton en attente, le calme d'une fin différée (secondes restantes, null sans
-  // calme) et l'état de chaque PNJ
+  // calme) et l'état de chaque PNJ ; routines (tâche 3b.8) : les PNJ qui ont eu une routine, dans l'ordre de npcs ({ role,
+  // routine, etat : la phase de la routine, 'appel' quand Markov téléphone ; 'finie' une fois suspendue }) ; telephones :
+  // les téléphones à l'oreille (visibles, la pose du bras finie) ; mentions : celles du rapport, à cet instant
+  // (mentionsDuRapport, src/campaign/mentions.js)
   const resumeTir = r => r && { tTir: r.tTir, tImpact: r.tImpact, volS: +(r.tImpact - r.tTir).toFixed(5),
     distance: +r.point.distanceTo(r.origine).toFixed(2), zone: r.zone, cibleId: r.cibleId, derniere: r.derniere, fin: r.fin,
     zero: r.zero, v0: r.v0, traversees: r.traversees.length, support: r.support && r.support.type }
@@ -1835,7 +1875,11 @@ if (import.meta.env.DEV) {
     balle: !!balle, sol: mapGround(), souffle: holdBreathKey, dernierImpact: lastImpact, tirMortel: resumeTir(dernierTirMortel),
     jeeps: convoyCar ? convoyCar.vehicles.map(v => v.mesh.position.toArray().map(c => +c.toFixed(3))) : null,
     regles: { reactions: alarme.enAttente().length, fenetres: fenetres.ouvertes(missionClock), radio: radio.enAttente(),
-      calme: fin.lancee ? +fin.resteS(missionClock).toFixed(3) : null, etats: npcs.map(n => n.state) } })
+      calme: fin.lancee ? +fin.resteS(missionClock).toFixed(3) : null, etats: npcs.map(n => n.state) },
+    routines: npcs.filter(n => n.routineType).map(n => ({ role: n.isTarget ? 'cible' : n.isGuard ? 'garde' : 'civil',
+      routine: n.routineType, etat: n.routine ? n.routine.phase : 'finie' })),
+    telephones: npcs.filter(n => n.alive && n.telephone?.visible && n.poidsTelephone === 1).length,
+    mentions: currentMission ? mentionsDuRapport(currentMission, bilanDeMission()) : [] })
   // Visée scriptée (scripts/verif-mission.mjs) : __aimAt('cadenas') vise le cadenas du port, __aimAt('civil', 2) le
   // troisième civil vivant ('cible', 'garde', 'civil'). Rend le point visé ([x, y, z], dans le monde), faux si rien ne
   // correspond. Le tir reste celui du joueur.

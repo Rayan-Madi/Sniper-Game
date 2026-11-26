@@ -222,6 +222,14 @@ function defautsDeForme(m) {
     f.dureeS > 0 && echeance(f.echeance)) && new Set(m.fenetres.map(f => f.nom)).size === m.fenetres.length, 'fenetres')
   exige(Array.isArray(m.radio) && m.radio.every(l => !!l && evenement(l.evenement) && nom(l.texte) &&
     (l.apresS === undefined || (fini(l.apresS) && l.apresS >= 0)) && (l.fois === undefined || (Number.isInteger(l.fois) && l.fois >= 1))), 'radio')
+  // Tâche 3b.8 : les mentions du rapport (src/campaign/mentions.js), facultatives. rapport { uneBalle } (un booléen, rien
+  // d'autre) ; enchainement { fenetreS, points, fil, mention } (fenêtre en secondes, points entiers, le texte du fil, et
+  // la mention du rapport, un nom, ou null sans mention)
+  exige(m.rapport === undefined || (objet(m.rapport) && Object.keys(m.rapport).join() === 'uneBalle' &&
+    typeof m.rapport.uneBalle === 'boolean'), 'rapport')
+  const en = m.enchainement
+  exige(en === undefined || (objet(en) && Object.keys(en).sort().join() === 'fenetreS,fil,mention,points' && fini(en.fenetreS) &&
+    en.fenetreS > 0 && Number.isInteger(en.points) && en.points >= 0 && nom(en.fil) && (en.mention === null || nom(en.mention))), 'enchainement')
   // tantQue : une condition de CONDITIONS_DE_FIN que la mission peut tenir (le cadenas : son choix moral)
   exige(!!m.fin && fini(m.fin.calmeS) && m.fin.calmeS >= 0 && (m.fin.tantQue === undefined ||
     (CONDITIONS_DE_FIN.includes(m.fin.tantQue) && (m.fin.tantQue !== 'cadenas' || m.choixMoral !== undefined))), 'fin')
@@ -307,12 +315,22 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     ['une fenêtre à la pénalité sans fil', { fenetres: [{ nom: 'f', depart: 'tir', dureeS: 2, echeance: { penalite: 50 } }] }, 'fenetres'],
     ['une fenêtre à deux échéances', { fenetres: [{ nom: 'f', depart: 'tir', dureeS: 2, echeance: { echec: 'Raté.', evenement: 'alerte' } }] }, 'fenetres'],
     ['deux fenêtres du même nom', { fenetres: [1, 2].map(() => ({ nom: 'f', depart: 'tir', dureeS: 2, echeance: { evenement: 'alerte' } })) }, 'fenetres'],
-    ['une ligne à l\'événement inconnu', { radio: [{ evenement: 'decroche', texte: 'Il décroche.' }] }, 'radio'],
+    // (decroche, l'événement de cette ligne avant la tâche 3b.8, est désormais connu : Markov qui décroche)
+    ['une ligne à l\'événement inconnu', { radio: [{ evenement: 'sonnerie', texte: 'Ça sonne.' }] }, 'radio'],
     ['une ligne sans texte', { radio: [{ evenement: 'calme', texte: '' }] }, 'radio'],
     ['une ligne dite zéro fois', { radio: [{ evenement: 'calme', texte: 'Calme.', fois: 0 }] }, 'radio'],
     ['une fin tant qu\'une condition inconnue', { fin: { calmeS: 12, tantQue: 'pluie' } }, 'fin'],
     // sans choix moral, aucun cadenas (moralLockMesh reste null) : le calme finirait dès sa première image (relecture de A8)
     ['une fin tant que le cadenas tient, sans choix moral', { fin: { calmeS: 12, tantQue: 'cadenas' } }, 'fin'],
+    // Tâche 3b.8 : les mentions du rapport
+    ['un rapport qui n\'est pas un objet', { rapport: true }, 'rapport'],
+    ['UNE BALLE qui n\'est pas un booléen', { rapport: { uneBalle: 'oui' } }, 'rapport'],
+    ['un rapport à la mention inconnue', { rapport: { uneBalle: true, triple: true } }, 'rapport'],
+    ['un enchaînement à la fenêtre nulle', { enchainement: { fenetreS: 0, points: 100, fil: 'Enchaîné', mention: null } }, 'enchainement'],
+    ['un enchaînement aux points non entiers', { enchainement: { fenetreS: 2, points: 1.5, fil: 'Enchaîné', mention: null } }, 'enchainement'],
+    ['un enchaînement sans fil', { enchainement: { fenetreS: 2, points: 150, fil: '', mention: 'ENCHAÎNÉ' } }, 'enchainement'],
+    ['une mention vide', { enchainement: { fenetreS: 2, points: 150, fil: 'Enchaîné', mention: '' } }, 'enchainement'],
+    ['un enchaînement sans sa mention (ni un nom, ni null)', { enchainement: { fenetreS: 2, points: 150, fil: 'Enchaîné' } }, 'enchainement'],
   ])('témoin des règles : %s : relevé', (_, champs, attendu) => {
     expect(defautsDeForme({ ...M, ...champs })).toEqual([attendu])
   })
@@ -324,8 +342,10 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
       fenetres: [{ nom: 'triple', depart: 'premier-tir', dureeS: 6, echeance: { echec: 'Un officier a gagné un igloo.' } },
         { nom: 'lente', depart: 'tir', dureeS: 2, echeance: { penalite: 50, fil: 'Trop lent' } },
         { nom: 'appel', depart: 'depart', dureeS: 90, echeance: { evenement: 'alerte' } }],
-      radio: [{ evenement: 'calme', texte: 'Eux deux, c\'est fait.', apresS: 1, fois: 2 }],
-      fin: { calmeS: 12, tantQue: 'cadenas' } })).toEqual([])
+      radio: [{ evenement: 'calme', texte: 'Eux deux, c\'est fait.', apresS: 1, fois: 2 }, { evenement: 'decroche', texte: 'Il décroche.' }],
+      fin: { calmeS: 12, tantQue: 'cadenas' },
+      rapport: { uneBalle: true }, enchainement: { fenetreS: 2, points: 150, fil: '⚡ ENCHAÎNÉ (+150 pts)', mention: 'ENCHAÎNÉ' } })).toEqual([])
+    expect(defautsDeForme({ ...MISSIONS[2], enchainement: { fenetreS: 4, points: 100, fil: 'Double', mention: null } })).toEqual([])
   })
 
   // Témoins du casting (tâche A6) : chaque champ hors de sa forme est relevé, seul.
@@ -629,8 +649,11 @@ describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas en
 // brume de nuit de 40 à 110 m, de la couleur du ciel de la carte, cache le bord du sol et laisse les silhouettes des
 // immeubles entre 60 et 110 m ; la lune (le soleil du profil, jamais réglé par la carte : spec §2, précisions de A3)
 // derrière le tireur, haute, visée vers le point d'appel ; zoom et réglage de la lunette inchangés (×4 au départ, de ×3
-// à ×6 ; 31 m) ; le marqueur reste (le tutoriel). Ses règles (la radio, « Il décroche. ») arrivent avec l'appel (3b.8).
-// Témoin : le m1.js d'avant la tâche (sans regard, la brume et le ciel de jour du menu, le soleil d'initScene), vu rouge.
+// à ×6 ; 31 m) ; le marqueur reste (le tutoriel). Témoin : le m1.js d'avant la tâche (sans regard, la brume et le ciel
+// de jour du menu, le soleil d'initScene), vu rouge.
+// M1 (tâche 3b.8) : Markov à l'appel dans l'allée, son garde du corps qui le suit à 1,8 m (derrière ou devant lui), Anton
+// qui dit « Il décroche. » au premier appel, la mention UNE BALLE au rapport, « IL TÉLÉPHONE » dans la fiche. Témoin : le
+// m1.js de 3b.7 (Markov et son garde au hasard dans le marché, ni radio ni rapport), vu rouge.
 describe('valeurs du sous-lot 3b', () => {
   it('M1 : poste, profil de nuit, zoom, réglage, marqueur, et le ciel de la carte à la couleur de la brume', () => {
     const m = missionFor(1)
@@ -644,15 +667,25 @@ describe('valeurs du sous-lot 3b', () => {
     expect(m.zoom).toEqual({ depart: 4, min: 3, max: 6 })
     expect([m.zero, m.marqueurs]).toEqual([31, true])
     expect(cartes[0].fond?.getHex(), 'le ciel de la carte de M1').toBe(0x0a0a18)
-    expect([m.sorties, m.abris, m.fenetres, m.radio, m.reaction, m.fin]).toEqual([[], [], [], [], null, { calmeS: 0 }])
+    expect([m.sorties, m.abris, m.fenetres, m.reaction, m.fin]).toEqual([[], [], [], null, { calmeS: 0 }])
   })
 
-  // Markov, son garde et les civils marchent dans le marché, hors des étals (zone nommée de la carte, tâche 3b.4) ; la
-  // routine de Markov (l'appel dans l'allée) et celle de son garde (le suiveur) arrivent en 3b.8.
-  it('M1 : Markov, son garde et les civils dans la zone du marché', () => {
+  it('M1 : « Il décroche. » au premier appel de Markov, UNE BALLE au rapport, l\'enchaînement par défaut, « IL TÉLÉPHONE » dans la fiche', () => {
+    const m = missionFor(1)
+    expect(EVENEMENTS).toContain('decroche')
+    expect(m.radio).toEqual([{ evenement: 'decroche', texte: 'Il décroche.', fois: 1 }])
+    expect([m.rapport, m.enchainement]).toEqual([{ uneBalle: true }, undefined])
+    expect(m.fiche.entrees.map(e => e.signe)).toEqual(['COSTUME BLEU NUIT · IL TÉLÉPHONE'])
+  })
+
+  // Markov marche dans l'allée entre les deux rangées d'étals, puis téléphone au point d'appel (routine appel, tâche
+  // 3b.8) ; son garde du corps le suit à 1,8 m, derrière lui ou devant lui (le suiveur, la place la plus proche) ; les
+  // civils marchent dans le marché, hors des étals (zone nommée de la carte, tâche 3b.4).
+  it('M1 : Markov à l\'appel dans l\'allée, son garde du corps qui le suit, les civils dans la zone du marché', () => {
     const { casting } = missionFor(1)
-    expect(casting.cibles).toEqual([{ modele: 'gangster_man_01', femme: false, prenom: 'Markov', zone: 'marche' }])
-    expect(casting.gardes).toEqual({ nombre: 1, entrees: [{ zone: 'marche' }] })
+    expect(casting.cibles).toEqual([{ modele: 'gangster_man_01', femme: false, prenom: 'Markov', zone: 'allee',
+      routine: { type: 'appel', point: 'appel' } }])
+    expect(casting.gardes).toEqual({ nombre: 1, entrees: [{ routine: { type: 'suiveur', meneur: 0, decalage: [0, -1.8] } }] })
     expect(casting.civils).toEqual({ nombre: [3, 5], zone: 'marche', exclure: ['mafia_woman_02'] })
     expect(cartes[0].info.ancres.zones).toEqual({
       marche: { minX: -9, maxX: 9, minZ: -5, maxZ: 4 }, allee: { minX: -1.6, maxX: 8.4, minZ: -1.1, maxZ: -0.9 },

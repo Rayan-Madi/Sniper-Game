@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 import { MISSIONS, missionFor } from '../../src/campaign/missions/index.js'
 import { afficherFiche, barrerCible } from '../../src/campaign/fiche.js'
+import { bonusEnchainement } from '../../src/campaign/mentions.js'
 
 // La fiche des cibles dans le jeu (spec du lot 3, §2 e et tests 3a : « Fiche : nombre d'entrées = cibles nommées » ;
 // plan du lot 3a, tâche A7). startLevel et killTarget de main.js sont exécutés tels quels (executer,
@@ -34,12 +35,13 @@ afterEach(() => { vi.useRealTimers(); document.body.replaceChildren() })
 // startLevel et killTarget dans une portée faite de doublures ; reduit : le réglage des effets atténués.
 function jeu(source = MAIN_SRC, { reduit = false } = {}) {
   const dossierEl = poserHud()
-  const s = executer(['startLevel', 'killTarget'], {
+  const s = executer(['startLevel', 'killTarget', 'compilerLesCaches'], {
     // départ de la mission
     clearEntities: () => {}, mountLevel: () => {}, missionFor, missionToken: 1, upgradeState: { totalScore: 0 },
+    npcs: [], scene: null, renderer: { compile() {} },   // le téléphone caché compilé au départ sans briefing (tâche 3b.8)
     currentMission: null, currentMapInfo: {}, moralLockMesh: null, gamePhase: 'menu', MAX_LEVEL: 6,
     breathMeter: 1, isHolding: false, holdBreathKey: false, statShots: 0, statHits: 0, statStart: 0, statAlerts: 0,
-    timeScale: 1, killcamActive: false, failPending: false, lastTargetKillAt: -99999,
+    timeScale: 1, killcamActive: false, failPending: false, mortsDeCibles: [], enchaineFait: false, bonusEnchainement,
     stress: 0, alertActive: false, alertTimer: 0, balle: null, lastImpact: null, dernierTirMortel: null,
     telemetre: { reset() {} }, distanceVisee: null, missionClock: 0, bolt: { reset() {} }, score: 0,
     hudEl: document.getElementById('game-hud'), hudLevel: document.getElementById('hud-level'),

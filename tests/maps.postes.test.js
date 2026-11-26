@@ -33,8 +33,8 @@ const { MAP_BUILDERS, solidMeshes, getObstacles, clearMap } = await import('../s
 const { withSeed } = await import('../src/gfx/memtest.js')
 const { missionFor, resoudreAncres, nombreDeCivils } = await import('../src/campaign/missions/index.js')
 const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = await import('../src/campaign/apparitions.js')
-const { creerRoutine } = await import('../src/campaign/routines.js')
-const { oeilDegage, fusionnesPres, lignesDeTir, apparitionsLibres, ecartALAnnonce, eclairement } = await import('../src/maps/controle.js')
+const { creerRoutine, pointDuSuiveur } = await import('../src/campaign/routines.js')
+const { oeilDegage, fusionnesPres, lignesDeTir, apparitionsLibres, cheminsLibres, ecartALAnnonce, eclairement } = await import('../src/maps/controle.js')
 
 const GRAINES = 20
 const MONTAGES = 50
@@ -55,6 +55,10 @@ const POSTES = [
     // point d'appel (2 ; 0 ; −1), du bas du corps à la tête
     lignes: [...grille([-1.6, 8.4, 0.5], [-1.6, -1.0, -0.4], [1.0, 1.4, 1.8]), [2, 0.7, -1], [2, 1.2, -1], [2, 1.7, -1]],
     lampe: { point: [2, 1.2, -1], min: 1.0 },
+    // Le garde du corps de Markov (tâche 3b.8) : pour Markov sur la grille de l'allée (x de −1,6 à 8,4 par 0,25 m, trois
+    // lignes) et ses deux caps (le long de l'allée), chaque place de son suiveur (pointDuSuiveur, le décalage de la
+    // mission et son symétrique devant lui)
+    garde: { grille: [[-1.6, 8.4, 0.25], [-1.1, -1.0, -0.9]], caps: [Math.PI / 2, -Math.PI / 2] },
   },
 ]
 
@@ -138,6 +142,43 @@ describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe }) => {
       expect(eclairement(c.lumieres, lampe.point), `graine ${c.graine}`).toBeGreaterThanOrEqual(lampe.min)
       expect(c.lumieres.filter(l => l.isPointLight).length, `graine ${c.graine}`).toBeLessThanOrEqual(8)
     }
+  })
+
+  // Le suiveur d'une cible (routine suiveur d'une entrée de garde) : chaque place qu'il peut prendre auprès d'elle est
+  // libre, et le segment de la cible à cette place aussi (règle « Lignes droites » : il la rejoint sans contourner)
+  it.runIf(!!POSTES.find(p => p.numero === numero).garde)('les places du garde qui suit sa cible, et ses chemins vers elles, sont libres', () => {
+    const suivi = m.casting.gardes.entrees?.find(e => e.routine?.type === 'suiveur')
+    expect(suivi?.routine, 'un garde de la mission suit sa cible').toBeTruthy()
+    for (const c of lesCartes) expect(placesDuGarde(numero, suivi.routine.decalage, c.obstacles), `graine ${c.graine}`).toEqual([])
+  })
+})
+
+// Les défauts des places du garde qui suit une cible (decalage : [à sa droite, devant elle], m) : la cible sur la grille
+// de l'entrée, à chacun de ses caps ; les places du décalage et de son symétrique (placeLaPlusProche, src/campaign/
+// routines.js), puis le segment de la cible à chacune.
+function placesDuGarde(numero, [droite, devant], obstacles) {
+  const { grille: [xs, zs], caps } = POSTES.find(p => p.numero === numero).garde
+  const places = [], segments = []
+  for (const [x] of grille(xs, [0], [0])) for (const z of zs) for (const cap of caps) {
+    for (const sv of devant ? [1, -1] : [1]) for (const sd of droite ? [1, -1] : [1]) {
+      const p = pointDuSuiveur({ x, z, cap }, [sd * droite, sv * devant])
+      const nom = `garde de la cible en (${x} ; ${z}), cap ${cap.toFixed(2)}`
+      places.push({ nom, x: p.x, z: p.z })
+      segments.push({ nom, de: [x, z], vers: [p.x, p.z] })
+    }
+  }
+  return [...apparitionsLibres(places, obstacles), ...cheminsLibres(segments, obstacles)]
+}
+
+// Témoin des places du garde de M1 (tâche 3b.8) : à côté de Markov (décalage [1,8 ; 0], à sa droite ou à sa gauche, dans
+// les comptoirs des étals), au lieu de derrière lui ou devant lui dans l'allée : rouge.
+describe('M1 : témoin des places du garde', () => {
+  it('le garde à côté de Markov (décalage [1,8 ; 0]) tombe dans les comptoirs : relevé', () => {
+    const info = withSeed(1000, MAP_BUILDERS[0])
+    const defauts = placesDuGarde(1, [1.8, 0], getObstacles())
+    clearMap()
+    expect(defauts.length, 'places dans les comptoirs').toBeGreaterThan(0)
+    expect(info.ancres.zones.allee).toEqual({ minX: -1.6, maxX: 8.4, minZ: -1.1, maxZ: -0.9 })
   })
 })
 
