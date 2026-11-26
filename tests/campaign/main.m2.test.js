@@ -48,7 +48,7 @@ const corps = nom => MAIN_SRC.slice(a.fns.get(nom).start, a.fns.get(nom).end)
 const appels = nom => callsIn(a, nom).map(c => MAIN_SRC.slice(c.start, c.end))
 
 describe('lecture du source', () => {
-  it('le tir manqué : reactionsAuTirManque(npcs, shotPos, currentMission), puis l\'alerte des gardes ; plus de fleeNearby(shotPos, 20) ni de reactNearby(shotPos, 28)', () => {
+  it('le tir manqué : reactionsAuTirManque, puis l\'alerte des gardes ; ni fleeNearby ni reactNearby au point', () => {
     const r = appels('resolveBullet')
     expect(r).toContain('reactionsAuTirManque(npcs, shotPos, currentMission)')
     expect(r).toContain('checkGuardAlert(shotPos, stats)')
@@ -71,7 +71,8 @@ describe('lecture du source', () => {
 
   it('avancerRegles : la réaction \'accroupi\' accroupit la cible, la course vers l\'issue en suite', () => {
     expect(corps('avancerRegles')).toMatch(/quoi === 'accroupi'/)
-    expect(appels('avancerRegles')).toEqual(expect.arrayContaining([expect.stringMatching(/^r\.pnj\.react\(.*\{ dureeS: r\.dureeS, puis: .*fuirVersLaSortie/)]))
+    const accroupir = /^r\.pnj\.react\(.*\{ dureeS: r\.dureeS, puis: .*fuirVersLaSortie/
+    expect(appels('avancerRegles')).toEqual(expect.arrayContaining([expect.stringMatching(accroupir)]))
   })
 
   it('surUneMort : une cible tombée est dite à l\'alarme (cibleAbattue)', () => {
@@ -197,7 +198,7 @@ describe('le fil d\'un tir manqué en M2 : il ne parle de fuite que si une cible
   const cas = r => ({ fil: r.fil, civil: r.civil.fuites,
     luc: r.luc.fuites + r.luc.reactions, marc: r.marc.fuites + r.marc.reactions })
 
-  it('les frères qui marchent à 3 m, un civil à 6 m : le civil fuit, les frères attendent leur réaction, « Tir manqué »', () => {
+  it('les frères à 3 m qui marchent, un civil à 6 m : le civil fuit, les frères attendent, « Tir manqué »', () => {
     expect(cas(tirManque(M2))).toEqual({ fil: ['Tir manqué'], civil: 1, luc: 0, marc: 0 })
   })
 
