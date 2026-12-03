@@ -56,11 +56,43 @@ describe('vitre : la balle la traverse, sa traversée est relevée', () => {
     expect(maps.vitres()).toEqual([])
   })
 
-  it('aucune des six cartes n\'en pose encore (les sous-lots 3b et 3c le feront)', () => {
+  // Depuis la tâche 3b.11 du lot 3, M6 pose la baie de la villa (30 × 7,9 m, en z = −16,05) et les vitrages de
+  // l'atelier du tireur (de part et d'autre de son ouverture, ses côtés, son fond, sa verrière) ; la cabine de la grue de
+  // M3 viendra au sous-lot 3c. Témoins : la garde d'avant la tâche (aucune vitre nulle part) rouge sur la carte neuve de
+  // M6, et celle-ci rouge sur la carte d'avant (aucune vitre).
+  it('M6 pose sa baie et les vitrages de l\'atelier ; les autres cartes n\'en posent pas encore (3c pour M3)', () => {
     maps.MAP_BUILDERS.forEach((build, i) => {
       withSeed(1000 + i, build)
-      expect(maps.vitres(), `M${i + 1}`).toEqual([])
+      if (i === 5) {
+        const baie = maps.vitres().filter(v => new THREE.Box3().setFromObject(v).getSize(new THREE.Vector3()).x > 29)
+        expect(baie, 'la baie de la villa').toHaveLength(1)
+        const b = new THREE.Box3().setFromObject(baie[0])
+        expect([b.min.x, b.max.x, b.min.z, b.max.z].map(v => +v.toFixed(2))).toEqual([-15, 15, -16.05, -16.05])
+        expect(+(b.max.y - b.min.y).toFixed(2)).toBe(7.9)
+        // le verre de l'atelier, d'un seul maillage, du bord du panneau relevé (z = 12,98) au fond de la verrière (z = 17)
+        const atelier = maps.vitres().filter(v => new THREE.Box3().setFromObject(v).min.z > 12)
+        expect(atelier, 'le verre de l\'atelier').toHaveLength(1)
+        const a = new THREE.Box3().setFromObject(atelier[0])
+        expect([a.min.x, a.max.x, a.min.z, a.max.z].map(v => +v.toFixed(2))).toEqual([-3, 3, 12.98, 17])
+        expect(maps.vitres(), 'la baie et l\'atelier, rien d\'autre').toHaveLength(2)
+      } else expect(maps.vitres(), `M${i + 1}`).toEqual([])
     })
+  })
+
+  // Le tir de M6 : de l'œil vers le milieu de la piste, la balle traverse la baie (relevée en z = −16,05), puis s'arrête
+  // sur le parquet ; l'ouverture de l'atelier n'a pas de verre, rien n'est relevé avant la baie.
+  it('M6 : de l\'œil vers le milieu de la piste, la traversée de la baie est relevée, puis le parquet', () => {
+    const info = withSeed(1005, maps.MAP_BUILDERS[5])
+    const oeil = new THREE.Vector3(...info.ancres.oeil)
+    const piste = new THREE.Vector3(0, 0, -20)
+    const ray = new THREE.Ray(oeil, piste.clone().sub(oeil).normalize())
+    const r = impactSurSegment({ ray, longueur: oeil.distanceTo(piste) + 1, objets: maps.solidMeshes(), vitres: maps.vitres() })
+    expect(r.traversees).toHaveLength(1)
+    expect(r.traversees[0].point.z).toBeCloseTo(-16.05, 3)
+    expect(r.traversees[0].surface).toBe('verre')
+    expect(r.impact).toMatchObject({ kind: 'decor', surface: 'sol' })
+    expect(r.impact.point.y).toBeCloseTo(0, 3)
+    expect(r.impact.point.z).toBeCloseTo(-20, 2)
   })
 
   it('la recherche du segment relève la traversée d\'une vitre de la carte', () => {

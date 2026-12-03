@@ -33,6 +33,16 @@ import * as THREE from 'three'
 // Témoins : la carte et la mission d'avant la tâche (l'œil dans la dalle et le muret, 31,5 m pour 42, lampadaires de
 // 1,2 cd, ni encaissement ni ruelle), vues rouges ; la boucherie et l'étal au premier jet du plan (un mètre plus près de
 // la place), rejoués plus bas sur les obstacles de la vraie carte avancés d'un mètre.
+//
+// M6 (tâche 3b.11) : la villa Moreau vue de l'atelier sous verrière, sur le toit de l'immeuble d'en face, reculé de 9 m.
+// L'œil en (0 ; 17,6 ; 14,2), 0,6 m derrière l'ouverture de l'atelier (sans verre, de x = −0,9 à 0,9, de l'allège à
+// 16,95 m à la traverse à 18,2 m) ; la salle se voit à travers la baie vitrée (une vitre : la balle la traverse, sa
+// traversée est relevée), entre les montants. Les places des 14 invités qui ne dansent pas (4 au bar, 2 au DJ, 2 debout
+// côté baie, 6 sur les deux canapés : la fête de 3b.12, écrites ici dès 3b.11) et le canapé du commanditaire se voient
+// des hanches à la tête ; le regard, le milieu de la piste à hauteur de tête, à 37,74 m pour 38 annoncés. La cible
+// assise compte par son point debout (le pas debout de sa place) : assise, elle est dans la banquette, c'est voulu.
+// Témoin : la carte et la mission d'avant la tâche (l'œil dans le volume de l'immeuble du tireur, 25,7 m pour 38, la
+// cible née dans le canapé et levée à 0,5 m, contre la table basse), vues rouges.
 
 // Les cartes posent leurs objets dans la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../src/scene.js', async () => {
@@ -58,8 +68,17 @@ function grille([x0, x1, pas], zs, ys) {
   return out
 }
 
+// Les places des 14 invités de M6 qui ne dansent pas (plan du sous-lot 3b, tâche 3b.12 ; ancres de la carte à partir
+// de cette tâche) : [x, z]. Debout : quatre au bar, deux au DJ, deux côté baie ; assis : trois sur le canapé du fond,
+// trois sur le canapé côté baie.
+const PLACES_M6_DEBOUT = [
+  [11.7, -22.5], [11.7, -21], [11.7, -19.5], [11.7, -18], [1.5, -22.4], [4.5, -22.4], [6.5, -17], [9, -17],
+]
+const PLACES_M6_ASSIS = [[-10.7, -23.75], [-9.5, -23.75], [-8.3, -23.75], [-10.7, -17.3], [-9.5, -17.3], [-8.3, -17.3]]
+
 // Une entrée par mission réécrite. lignes : les points que l'œil doit voir ; lampe : le point qu'une lampe de la mission
-// éclaire, et l'éclairement voulu (unités de three r185, comparable à l'ambiante de nuit, 0,85).
+// éclaire, et l'éclairement voulu (unités de three r185, comparable à l'ambiante de nuit, 0,85), ou null ; maxLumieres :
+// le nombre de PointLight que la carte garde au plus (8 par défaut).
 const POSTES = [
   {
     numero: 1,
@@ -80,6 +99,21 @@ const POSTES = [
     // La paire des frères (tâche 3b.10) : Luc sur la grille de l'encaissement (pas de 0,25 m), à 24 caps (tous les 15°) ;
     // Marc à 1,2 m de lui, à sa droite ou à sa gauche ; l'embouchure de la ruelle, la sortie de la carte
     paire: { zone: 'encaissement', pas: 0.25, caps: 24, decalage: 1.2, sortie: 'ruelle' },
+  },
+  {
+    numero: 6,
+    // Les places des 14 invités qui ne dansent pas (fête de 3b.12) : debout, des hanches à la tête ; assis, de l'assise
+    // à la tête ; et le canapé du commanditaire (3b.11), assis
+    lignes: [
+      ...PLACES_M6_DEBOUT.flatMap(([x, z]) => [1.0, 1.35, 1.7].map(y => [x, y, z])),
+      ...PLACES_M6_ASSIS.flatMap(([x, z]) => [0.8, 1.05, 1.3].map(y => [x, y, z])),
+      [-9.5, 0.8, -23.75], [-9.5, 1.05, -23.75], [-9.5, 1.3, -23.75],
+    ],
+    // Une salle de fête : ses lumières sont celles du jeu d'avant la tâche (cinq plafonniers, cinq projecteurs de
+    // couleur), les néons et les deux lampadaires côté villa ; aucune lampe de mission ne vise un point, l'ambiante de la
+    // carte éclaire la salle
+    lampe: null,
+    maxLumieres: 14,
   },
 ]
 
@@ -108,7 +142,10 @@ function montage(m, lieux, obstacles, random) {
   }) : null)
   m.casting.cibles.forEach((c, i) => {
     const o = optionsDeCible(c, i, lieux, commun, routineDe(c.routine, c.zone, m.allure.cibles))
-    cibles.push(o); points.push({ nom: `cible ${i}`, x: o.x, z: o.z })
+    cibles.push(o)
+    // Une cible assise (sa place a un pas debout) est dans la banquette, c'est voulu : compte le point où elle se lève
+    if (o.standUp) points.push({ nom: `cible ${i}, debout`, x: o.x + o.standUp[0], z: o.z + o.standUp[1] })
+    else points.push({ nom: `cible ${i}`, x: o.x, z: o.z })
   })
   const gardes = m.casting.gardes
   for (let i = 0; i < nombreDeGardes(gardes); i++) {
@@ -124,7 +161,7 @@ function montage(m, lieux, obstacles, random) {
   return points
 }
 
-describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe }) => {
+describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe, maxLumieres = 8 }) => {
   const m = missionFor(numero)
   const lesCartes = cartes(numero)
   clearMap()
@@ -158,10 +195,15 @@ describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe }) => {
     }
   })
 
-  it(`la lampe de la mission éclaire (${lampe.point.join(' ; ')}) d'au moins ${lampe.min}, et la carte a au plus 8 PointLight`, () => {
+  it.runIf(!!lampe)(`la lampe de la mission éclaire (${lampe?.point.join(' ; ')}) d'au moins ${lampe?.min}`, () => {
     for (const c of lesCartes) {
       expect(eclairement(c.lumieres, lampe.point), `graine ${c.graine}`).toBeGreaterThanOrEqual(lampe.min)
-      expect(c.lumieres.filter(l => l.isPointLight).length, `graine ${c.graine}`).toBeLessThanOrEqual(8)
+    }
+  })
+
+  it(`la carte a au plus ${maxLumieres} PointLight`, () => {
+    for (const c of lesCartes) {
+      expect(c.lumieres.filter(l => l.isPointLight).length, `graine ${c.graine}`).toBeLessThanOrEqual(maxLumieres)
     }
   })
 
@@ -300,5 +342,130 @@ describe('M2 : le poste chiffré', () => {
     const r = info.ancres.sorties.ruelle
     expect(Math.hypot(r.x + 2, r.z + 19.5), 'du milieu de l\'encaissement').toBeCloseTo(12.02, 2)
     clearMap()
+  })
+})
+
+// Le poste de M6, chiffré : l'œil à 37,74 m du regard (34,2 m à l'horizontale, 38 annoncés : −0,7 %), une plongée de
+// 25,0° ; les têtes des 24 places de la fête (debout à 1,65 m, assises à 1,25 m) de 35,6 à 42,7 m, en plongée de 22,5 à
+// 26,7° (écart 4 de la spec, §2 « 3b »), en lacet de −18,8 à 20° (le bar). Le solide le plus proche de l'œil est la
+// traverse de l'atelier, à 0,81 m (puis l'allège, à 0,82 m) ; à ×3 (le zoom de départ de la mission), toute la lentille
+// de la lunette voit par l'ouverture de l'atelier, vers chaque place de la salle : le premier solide rencontré est à plus
+// de 3 m. La porte d'entrée : une double porte de 2,2 m au milieu du mur gauche (z de −21,6 à −19,4), la sortie à 0,6 m
+// au-delà du mur (écart 13 de la spec). Rien d'opaque ne cache un invité : un néon, une diode, un panneau, une bouteille
+// ne sont pas solides (la balle les traverse, lignesDeTir ne les compte pas), mais ils cachent ce qui est derrière eux.
+describe('M6 : le poste chiffré', () => {
+  const info = withSeed(1000, MAP_BUILDERS[5])
+  const lieux = resoudreAncres(missionFor(6), info.ancres)
+  const solides = solidMeshes().slice()
+  // Tout ce que la carte dessine d'opaque, solide ou non : ni les vitres, ni une matière transparente (la piste)
+  const opaques = []
+  scene.traverse(o => { if (o.isMesh && !o.material.transparent) opaques.push(o) })
+  scene.updateMatrixWorld(true)
+  clearMap()
+
+  it('l\'œil à 37,74 m du regard, 34,2 à l\'horizontale, 25,0° de plongée ; la traverse de l\'atelier à 0,81 m', () => {
+    expect(lieux.regard, 'le poste regarde un point').toBeTruthy()
+    const [dx, dy, dz] = lieux.oeil.map((v, i) => v - lieux.regard[i])
+    expect(Math.hypot(dx, dy, dz)).toBeCloseTo(37.74, 2)
+    expect(Math.hypot(dx, dz)).toBeCloseTo(34.2, 2)
+    expect(Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI).toBeCloseTo(25.0, 1)
+    expect(ecartALAnnonce(lieux.oeil, lieux.regard, 38)).toBeCloseTo(-0.007, 3)
+    const oeil = new THREE.Vector3(...lieux.oeil)
+    const plusProche = solides.map(s => new THREE.Box3().setFromObject(s).distanceToPoint(oeil)).sort((a, b) => a - b)[0]
+    expect(plusProche).toBeCloseTo(0.81, 2)
+  })
+
+  it('les têtes des 24 places de la fête : de 35,6 à 42,7 m, en plongée de 22,5 à 26,7°, en lacet jusqu\'à 20°', () => {
+    const danse = [-4, -2, 0, 2, 4].flatMap(x => [[x, -21.3], [x, -18.7]])
+    const tetes = [...PLACES_M6_DEBOUT, ...danse].map(([x, z]) => [x, 1.65, z])
+      .concat(PLACES_M6_ASSIS.map(([x, z]) => [x, 1.25, z]))
+    const mesures = tetes.map(([x, y, z]) => {
+      const [dx, dy, dz] = [x - lieux.oeil[0], lieux.oeil[1] - y, z - lieux.oeil[2]]
+      const h = Math.hypot(dx, dz)
+      return { d: Math.hypot(h, dy), plongee: Math.atan2(dy, h) * 180 / Math.PI, lacet: Math.atan2(dx, -dz) * 180 / Math.PI }
+    })
+    const borne = (cle, f) => f(...mesures.map(m => m[cle]))
+    expect([borne('d', Math.min), borne('d', Math.max)].map(v => +v.toFixed(1))).toEqual([35.6, 42.7])
+    expect([borne('plongee', Math.min), borne('plongee', Math.max)].map(v => +v.toFixed(1))).toEqual([22.5, 26.7])
+    expect(borne('lacet', Math.max)).toBeCloseTo(20.0, 1)
+  })
+
+  // À ×3 (champ vertical de 20°), la lunette tournée vers chaque place de la fête (à 1,2 m de haut) : son centre et le
+  // bord de sa lentille (un cercle de 0,38 fois la hauteur de l'écran, plus 2 % de vignette : drawScope, src/scope.js ;
+  // le reste de l'écran est noir), en 24 points. Chaque rayon passe par l'ouverture sans verre de l'atelier, et le premier
+  // solide qu'il rencontre est loin de l'atelier (plus de 3 m). Rouge si l'allège, la traverse, un montant ou un vitrage
+  // coupait la vue (un vitrage n'est pas solide : il est compté ici par la boîte de l'ouverture).
+  it('à ×3, toute la lentille de la lunette voit par l\'ouverture de l\'atelier, vers chaque place de la fête', () => {
+    const oeil = new THREE.Vector3(...lieux.oeil)
+    // L'ouverture sans verre de l'atelier, au plan de ses montants (z = 13,6) : entre les montants (x = ±0,9, de 6 cm),
+    // de l'allège (16,95 m) à la traverse (de 6 cm, à 18,2 m)
+    const atelier = { minX: -0.87, maxX: 0.87, minY: 16.95, maxY: 18.17, z: 13.6 }
+    const rc = new THREE.Raycaster()
+    const defauts = []
+    const danse = [-4, -2, 0, 2, 4].flatMap(x => [[x, -21.3], [x, -18.7]])
+    const aspect = 16 / 9, LENTILLE = 0.38 * 2 * 1.02   // rayon de la lentille et de sa vignette, en demi-hauteurs d'écran
+    const cam = new THREE.PerspectiveCamera(20, aspect, 0.1, 200)
+    cam.position.copy(oeil)
+    const bord = [[0, 0], ...Array.from({ length: 24 }, (_, k) => [Math.cos(k * Math.PI / 12), Math.sin(k * Math.PI / 12)])]
+    for (const [x, z] of [...PLACES_M6_DEBOUT, ...PLACES_M6_ASSIS, ...danse]) {
+      cam.lookAt(x, 1.2, z)
+      cam.updateMatrixWorld(true)
+      for (const [u, w] of bord) {
+        rc.setFromCamera(new THREE.Vector2(LENTILLE * u / aspect, LENTILLE * w), cam)
+        const { origin: o, direction: d } = rc.ray
+        // le point où le rayon passe le plan des montants
+        const p = o.clone().addScaledVector(d, (atelier.z - o.z) / d.z)
+        const dedans = p.x > atelier.minX && p.x < atelier.maxX && p.y > atelier.minY && p.y < atelier.maxY
+        const h = rc.intersectObjects(solides, false)[0]
+        if (!dedans || (h && h.distance < 3)) {
+          defauts.push(`vers (${x} ; ${z}), bord (${u.toFixed(2)} ; ${w.toFixed(2)}) : (${p.x.toFixed(2)} ; ${p.y.toFixed(2)})` +
+            `${h && h.distance < 3 ? `, ${h.object.userData.surface} à ${h.distance.toFixed(2)} m` : ''}`)
+        }
+      }
+    }
+    expect(defauts).toEqual([])
+  })
+
+  // De l'œil, chaque invité se voit des hanches à la tête, à chacune des 24 places de la fête (debout : 1,0, 1,35 et
+  // 1,7 m ; assis : 0,8, 1,05 et 1,3 m) : le premier maillage opaque de la carte sur la ligne est au-delà du point.
+  // Témoin : le néon bleu au revers de la baie en (11 ; 4,5 ; −16,13), devant la tête de l'invité du bout du bar
+  // (11,7 ; −22,5), vu rouge.
+  it('rien d\'opaque ne cache un invité, des hanches à la tête, à aucune des 24 places de la fête', () => {
+    const oeil = new THREE.Vector3(...lieux.oeil)
+    const danse = [-4, -2, 0, 2, 4].flatMap(x => [[x, -21.3], [x, -18.7]])
+    const points = [
+      ...[...PLACES_M6_DEBOUT, ...danse].flatMap(([x, z]) => [1.0, 1.35, 1.7].map(y => new THREE.Vector3(x, y, z))),
+      ...PLACES_M6_ASSIS.flatMap(([x, z]) => [0.8, 1.05, 1.3].map(y => new THREE.Vector3(x, y, z))),
+    ]
+    const rc = new THREE.Raycaster()
+    const caches = []
+    for (const p of points) {
+      const d = oeil.distanceTo(p)
+      rc.set(oeil, p.clone().sub(oeil).normalize())
+      rc.far = d - 0.05
+      const h = rc.intersectObjects(opaques, false)[0]
+      if (h) {
+        const c = new THREE.Box3().setFromObject(h.object).getCenter(new THREE.Vector3())
+        const quoi = h.object.name || h.object.geometry.type
+        caches.push(`(${p.x} ; ${p.y} ; ${p.z}) caché à ${h.distance.toFixed(2)} m par ${quoi} ` +
+          `en (${c.toArray().map(v => v.toFixed(2)).join(' ; ')})`)
+      }
+    }
+    expect(caches).toEqual([])
+  })
+
+  it('la porte d\'entrée : la sortie en (−15,6 ; −20,5), au milieu d\'une double porte de 2,2 m dans le mur gauche', () => {
+    expect(info.ancres.sorties).toEqual({ porte: { x: -15.6, z: -20.5 } })
+    // Le mur gauche, de part et d'autre de la porte : un rayon à hauteur de poitrine vers −X s'y arrête en z = −23 et
+    // en z = −18 ; au milieu de la porte, il passe (le couloir est au-delà, son mur du fond en x = −18)
+    const rc = new THREE.Raycaster()
+    const vers = z => {
+      rc.set(new THREE.Vector3(-10, 1.2, z), new THREE.Vector3(-1, 0, 0))
+      return rc.intersectObjects(solides, false)[0]?.point.x
+    }
+    expect(vers(-23)).toBeCloseTo(-14.85, 2)
+    expect(vers(-18)).toBeCloseTo(-14.85, 2)
+    expect(vers(-21.55)).toBeLessThan(-17.8)
+    expect(vers(-19.45)).toBeLessThan(-17.8)
   })
 })

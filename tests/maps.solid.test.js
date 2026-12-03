@@ -105,14 +105,21 @@ const CAS = [
   [4, 'blindé en épave (metal)', v(30, 1, 6), v(1, 0, 0), 'metal', ['x', 31]],
   [4, 'route (sol), tirée du poste', v(0, 7, 24), v(2, -6.8, -28), 'sol', ['y', 0.2]],
   [4, 'promontoire du poste (pierre)', v(0, 3, 20), v(0, 0, 1), 'pierre', ['z', 24]],
-  // M6 fête
+  // M6 fête (réécrite au sous-lot 3b, tâche 3b.11 : la villa Moreau vue de l'atelier sous verrière, le salon réaménagé ;
+  // le premier cas est celui d'avant, toujours vrai). Le canapé du fond : son assise (de 0 à 0,55 m) arrête un rayon bas,
+  // son dossier (de 0,2 à 1 m, contre le mur du fond) un rayon qui passe au-dessus de l'assise.
   [5, 'mur du fond de la salle (pierre)', v(0, 4, -20), v(0, 0, -1), 'pierre', ['z', -24.85]],
-  [5, 'canapé (bois)', v(8, 0.45, -18), v(0, 0, -1), 'bois', ['z', -21.4]],
-  [5, 'table basse (bois)', v(8, 0.2, -18), v(0, 0, -1), 'bois', ['z', -20.05]],
-  // Le poste est sur la face arrière du rebord de la fenêtre : rayon pris un mètre devant (le seuil de départ de la
-  // balle est le sujet de tests/shot/occlusion.test.js).
-  [5, 'parquet sous la piste de danse (sol), tiré devant le poste', v(0.08, 8.64, 4), v(2, -9, -25), 'sol', ['y', 0]],
-  [5, 'rambarde de la baie (metal)', v(3, 1, -10), v(0, 0, -1), 'metal', ['z', -15.9]],
+  [5, 'assise du canapé du fond (bois)', v(-9.5, 0.4, -20), v(0, 0, -1), 'bois', ['z', -23.15]],
+  [5, 'dossier du canapé du fond (bois)', v(-9.5, 0.7, -20), v(0, 0, -1), 'bois', ['z', -24.35]],
+  // La baie est une vitre (tests/maps.vitres.test.js) : un rayon entre ses montants passe ; sur un montant, il s'arrête
+  [5, 'montant de la baie (metal)', v(5.5, 4, -10), v(0, 0, -1), 'metal', ['z', -15.99]],
+  [5, 'allège de l\'atelier du tireur (pierre)', v(0, 16.7, 10), v(0, 0, 1), 'pierre', ['z', 13.5]],
+  [5, 'bar, le long du mur droit (bois)', v(10, 0.6, -20.5), v(1, 0, 0), 'bois', ['x', 12.6]],
+  // Le mur gauche, de part et d'autre de la double porte (z de −21,6 à −19,4) : au milieu de la porte, le rayon passe et
+  // ne s'arrête qu'au mur du fond du couloir (x = −18)
+  [5, 'mur gauche, à côté de la porte (pierre)', v(-10, 1.2, -23), v(-1, 0, 0), 'pierre', ['x', -14.85]],
+  [5, 'mur du fond du couloir, par la porte (pierre)', v(-10, 1.2, -20.5), v(-1, 0, 0), 'pierre', ['x', -17.85]],
+  [5, 'parquet sous la piste de danse (sol), tiré de l\'œil', v(0, 17.6, 14.2), v(2, -17.6, -34.2), 'sol', ['y', 0]],
 ]
 
 describe('décor solide : un rayon vers un mur, un conteneur, une voiture touche un maillage solide de la bonne matière', () => {
@@ -243,12 +250,20 @@ describe('jamais solide : pluie, lumières, vitres, peinture, marqueurs', () => 
     expect(premierSolide(v(-8, 4, 6), v(0, 0, -1))?.surface).toBe('metal')
   })
 
+  // Depuis la tâche 3b.11, le bar est le long du mur droit, ses bouteilles sur une étagère contre le mur, fusionnées par
+  // couleur (maillages nommés « bouteilles ») ; avant, quatre cylindres sur le comptoir du bar de gauche.
   it('M6 fête : les bouteilles du bar (verre) ne sont pas solides, le bar l\'est', () => {
     build(5)
-    const bouteilles = maillages(o => o.geometry.type === 'CylinderGeometry' && Math.abs(centre(o).y - 1.55) < 0.01)
-    expect(bouteilles).toHaveLength(4)
-    for (const b of bouteilles) expect(b.userData.solid).not.toBe(true)
-    expect(premierSolide(v(-10, 0.6, -15), v(0, 0, -1))?.surface).toBe('bois')
+    const bouteilles = maillages(o => o.name === 'bouteilles')
+    expect(bouteilles.length).toBeGreaterThan(0)
+    for (const b of bouteilles) {
+      expect(b.userData.solid).not.toBe(true)
+      expect(centre(b).x).toBeGreaterThan(14)                   // contre le mur droit, derrière le bar
+    }
+    // Tiré à travers les bouteilles, le rayon passe jusqu'au mur droit
+    const c = centre(bouteilles[0])
+    expect(premierSolide(v(14, c.y, c.z), v(1, 0, 0))?.surface).toBe('pierre')
+    expect(premierSolide(v(10, 0.6, -20.5), v(1, 0, 0))?.surface).toBe('bois')
   })
 
   it('les marqueurs des cibles et les PNJ ne sont jamais solides', () => {

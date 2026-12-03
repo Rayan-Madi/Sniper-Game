@@ -293,13 +293,22 @@ describe('sur les cartes du jeu', () => {
     n.dispose()
   })
 
-  it('M6 fête : du poste (posé sur le rebord de la fenêtre), la cible assise sur le canapé est touchée', () => {
+  // Depuis la tâche 3b.11 du lot 3, le poste de M6 est l'atelier sous verrière d'en face, et la salle est derrière une
+  // baie vitrée : la balle traverse la vitre (elle ne l'arrête pas) et sa traversée est relevée sur le segment
+  // (impactSurSegment, celui du tir de main.js), avant la cible. Témoin : la carte d'avant la tâche (aucune vitre, vu rouge).
+  it('M6 fête : de l\'atelier, la cible assise sur le canapé est touchée à travers la baie, traversée relevée', () => {
     const info = withSeed(1005, maps.MAP_BUILDERS[5])
     const { x, z, assise } = info.ancres.places.canape
     const n = cible(x, z, assise)
     const torse = n.hitZones().find(z => z.part === 'torse')
-    const r = tir(vers(v(...info.ancres.oeil), torse.a.clone().lerp(torse.b, 0.5)), [n], info.groundY)
-    expect(r).toMatchObject({ kind: 'npc', npc: n })
+    const oeil = v(...info.ancres.oeil)
+    const visee = torse.a.clone().lerp(torse.b, 0.5)
+    expect(tir(vers(oeil, visee), [n], info.groundY)).toMatchObject({ kind: 'npc', npc: n })
+    const r = occ.impactSurSegment({ ray: vers(oeil, visee), longueur: oeil.distanceTo(visee) + 1, npcs: [n],
+      objets: solides(), vitres: maps.vitres() })
+    expect(r.impact).toMatchObject({ kind: 'npc', npc: n })
+    expect(r.traversees, 'la baie traversée').toHaveLength(1)
+    expect(r.traversees[0].point.z).toBeCloseTo(-16.05, 3)
     n.dispose()
   })
 

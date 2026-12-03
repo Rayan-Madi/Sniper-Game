@@ -624,7 +624,7 @@ describe('nombreDeCivils', () => {
 const BRUMES_D_AVANT_A3 = [
   [0x87a0b0, 50, 140], [0x0a0a18, 40, 100], [0x0a1520, 35, 95], [0x9ab0c0, 70, 160], [0xb0a088, 80, 180], [0x0a0a14, 60, 130],
 ]
-const REFAITES_3B = [1, 2]
+const REFAITES_3B = [1, 2, 6]
 const D_AUJOURDHUI = MISSIONS.filter(m => !REFAITES_3B.includes(m.numero))
 describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas encore refaites)', () => {
   it('profil : la brume que posait sa carte ; plans de la caméra, soleil et cadre d\'ombre d\'avant la tâche A3', () => {
@@ -687,6 +687,13 @@ describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas en
 // ruelle ; ENCHAÎNÉ sous 2 s (« Enchaîne, < 2 s ») ; Luc porte la sacoche que nomme la fiche (décision 10, première
 // lecture), la ligne commune « DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE ». Témoin : le m2.js de 3b.9 (chacun de son côté,
 // ni sortie ni réaction, la fiche d'A7), vu rouge.
+// M6 (tâche 3b.11) : la villa Moreau, de nuit (23 h), vue de l'atelier sous verrière d'en face. Le poste regarde le
+// milieu de la piste à hauteur de tête ; la lunette part à ×3 (« vue sur toute la salle » : le champ de 23,8 m à 38 m
+// couvre la salle ; spec §3, M6), de ×3 à ×6, réglée à 38 m ; la brume de nuit d'avant (de 60 à 130 m, de la couleur du
+// ciel de la carte) ; la lune entre par la baie, au-dessus de l'immeuble du tireur (34,5° de haut : son ombre s'arrête
+// dans la rue). Le commanditaire assis sur le canapé du fond, au téléphone ; les deux gardes et les 24 invités dans la
+// salle, hors des meubles (la fête à rôles fixes et la porte arrivent en 3b.12 et 3b.13). Témoin : le m6.js d'avant la
+// tâche (départ à ×4, le soleil d'initScene, gardes et civils dans la zone de toute la salle), vu rouge.
 describe('valeurs du sous-lot 3b', () => {
   it('M1 : poste, profil de nuit, zoom, réglage, marqueur, et le ciel de la carte à la couleur de la brume', () => {
     const m = missionFor(1)
@@ -776,5 +783,44 @@ describe('valeurs du sous-lot 3b', () => {
     // l'embouchure de la ruelle, reculée du rayon d'atteinte (FUITE.rayonArriveeM, 0,5 m) le long de l'axe qui vient du
     // milieu de l'encaissement : la sortie est atteinte à 11,52 m de Luc, 2,8 s après la chute de Marc (tâche 3b.10)
     expect(cartes[1].info.ancres.sorties).toEqual({ ruelle: { x: 9.48, z: -23.07 } })
+  })
+
+  it('M6 : poste, lunette à ×3 au départ, réglage, profil de nuit (la lune par la baie), sans marqueur, ciel', () => {
+    const m = missionFor(6)
+    expect(m.nom).toBe('Niveau 6 : La Fête')
+    expect(m.poste).toEqual({ oeil: 'oeil', regard: 'regard' })
+    expect(m.zoom).toEqual({ depart: 3, min: 3, max: 6 })
+    expect(m.profil).toEqual({
+      near: 0.1, far: 200,
+      brume: { type: 'lin', couleur: 0x0a0a14, debut: 60, fin: 130 },
+      soleil: { pos: [5, 55, 60], cible: [0, 0, -20] },
+      cadreOmbre: 60,
+    })
+    expect([m.zero, m.marqueurs]).toEqual([38, false])
+    expect(cartes[5].fond?.getHex(), 'le ciel de la carte de M6').toBe(0x0a0a14)
+    expect(cartes[5].info.acoustics, 'le tireur est dans l\'atelier vitré').toBe('interieur')
+    // ni sortie (la porte, ancre de la carte, est citée en 3b.13), ni fenêtre, ni radio : fin immédiate
+    expect([m.sorties, m.abris, m.fenetres, m.radio, m.reaction, m.perteDeVueS, m.fin])
+      .toEqual([[], [], [], [], null, null, { calmeS: 0 }])
+  })
+
+  // Le commanditaire assis sur le canapé du fond, au téléphone (son visage et son polo sombre d'A6) ; les deux gardes et
+  // les 24 invités dans la salle (une zone nommée, hors des meubles : tâche 3b.4) ; la fête et ses rôles fixes, sans
+  // garde, arrivent en 3b.12. Les ancres de la carte : la salle, le canapé (assis à 0,2 m, debout 1,2 m devant lui,
+  // tourné vers le tireur), la porte d'entrée (la sortie que 3b.13 citera, 0,6 m au-delà du mur gauche).
+  it('M6 : le commanditaire au canapé du fond, gardes et invités dans la salle ; les ancres de la villa', () => {
+    const { casting, zone } = missionFor(6)
+    expect(casting.cibles).toEqual([{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, place: 'canape',
+      routine: { type: 'telephone' }, femme: false }])
+    expect(casting.gardes).toEqual({ nombre: 2, entrees: [{ zone: 'salle' }, { zone: 'salle' }] })
+    expect(casting.civils).toEqual({ nombre: 24, danse: true, zone: 'salle' })
+    expect(zone).toBe('zone')
+    const a = cartes[5].info.ancres
+    expect([a.oeil, a.regard]).toEqual([[0, 17.6, 14.2], [0, 1.65, -20]])
+    expect(a.zone).toEqual({ minX: -14, maxX: 14, minZ: -24.5, maxZ: -16.5 })
+    expect(a.zones).toEqual({ salle: { minX: -14, maxX: 12, minZ: -22.4, maxZ: -16.6 } })
+    expect(a.places).toEqual({ canape: { x: -9.5, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 } })
+    expect(a.sorties).toEqual({ porte: { x: -15.6, z: -20.5 } })
+    expect(a.abris).toEqual({})
   })
 })

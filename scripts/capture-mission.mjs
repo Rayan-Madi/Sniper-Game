@@ -17,7 +17,8 @@
 //   tir<n> : lunette<n>, puis un tir sur la vue de départ et APRES images (défaut 12, 200 ms) : balle en vol, sillage
 //   qui monte vers le point visé, vue relevée par le recul, jauge de la culasse sous le réticule (spec du lot 2 §3.3) ;
 //   APRES=4 pour la lueur du coup de feu (éteinte en 140 ms) ; VISER=cible (ou garde, civil, cadenas : __aimAt) vise
-//   ce PNJ avant le tir → shots/<dossier>/tir-m<n>.png.
+//   ce PNJ avant le tir → shots/<dossier>/tir-m<n>.png. La sortie dit l'état de la culasse et de la balle, et les vitres
+//   que le dernier tir mortel a traversées (__mission().tirMortel.traversees ; la baie de M6, tâche 3b.11 du lot 3).
 //   Pour lunette<n> comme pour tir<n> (plan du sous-lot 3b du lot 3, tâche 3b.5) : VISER=quoi[:n[:zone]] vise le n-ième
 //   PNJ vivant de ce rôle (0 par défaut), au milieu de sa zone (torse par défaut, tete, membre), à l'ouverture de la
 //   lunette ; ZOOM=<z>, une fois la lunette ouverte, mène le zoom vers z par crans de molette (bornes de la mission), puis
@@ -225,7 +226,8 @@ async function shoot(target) {
       await js(c, mouse('mousedown', { button: 0 }))
       await js(c, `__step(${+process.env.APRES || 12})`)
       console.log('  après le tir :', JSON.stringify(await js(c,
-        `(({ culasse, reculDeg, pret }) => ({ culasse, reculDeg, pret, balle: __mission().balle, tirs: __mission().tirs }))(__aim())`)))
+        `(({ culasse, reculDeg, pret }) => ({ culasse, reculDeg, pret, balle: __mission().balle, tirs: __mission().tirs,
+          vitres: __mission().tirMortel?.traversees ?? null }))(__aim())`)))
     } else {
       await js(c, `__step(1)`)
     }

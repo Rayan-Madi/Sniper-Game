@@ -13,7 +13,7 @@ import { moduleModifie } from './campaign/moduleModifie.js'
 // il courait le long du canapé, les jambes dans la banquette (vu en capture).
 // Faux modèle Mixamo (tests/gfx/fakeGltf.js, fakeModel : ses maillages nommés comme ceux du vrai, Ch01_Shirt pour
 // gangster_man_02, où se pose la teinte du polo du commanditaire) complété des clips Talk (hanches 40 cm plus bas, comme
-// les vrais modèles) et Run, que portent les sept GLB du jeu ; vraie carte M6 (canapés, table basse, obstacles). Depuis la
+// les vrais modèles) et Run, que portent les sept GLB du jeu ; vraie carte M6 (canapés, guéridon, obstacles). Depuis la
 // tâche 3b.5 du lot 3, le commanditaire est construit par optionsDeCible (src/campaign/apparitions.js), comme mountLevel :
 // assis par l'option assise (la pose et la hauteur), au téléphone par l'option telephone ; onPhone, qui faisait les deux,
 // est retiré.
@@ -50,11 +50,11 @@ beforeEach(async () => {
   ;({ NPC, STATES } = await import('../src/npc.js'))
   maps = await import('../src/maps/index.js')
   await characters.preloadCharacters()
-  M6 = maps.MAP_BUILDERS[5]()   // la fête : canapés, table basse, leurs obstacles ; le commanditaire et son canapé
+  M6 = maps.MAP_BUILDERS[5]()   // la fête : canapés, guéridon, leurs obstacles ; le commanditaire et son canapé
 })
 afterEach(() => vi.restoreAllMocks())
 
-const SHOT_FROM = new THREE.Vector3(0, 9, 5)   // la fenêtre d'en face
+const SHOT_FROM = new THREE.Vector3(0, 17.6, 14.2)   // l'atelier sous verrière, sur le toit d'en face (tâche 3b.11 du lot 3)
 
 // La place du commanditaire dans la carte de M6 (l'ancre que cite sa mission, src/campaign/missions/m6.js).
 const canape = () => M6.ancres.places[M6_MISSION.casting.cibles[0].place]
@@ -93,11 +93,28 @@ function meublesTraverses(x, z) {
 }
 
 describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit', () => {
-  it('assis, il est sur le canapé de gauche (la carte le pose dans la banquette)', () => {
+  it('assis, il est sur le canapé du fond (la carte le pose dans la banquette)', () => {
     const npc = commanditaire()
     const { x, z } = canape()
     expect(meublesTraverses(x, z).length).toBeGreaterThan(0)
     expect(npc.mesh.position.y).toBe(canape().assise)
+  })
+
+  // Le canapé du fond de la villa réaménagée (tâche 3b.11 du lot 3) : contre le mur du fond, tourné vers la baie et le
+  // tireur (cap 0), l'assise à 0,2 m ; levé, le commanditaire se tient 1,2 m devant elle, sans table basse devant le
+  // canapé : de l'assise à 1 m au-delà du point debout, rien à hauteur des jambes. Témoin : le canapé d'avant la tâche
+  // (debout à 0,5 m, la table basse 0,35 m plus loin), vu rouge.
+  it('le canapé du fond : debout 1,2 m devant l\'assise, tourné vers le tireur, sans table basse devant', () => {
+    expect(canape()).toEqual({ x: -9.5, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 })
+    const { x, z, debout: [, dz] } = canape()
+    const genes = []
+    for (let k = 0; k <= 22; k++) {
+      // du bord de l'assise (0,6 m devant la place, jambes comprises) à 1 m au-delà du point debout
+      const zz = z + 0.8 + k * 0.1
+      if (zz > z + dz + 1 + 1e-9) break
+      for (const m of meublesTraverses(x, zz)) genes.push(`z = ${zz.toFixed(2)} : ${m.userData.surface}`)
+    }
+    expect(genes).toEqual([])
   })
 
   it('au téléphone, et quand un tir le fait sursauter : clip Talk, sur le canapé', () => {
@@ -171,13 +188,13 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
     expect(npc.mesh.position.z).toBeCloseTo(z0 + dz, 6)
   })
 
-  it('debout, il court devant le canapé et derrière la table basse, sans traverser les meubles', () => {
+  it('debout, il court devant le canapé, sans traverser les meubles', () => {
     const npc = commanditaire()
     run(npc, 1)
     npc.flee(SHOT_FROM)
     run(npc, 0.25)   // levé
     const traverses = []
-    for (let i = 0; i < 36; i++) {   // 0,6 s de course à 5,6 m/s : il dépasse le canapé et la table basse, vers la gauche
+    for (let i = 0; i < 36; i++) {   // 0,6 s de course à 5,6 m/s : il dépasse le canapé et le guéridon, vers la gauche
       npc.update(1 / 60)
       const { x, z } = npc.mesh.position
       for (const m of meublesTraverses(x, z)) traverses.push(`${x.toFixed(2)}, ${z.toFixed(2)} : ${m.userData.surface}`)

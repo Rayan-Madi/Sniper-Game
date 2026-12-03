@@ -101,46 +101,64 @@ describe('PNJ posés sur le sol de la carte', () => {
 // le contact. La poursuite de la kill-cam (K14) et les plans des cinématiques (C17) voient les véhicules de près.
 // Témoin : la carte de la tâche 3b.7, la camionnette et la voiture rouge à cheval sur le trottoir côté marché, leurs
 // roues côté rue posées à 0 dans sa bordure (vue rouge).
-describe('M1 : les véhicules garés posent sur le sol, sans entrer dans le trottoir', () => {
-  const boite = o => new THREE.Box3().setFromObject(o)
-  const dans = (o, vehicule) => { for (let p = o; p; p = p.parent) if (p === vehicule) return true; return false }
+// M6 (tâche 3b.11) : la voiture garée côté villa, sur la chaussée (un plan 4 cm sous le pas des trottoirs), à 10 cm de
+// la bordure du trottoir. Témoin : la voiture laissée à 0, où car() la pose, ses roues 4 cm au-dessus de la chaussée
+// (vue rouge).
+const boite = o => new THREE.Box3().setFromObject(o)
+const dans = (o, vehicule) => { for (let p = o; p; p = p.parent) if (p === vehicule) return true; return false }
 
-  it('chaque roue touche ce qui est sous elle à 1 cm près, et aucun solide hors de son véhicule n\'y entre', () => {
-    MAP_BUILDERS[0]()
-    scene.updateMatrixWorld(true)
-    const solides = solidMeshes()
-    const vehicules = [...new Set(solides.filter(s => s.userData.surface === 'metal' && s.parent?.isGroup && s.parent.parent === scene)
-      .map(s => s.parent))]
-    expect(vehicules, 'la camionnette et les deux voitures').toHaveLength(3)
-    const defauts = []
-    vehicules.forEach((vehicule, k) => {
-      const cylindres = []
-      vehicule.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry') cylindres.push(o) })
-      const bas = Math.min(...cylindres.map(c => boite(c).min.y))
-      const roues = cylindres.filter(c => boite(c).min.y < bas + 0.02)
-      expect(roues, `véhicule ${k} : quatre roues`).toHaveLength(4)
-      for (const r of roues) {
-        const b = boite(r), c = b.getCenter(new THREE.Vector3())
-        const nom = `véhicule ${k}, roue en (${c.x.toFixed(2)} ; ${c.z.toFixed(2)})`
-        // Ce qui est sous la roue : le premier solide hors du véhicule, sur un rayon vertical parti 1 m au-dessus de son bas
-        const rayon = new THREE.Raycaster(new THREE.Vector3(c.x, b.min.y + 1, c.z), new THREE.Vector3(0, -1, 0))
-        const sous = rayon.intersectObjects(solides, false).find(h => !dans(h.object, vehicule))
-        if (!sous) defauts.push(`${nom} : rien dessous`)
-        else if (Math.abs(b.min.y - sous.point.y) > 0.01) {
-          defauts.push(`${nom} : son bas à ${b.min.y.toFixed(3)} m, ${sous.object.userData.surface} dessous à ${sous.point.y.toFixed(3)} m`)
-        }
-        // Aucun solide hors du véhicule n'entre dans la roue (sa boîte réduite d'1 cm)
-        const reduite = b.clone().expandByScalar(-0.01)
-        for (const s of solides) {
-          if (dans(s, vehicule) || s.geometry.type === 'PlaneGeometry') continue
-          const bs = boite(s)
-          if (bs.intersectsBox(reduite)) {
-            defauts.push(`${nom} : entre dans un solide (${s.userData.surface}) de (${bs.min.toArray().map(v => v.toFixed(2)).join(' ; ')}) ` +
-              `à (${bs.max.toArray().map(v => v.toFixed(2)).join(' ; ')})`)
-          }
+// Les véhicules de la carte n (ses groupes en métal) et leurs défauts de pose, en clair.
+function vehiculesGares(n) {
+  MAP_BUILDERS[n - 1]()
+  scene.updateMatrixWorld(true)
+  const solides = solidMeshes()
+  const enMetal = solides.filter(s => s.userData.surface === 'metal' && s.parent?.isGroup && s.parent.parent === scene)
+  const vehicules = [...new Set(enMetal.map(s => s.parent))]
+  const defauts = []
+  vehicules.forEach((vehicule, k) => {
+    const cylindres = []
+    vehicule.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry') cylindres.push(o) })
+    const bas = Math.min(...cylindres.map(c => boite(c).min.y))
+    const roues = cylindres.filter(c => boite(c).min.y < bas + 0.02)
+    expect(roues, `véhicule ${k} : quatre roues`).toHaveLength(4)
+    for (const r of roues) {
+      const b = boite(r), c = b.getCenter(new THREE.Vector3())
+      const nom = `véhicule ${k}, roue en (${c.x.toFixed(2)} ; ${c.z.toFixed(2)})`
+      // Ce qui est sous la roue : le premier solide hors du véhicule, sur un rayon vertical parti 1 m au-dessus de son bas
+      const rayon = new THREE.Raycaster(new THREE.Vector3(c.x, b.min.y + 1, c.z), new THREE.Vector3(0, -1, 0))
+      const sous = rayon.intersectObjects(solides, false).find(h => !dans(h.object, vehicule))
+      if (!sous) defauts.push(`${nom} : rien dessous`)
+      else if (Math.abs(b.min.y - sous.point.y) > 0.01) {
+        const dessous = `${sous.object.userData.surface} dessous à ${sous.point.y.toFixed(3)} m`
+        defauts.push(`${nom} : son bas à ${b.min.y.toFixed(3)} m, ${dessous}`)
+      }
+      // Aucun solide hors du véhicule n'entre dans la roue (sa boîte réduite d'1 cm)
+      const reduite = b.clone().expandByScalar(-0.01)
+      for (const s of solides) {
+        if (dans(s, vehicule) || s.geometry.type === 'PlaneGeometry') continue
+        const bs = boite(s)
+        if (bs.intersectsBox(reduite)) {
+          const coin = v => v.toArray().map(c => c.toFixed(2)).join(' ; ')
+          defauts.push(`${nom} : entre dans un solide (${s.userData.surface}) de (${coin(bs.min)}) à (${coin(bs.max)})`)
         }
       }
-    })
+    }
+  })
+  return { vehicules, defauts }
+}
+
+describe('M1 : les véhicules garés posent sur le sol, sans entrer dans le trottoir', () => {
+  it('chaque roue touche ce qui est sous elle à 1 cm près, et aucun solide hors de son véhicule n\'y entre', () => {
+    const { vehicules, defauts } = vehiculesGares(1)
+    expect(vehicules, 'la camionnette et les deux voitures').toHaveLength(3)
+    expect(defauts).toEqual([])
+  })
+})
+
+describe('M6 : la voiture garée côté villa pose sur la chaussée, sans entrer dans le trottoir', () => {
+  it('chaque roue touche la chaussée à 1 cm près, et aucun solide hors de la voiture n\'y entre', () => {
+    const { vehicules, defauts } = vehiculesGares(6)
+    expect(vehicules, 'la voiture').toHaveLength(1)
     expect(defauts).toEqual([])
   })
 })

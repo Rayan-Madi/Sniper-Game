@@ -375,10 +375,21 @@ describe('le commanditaire de M6 (optionsDeCible sur sa vraie mission et sa vrai
   })
   it('30 s au téléphone : à sa place, assis, le téléphone à l\'oreille droite', () => casALaPlace(commanditaire()))
   it('en fuite : il se lève devant l\'assise, lâche le téléphone et court', () => casFuite(commanditaire()))
+  // Sa marche est tirée d'une suite à graine (mulberry32), pas du hasard : au hasard, une fois sur cent environ, ses pas
+  // le ramenaient à moins de 0,3 m de sa place au bout des 30 s, et le témoin n'était pas rouge (mesuré à la tâche 3b.11,
+  // sur la nouvelle carte : 7 fois sur 600).
   it('témoin : sans lockState, il quitte sa place en marchant', () => {
     const { lockState, ...sans } = options()
     expect(lockState).toBe('phone')
-    expect(rouge(() => casALaPlace(commanditaire(sans)))).toBe(true)
+    const npc = commanditaire(sans)
+    let a = 20261203
+    vi.spyOn(Math, 'random').mockImplementation(() => {
+      a = (a + 0x6D2B79F5) | 0
+      let t = Math.imul(a ^ (a >>> 15), 1 | a)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    })
+    expect(rouge(() => casALaPlace(npc))).toBe(true)
   })
   it('témoin : sans standUp, il se lève dans le canapé', () => {
     expect(rouge(() => casFuite(commanditaire({ ...options(), standUp: null })))).toBe(true)
