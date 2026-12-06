@@ -34,11 +34,13 @@ const FACADE = 0x12121c
 // le dessous du bassin de 0,42 à 0,50 m, les pieds sur le parquet (0,03 à 0,06 m), le dos 0,20 à 0,31 m derrière les
 // hanches, les mollets et les talons 0,31 m devant elles au moins. L'assise : son dessus à 0,46 m (le bassin s'y enfonce
 // de 4 cm au plus, ou reste au-dessus de 4 cm au plus), profonde de 0,55 m, du dossier à 0,25 m devant les hanches, dont
-// les tibias tombent devant sa face ; les hanches (la place) à 0,3 m du dossier. Le dossier, posé sur le parquet, monte
-// à 0,85 m (0,39 m au-dessus de l'assise, comme un canapé) ; les accoudoirs à 0,66 m. Avant la relecture, la banquette
-// de 1,2 m, centrée sur la place et haute de 0,55 m, et le personnage posé à 0,2 m : les tibias et les chaussures dans la
-// banquette, les pieds à 20 cm du parquet.
-const CANAPE = { assise: 0.46, profondeur: 0.55, dos: 0.3, dossier: 0.85, accoudoir: 0.66 }
+// les tibias tombent devant sa face ; les hanches (la place) à 0,3 m du dossier. Le dossier, posé sur le parquet, et les
+// accoudoirs montent à 0,66 m (0,2 m au-dessus de l'assise : un canapé bas, d'une seule ligne de dessus) : le geste du
+// clip Talk porte le bras droit en arrière, au-dessus du dossier, le coude à 0,71 m au plus bas (seconde relecture ; avec
+// un dossier à 0,85 m, le bras et l'avant-bras y entraient jusqu'à 14 cm sous son dessus). Avant la relecture, la
+// banquette de 1,2 m, centrée sur la place et haute de 0,55 m, et le personnage posé à 0,2 m : les tibias et les
+// chaussures dans la banquette, les pieds à 20 cm du parquet.
+const CANAPE = { assise: 0.46, profondeur: 0.55, dos: 0.3, dossier: 0.66, accoudoir: 0.66 }
 // La face des dossiers qui regarde l'assise : contre le mur du fond (sa face intérieure en z = −24,85 ; dossier de 0,5 m),
 // et côté baie (dossier de 0,4 m, de −16,3 à −16,7)
 const DOSSIER_FOND = -24.35
