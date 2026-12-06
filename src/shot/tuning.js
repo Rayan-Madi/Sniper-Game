@@ -147,6 +147,14 @@ export const FUITE = {
   coneDeg: 80,          // sans sortie ni abri : une cible en fuite hors de ce cône autour du regard de la caméra…
   coneDistanceM: 12,    // …et à plus de cette distance d'elle a fui (le délai pour se retourner) : échec
 }
+// Le passage d'un fuyard qui court vers un point (NPC.fuirVers : la cible vers une issue, en ligne droite, sans contourner
+// personne ; relecture de la tâche 3b.13 du lot 3) : un PNJ qui fuit loin d'un tir n'entre pas dans le couloir de sa course,
+// il s'en écarte à angle droit (NPC._cederLePassage, src/npc.js).
+export const PASSAGE = {
+  demiLargeurM: 0.7,    // le couloir, de part et d'autre de la ligne du coureur (m) : deux corps se frôlent à 0,45 m
+  devantM: 2.5,         // il s'étend jusqu'à cette distance devant le coureur (m : 1 s de course à 2,5 m/s, la fuite de M6)
+  derriereM: 0.5,       // et depuis cette distance derrière lui (m) : à sa hauteur, on s'écarte encore
+}
 
 // ─── Pluie du port (M3) ────────────────────────────────────────────
 // La pluie de l'enquête (src/prologue/ambience.js), démarrée et coupée avec la nappe de la mission (src/audio.js).

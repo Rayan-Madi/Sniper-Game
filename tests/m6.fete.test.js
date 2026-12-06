@@ -25,9 +25,13 @@ import * as THREE from 'three'
 //   de stupeur, puis court vers la porte à 2,5 m/s, l'échec « Le commanditaire a quitté la fête. » en moins de 12 s ;
 //   assise en assis2, sa stupeur ne la tourne pas, elle se lève devant le canapé au bout du fondu, le téléphone lâché, et
 //   passe la porte en moins de 4 s. Témoins : la mission de 3b.12 (fuite latérale, jamais à la porte) et la copie de
-//   panique.js qui n'écarte les cibles que sur apresTirManque (la cible part dès l'impact), rejoués plus bas ; vus rouges
-//   par mutation de src/npc.js (rapport de la tâche) : fuirVers sans _commencerFuite (elle glisse assise, sans se lever
-//   devant le canapé) ; react qui tourne une cible assise vers le tireur.
+//   panique.js qui n'écarte les cibles que sur apresTirManque (la cible part dès l'impact), rejoués plus bas ;
+// - le passage du commanditaire (relecture de 3b.13) : de chacune des 14 places hors de la piste, tir à 2 m d'elle, aucun
+//   invité à moins de 0,5 m d'elle au sol jusqu'à la porte (les fuyards s'écartent de sa course, NPC._cederLePassage),
+//   aucun n'entre dans un meuble ni dans un mur, l'échec à la porte. Témoins, des copies de src/npc.js montées à la place
+//   du NPC (moduleModifie, rejouées plus bas) : fuirVers sans _commencerFuite (elle glisse assise, sans se lever devant le
+//   canapé) ; react qui tourne une cible assise vers le tireur ; aucun écart (les invités la traversent, jusqu'à 0,03 m) ;
+//   le quart de tour d'avant, sans chercher de cap libre (des invités entrent dans les meubles).
 //
 // Faux modèles au squelette Mixamo complet (tests/shot/fakeMixamo.js), le maillage nommé comme le polo de chaque vrai
 // modèle (Ch01_Shirt pour gangster_man_02 : le polo des leurres et de la cible s'y pose), un clip de course, un clip de
@@ -78,6 +82,10 @@ const hz = await import('../src/shot/hitzones.js')
 const { MAIN_SRC, executer } = await import('./gfx/mainSource.js')
 const { moduleModifie } = await import('./campaign/moduleModifie.js')
 const { harnais } = await import('./campaign/reglesHarnais.js')
+const { disposeObject } = await import('../src/gfx/dispose.js')
+const { npcCastsShadow } = await import('../src/gfx/quality.js')
+const phonePose = await import('../src/gfx/phonePose.js')
+const { APPEL, PASSAGE } = await import('../src/shot/tuning.js')
 
 const journal = vi.spyOn(console, 'log').mockImplementation(() => {})
 await characters.preloadCharacters()
@@ -314,9 +322,12 @@ function cameraM6(lieux) {
 // harnais (tests/campaign/reglesHarnais.js), image par image dans l'ordre de la boucle. Le coup entendu à 0 s, sans
 // silencieux (coupEntendu : la réaction d'A8 planifiée au son du départ) ; la balle au parquet en impact [x, y, z],
 // arrivée à 0,06 s : la branche du tir manqué de resolveBullet (reactionsAuTirManque, de panique.js ou d'une copie, puis
-// checkGuardAlert). 13 s d'images au plus. → { images (la cible après chaque image : t, x, y, z, cap, etat, telephone),
-// echecs, t (l'horloge à l'échec), son (l'instant de réaction de la cible, sa distance à l'œil / 343), place, porte }
-function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuTirManque } } = {}) {
+// checkGuardAlert). 13 s d'images au plus. deps : des modules à la place des vrais dans mountLevel (monteur ; une copie
+// de src/npc.js pour les témoins). → { images (la cible après chaque image : t, x, y, z, cap, etat, telephone, et proche :
+// { d, nom }, le PNJ vivant le plus près d'elle, distance au sol), echecs, t (l'horloge à l'échec), son (l'instant de réaction
+// de la cible, sa distance à l'œil / 343), place, porte, entrees (les invités passés du dehors au dedans d'un meuble
+// ou d'un mur élargi de 0,3 m, en clair : sa place, l'instant, la position) }
+function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuTirManque }, deps } = {}) {
   return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
     const [cible] = targets
     const h = harnais({ mission, lieux: currentAnchors, cibles: targets, gardes: guards, autres: civilians,
@@ -325,7 +336,8 @@ function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuT
     h.s.fns.coupEntendu({ silenced: false })
     const son = cible.mesh.position.distanceTo(h.s.etat().camera.position) / 343
     const point = new THREE.Vector3(...impact)
-    const images = []
+    const images = [], entrees = []
+    const dedans = new Map(h.s.etat().npcs.map(n => [n, dansUnObstacle(n.mesh.position)]))
     let t = null, impacte = false
     for (let k = 1; k <= 13 * 60 && h.s.etat().gamePhase === 'playing'; k++) {
       if (!impacte && h.s.etat().missionClock + DT >= 0.06) {
@@ -336,12 +348,24 @@ function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuT
       h.image()
       if (h.s.etat().gamePhase !== 'playing') { t = h.s.etat().missionClock; break }
       const p = cible.mesh.position
+      let proche = null
+      for (const n of h.s.etat().npcs) {
+        if (n === cible || !n.alive) continue
+        const q = n.mesh.position, d = Math.hypot(q.x - p.x, q.z - p.z)
+        if (!proche || d < proche.d) proche = { d, nom: placeDe.get(n).nom }
+        const dans = dansUnObstacle(q)
+        if (dans && !dedans.get(n)) entrees.push(`${placeDe.get(n).nom} à ${h.s.etat().missionClock.toFixed(2)} s, (${q.x.toFixed(2)} ; ${q.z.toFixed(2)})`)
+        dedans.set(n, dans)
+      }
       images.push({ t: h.s.etat().missionClock, x: p.x, y: p.y, z: p.z, cap: cible.mesh.rotation.y, etat: cible.state,
-        telephone: !!cible.telephone?.visible })
+        telephone: !!cible.telephone?.visible, proche })
     }
-    return { images, echecs: h.journal.echecs, t, son, place: placeDe.get(cible), porte: currentAnchors.sorties.porte }
-  }, { placeCibleDev: placeCible })
+    return { images, entrees, echecs: h.journal.echecs, t, son, place: placeDe.get(cible), porte: currentAnchors.sorties.porte }
+  }, { placeCibleDev: placeCible, deps })
 }
+// Dans un obstacle de la carte élargi de 0,3 m (blocked de src/npc.js élargit de 0,35 m : un PNJ qui longe un mur s'arrête
+// à 0,35 m moins un pas de sa boîte)
+const dansUnObstacle = ({ x, z }, r = 0.3) => getObstacles().some(o => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r)
 const ecartDAngle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 const fmt = i => `${i.t.toFixed(3)} s : (${i.x.toFixed(2)} ; ${i.z.toFixed(2)}), ${i.etat}`
 
@@ -427,4 +451,87 @@ describe('M6 : un tir manqué, le commanditaire fuit par la porte à travers la 
     expect(partie, 'partie avant sa réaction').toBeTruthy()
     expect(rouge(() => casFuiteDuBar(r))).toBe(true)
   }, 60000)
+})
+
+// ─── Le passage du commanditaire (relecture de 3b.13) ───────────────────────
+// Les 14 places des non-danseurs, où la cible est tirée (3b.12)
+const NON_DANSEURS = ['bar1', 'bar2', 'bar3', 'bar4', 'dj1', 'dj2', 'baie1', 'baie2',
+  'assis1', 'assis2', 'assis3', 'assis4', 'assis5', 'assis6']
+// Le tir manqué au parquet à 2 m de la place (de son point debout pour une place assise), vers le milieu de la piste
+function impactPres(place) {
+  const x = place.x + (place.debout?.[0] ?? 0), z = place.z + (place.debout?.[1] ?? 0)
+  const dx = 0 - x, dz = -20 - z, d = Math.hypot(dx, dz)
+  return [x + 2 * dx / d, 0, z + 2 * dz / d]
+}
+// Au sol, jamais moins de cet écart entre la cible qui court et un invité (m) : deux corps côte à côte, épaule contre
+// épaule, en sont à 0,45 m environ
+const ECART_MIN_M = 0.5
+// Depuis chacune des 14 places, un tir manqué à 2 m : de sa première image de fuite à la porte, la cible ne passe jamais à
+// moins d'ECART_MIN_M d'un invité vivant, et aucun invité n'entre dans un meuble ou un mur (élargi de 0,3 m) ; elle
+// passe toujours la porte. → les défauts, place par place
+function casPassage(deps) {
+  const places = monte(M6, 1006, e => e.currentAnchors.places, { deps })
+  const defauts = []
+  for (const nom of NON_DANSEURS) {
+    const r = fuiteDansLaFete(M6, nom, impactPres(places[nom]), { deps })
+    expect(r.echecs, `${nom} : la porte`).toEqual([MESSAGE_PORTE])
+    const course = r.images.slice(r.images.findIndex(i => i.etat === STATES.FLEE))
+    const pire = course.reduce((m, i) => i.proche.d < m.proche.d ? i : m)
+    const sous = course.filter(i => i.proche.d < ECART_MIN_M).length
+    if (sous) defauts.push(`${nom} : ${pire.proche.d.toFixed(2)} m de l'invité de ${pire.proche.nom} à ${pire.t.toFixed(2)} s, ${sous} images sous ${ECART_MIN_M} m`)
+    for (const e of r.entrees) defauts.push(`${nom} : l'invité de ${e} dans un meuble ou un mur`)
+  }
+  return defauts
+}
+
+describe('M6 : la course du commanditaire vers la porte, à travers la foule qui s\'écarte (relecture de 3b.13)', () => {
+  it(`depuis les 14 places, un tir manqué à 2 m : jamais à moins de ${ECART_MIN_M} m d'un invité, aucun invité dans un meuble`, () => {
+    expect(casPassage(), `écart au sol de la cible à l'invité le plus proche`).toEqual([])
+  }, 120000)
+})
+
+// ─── Témoins de src/npc.js rejoués ─────────────────────────────────
+// Une copie de src/npc.js modifiée par un remplacement exact (moduleModifie), ses imports rendus par les vrais modules,
+// montée à la place du NPC (monteur, deps) : les témoins de la fuite assise (tâche 3b.13) et du passage (sa relecture),
+// gardés dans ce fichier au lieu d'une mutation passagère.
+function npcModifie(remplacement) {
+  const { NPC: N, STATES: S } = moduleModifie('src/npc.js', remplacement, {
+    THREE, scene, spawnCharacter: characters.spawnCharacter, animateRig: characters.animateRig, getObstacles, disposeObject,
+    npcCastsShadow, zonesFromSkeleton: hz.zonesFromSkeleton, zonesFromProcedural: hz.zonesFromProcedural, boneKey: hz.boneKey,
+    osDuTelephone: phonePose.osDuTelephone, poserTelephone: phonePose.poserTelephone, creerTelephone: phonePose.creerTelephone,
+    tenirTelephone: phonePose.tenirTelephone, allumerEcran: phonePose.allumerEcran, APPEL, PASSAGE,
+  })
+  return { NPC: N, STATES: S }
+}
+const MENER_LE_PASSAGE = '      const pas = this._cederLePassage(spd, wasInside)'
+const CAP_LIBRE = '        const [x, z] = caps.find(([cx, cz]) => !devant(cx, cz)) ?? caps[0]'
+
+describe('témoins de src/npc.js rejoués (une copie modifiée, montée à la place du NPC)', () => {
+  it('la copie neutre passe : la stupeur et le lever d\'assis2, le passage depuis les 14 places', () => {
+    const deps = npcModifie([MENER_LE_PASSAGE, MENER_LE_PASSAGE])
+    const r = fuiteDansLaFete(M6, 'assis2', ASSIS2, { deps })
+    casStupeurAssise(r)
+    casFuiteAssise(r)
+    expect(casPassage(deps)).toEqual([])
+  }, 120000)
+
+  it('fuirVers sans _commencerFuite (l\'état FLEE posé seul) : elle glisse assise, sans pas debout ; rouge', () => {
+    const deps = npcModifie(['    this._commencerFuite()\n    this.lockState = null', '    this.state = STATES.FLEE\n    this.lockState = null'])
+    expect(rouge(() => casFuiteAssise(fuiteDansLaFete(M6, 'assis2', ASSIS2, { deps })))).toBe(true)
+  }, 60000)
+
+  it('react qui tourne un PNJ assis vers le tireur : rouge sur le cap de sa place pendant la stupeur', () => {
+    const deps = npcModifie(['if (dir.length() > 0.01 && !this.assis) {', 'if (dir.length() > 0.01) {'])
+    expect(rouge(() => casStupeurAssise(fuiteDansLaFete(M6, 'assis2', ASSIS2, { deps })))).toBe(true)
+  }, 60000)
+
+  it('sans _cederLePassage (le code de 3b.13) : la cible passe à travers des invités ; rouge', () => {
+    const defauts = casPassage(npcModifie([MENER_LE_PASSAGE, '      const pas = spd']))
+    expect(defauts.filter(d => d.includes(' images sous ')).length, defauts.join('\n')).toBeGreaterThanOrEqual(10)
+  }, 120000)
+
+  it('le quart de tour d\'avant (toujours le même, sans regarder le nouveau cap) : des invités entrent dans un meuble ; rouge', () => {
+    const defauts = casPassage(npcModifie([CAP_LIBRE, '        const [x, z] = caps[0]']))
+    expect(defauts.filter(d => d.endsWith('dans un meuble ou un mur')).length, defauts.join('\n')).toBeGreaterThan(0)
+  }, 120000)
 })
