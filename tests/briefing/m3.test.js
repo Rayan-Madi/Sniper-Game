@@ -293,6 +293,21 @@ describe('M3, les caméras A et B (T3 à T5)', () => {
     expect(await lireGele(COSTUME + 3100, angle, true)).toBeCloseTo(-67.5, 5)
   })
 
+  it('cadran : en plein saut, l\'aiguille passe un peu l\'heure d\'arrivée vers minuit, puis s\'y pose ; d\'un saut en atténué', async () => {
+    const angle = m => +m.$('#m3-aiguille').getAttribute('transform').match(/rotate\((-?[\d.]+)/)[1]
+    // à mi-saut (100 ms sur 200, 0,875 de la courbe 'sortie') : au-delà de l'heure d'arrivée, d'un léger dépassement
+    // (1,9° au plus) ; sans lui, l'aiguille serait encore en deçà (-70,3° au premier saut, -2,8° au dernier)
+    const premier = await lireGele(COSTUME + 2900, angle)                // de 21 h (-90) à 21 h 45 (-67,5)
+    expect(premier).toBeGreaterThan(-67.5 + 1)
+    expect(premier).toBeLessThan(-67.5 + 3)
+    const dernier = await lireGele(COSTUME + 4100, angle)                // de 23 h 15 (-22,5) à minuit (0)
+    expect(dernier).toBeGreaterThan(1)
+    expect(dernier).toBeLessThan(3)
+    // posée à l'heure juste une fois le saut fini (les essais du cadran ci-dessus), et d'emblée en atténué
+    expect(await lireGele(COSTUME + 2900, angle, true)).toBeCloseTo(-67.5, 5)
+    expect(await lireGele(COSTUME + 4100, angle, true)).toBe(0)
+  })
+
   it('traits du registre tracés à la main : courbes, mêmes à chaque montage, chacun se trace quand il tombe', async () => {
     const traits = m => m.$$('#tally .tk').map(t => ({ d: t.getAttribute('d'), l: t.getAttribute('pathLength'), o: getComputedStyle(t).strokeDashoffset }))
     const avant = await lireGele(MIRA + 1800, traits)

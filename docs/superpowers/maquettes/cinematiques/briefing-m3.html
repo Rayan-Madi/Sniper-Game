@@ -250,7 +250,8 @@
   .m3 .reg .tk.on { stroke-dashoffset: 0; transition: stroke-dashoffset 90ms cubic-bezier(.3,.6,.3,1); }
   .m3 .reg .rgn { font-size: 1.5cqw; font-weight: bold; white-space: nowrap; }
   .m3 .reg .rgn b { color: #b4231b; opacity: 0; } .m3 .reg .rgn b.on { opacity: 1; }
-  /* « 0 ERREUR » entouré à la main (C12), à l'encre du fixeur, une fois écrit */
+  /* « 0 ERREUR » entouré à la main (C12), à l'encre du fixeur, une fois écrit ; le bout droit du tracé, presque droit,
+     passe entre le dernier R et le bord du papier, que le texte serre (le trait ne touche ni l'un ni l'autre) */
   .m3 .reg .rgn b { position: relative; }
   .m3 .reg .m3-cerc { position: absolute; left: -.9cqw; top: -.55cqw; width: calc(100% + 1.6cqw); height: calc(100% + 1.05cqw); overflow: visible; pointer-events: none; }
   .m3 .m3-cerc path { fill: none; stroke: #e04848; stroke-width: .2cqw; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
@@ -488,7 +489,7 @@
         <div class="kv" data-reset data-k="TÂCHE ..... " data-v="COMPTE LES TÊTES · TIENT LE REGISTRE"></div>
         <div class="reg" id="regB">
           <div class="rgh">REGISTRE · QUAI 4 · CETTE NUIT</div>
-          <div class="rgr"><svg viewBox="0 0 190 32" id="tally"></svg><span class="rgn"><span id="rgn" data-reset></span> <b id="rge">· 0 ERREUR<svg class="m3-cerc" id="m3-cerc" viewBox="0 0 100 40" preserveAspectRatio="none"><path pathLength="1" d="M10 13 C24 2 82 1 95 15 C104 28 72 39 45 37 C17 35 -1 27 5 16 C8 10 17 6 27 5"/></svg></b></span></div>
+          <div class="rgr"><svg viewBox="0 0 190 32" id="tally"></svg><span class="rgn"><span id="rgn" data-reset></span> <b id="rge">· 0 ERREUR<svg class="m3-cerc" id="m3-cerc" viewBox="0 0 100 40" preserveAspectRatio="none"><path pathLength="1" d="M10 13 C24 2 80 -.5 93.5 8.2 C97 10.5 98.6 15 98.4 20 C99 31 90 39 45 37 C17 35 -1 27 5 16 C8 10 17 6 27 5"/></svg></b></span></div>
         </div>
         <div class="kv hot" data-reset data-k="SIGNE ..... " data-v="T-SHIRT CLAIR · CHIGNON"></div>
         <div class="kv" data-reset data-k="ROUTINE ... " data-v="TOUJOURS À DEUX PAS DE VOSKO"></div>

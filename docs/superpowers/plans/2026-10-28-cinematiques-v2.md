@@ -230,6 +230,7 @@ Lignes recopiées telles quelles de l'audit (`audit-base-design.md`, section 1, 
 - [ ] Spec §3.4, T6 à T10 : onde du coup de feu (0,45 s) et téléphone de Mira ; ★ caméra thermique aux 14 taches ; listing réel et barré ondulé ; coupe à l'échelle à 15° avec arc et « ZÉRO 155 m » ; navette sur le plan ; cadenas, 14 traits, pluie qui redouble ; reflet du titre, feux des grues.
 - [ ] Tests rouges puis verts : 14 taches allumées au gel à 29 400 ms, aucune à 28 100 ms (témoin : absentes) ; front de l'onde chez Mira 450 ± 20 ms après TIR 1 ; pente de la visée de la coupe 15 ± 1° (témoin : 38°, `M3:582`) ; G1 à G7.
 - [ ] Vérification réelle : captures à 23 500, 26 500, 29 500, 34 000, 38 500, 43 000, normal et `attenue=1` ; `cine-perf m3` ; envoyées à Rayan.
+- [ ] Rendu, d'après la relecture de C12 (spec §3.4, M3, « Mesuré ») : M3 est au plafond de la lecture A de D8 (47 animations en cours au plan du port, le maximum de la v1), sans marge pour T6 à T10. `cine-perf m3 --ralenti=4` sur une machine calme, v1 et v2 alternées, avant et après T6 à T10 ; si la p95 de la v2 passe 22 ms sur deux passes (vu en C12 sous une carte graphique occupée : 22,2 et 27,7 ms, contre 17,1 pour la v1), réduire d'abord la tuile de `m3-rainC` (2,15 fois l'aire de l'image) ou le nombre de ronds, mesure alternée à l'appui ; aucun ajout de T6 à T10 ne porte le maximum au-delà de 47.
 - [ ] Commit : `feat(cinematiques): M3, quatorze taches de chaleur dans le conteneur, l'onde du premier tir, la coupe à l'échelle`
 
 #### Audit de design (24 novembre 2026)
