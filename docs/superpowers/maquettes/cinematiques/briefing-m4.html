@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Briefing M4 — Les trois officiers</title>
+<title>Briefing M4 · Les trois officiers</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  /* M4 — Les trois officiers, la base : le tableau d'enquête.
+  /* M4 · Les trois officiers, la base : le tableau d'enquête.
      Un long tableau en liège filmé dans l'arrière-boutique d'Anton. La caméra panoramique vers la droite
      pour révéler la vue satellite de la base en plein jour. Accent : kaki / sable + rouge des fils.
      Repère : #board fait 172 × 42,2 cqw ; le SVG #strings utilise ces mêmes unités (1 = 1 cqw). */
@@ -48,7 +48,7 @@
   .m4 .doc .dl { white-space: nowrap; }
   .m4 .doc .dbody { margin: .45cqw 0 .45cqw; font-size: .92cqw; line-height: 1.55; width: 26cqw; }
   .m4 .doc .dc { white-space: nowrap; }
-  /* censure : barres noires posées au marqueur (classe .cz — ne pas réutiliser comme classe d'état) */
+  /* censure : barres noires posées au marqueur (classe .cz : ne pas réutiliser comme classe d'état) */
   .m4 .cz { position: relative; white-space: nowrap; }
   .m4 .cz::after { content: ''; position: absolute; left: -.15em; right: -.15em; top: .08em; bottom: .02em; background: #15140f;
       transform: scaleX(0); transform-origin: 0 50%; transition: transform .26s cubic-bezier(.7,0,.2,1) calc(var(--i) * .17s); }
@@ -149,6 +149,152 @@
   .m4 .an2::after { content: ''; position: absolute; left: -.2cqw; top: -.05cqw; bottom: -.05cqw; width: 0; background: #d7dccf; transition: width .45s cubic-bezier(.7,0,.2,1); }
   .m4 .an2.gone::after { width: calc(100% + .4cqw); }
   .st.k-frozen .an2::after { transition: none; }
+
+  /* ── v2 (tâche C14, spec cinématiques v2 §3.4, « M4 ») ── */
+  /* CAM 2 vivante : compteur REC au temps vrai depuis l'allumage, arrêté au désaveu (voyant éteint) ; cadre de mise au
+     point à l'allumage et à la fin du travelling (le lieu d'Anton, jamais Anton) */
+  .m4 .m4-rec { color: rgba(214,199,150,.8); text-shadow: none; }
+  .m4 .hud.arret .rec { animation: none; color: rgba(214,199,150,.3); }
+  .m4 .m4-af { position: absolute; z-index: 7; pointer-events: none; opacity: 0; transform: scale(1.18);
+      transition: opacity .12s, transform .25s cubic-bezier(.2,.8,.2,1); }
+  .m4 .m4-af.on { opacity: 1; transform: none; }
+  .m4 .m4-af.on.off { opacity: 0; transition: opacity .3s; }
+  .m4.k-reduced .m4-af { transform: none; }
+  .m4 .m4-af i { position: absolute; width: 1.6cqw; height: 1.6cqw; border: .16cqw solid rgba(214,199,150,.75); }
+  .m4 .m4-af i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+  .m4 .m4-af i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+  .m4 .m4-af i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+  .m4 .m4-af i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+  .m4 #m4-af1 { left: 38cqw; top: 15cqw; width: 24cqw; height: 20cqw; }
+  .m4 #m4-af2 { left: 49cqw; top: 16cqw; width: 24cqw; height: 20cqw; }
+
+  /* caméra de CAM 2 (demande du 3 décembre 2026 : un mouvement voulu par plan) : un cadre autour du travelling de la
+     v1, mené par K.anim (poussée, recul, glissé, dépassement) ; au repos, c'est le cadre de la v1 */
+  .m4 .m4-cam { position: absolute; inset: 0; will-change: transform; }
+  /* parallaxe du travelling : le mur, plus large, glisse deux fois moins que le liège (dans .pan, la même transition
+     qui lui rend la moitié du trajet : -76,4 + 38,2 cqw) ; au gel, il saute à sa fin avec le liège. Un seul facteur en
+     atténué : il suit le liège. Il dépasse à gauche de quoi couvrir le glissé de la caméra ; ses détails restent
+     au-dessus du tableau, hors de la bande des sous-titres. */
+  .m4 .m4-mur { position: absolute; left: -6cqw; top: 0; width: 152cqw; height: 100%; pointer-events: none;
+      transition: transform 1.35s cubic-bezier(.65,0,.25,1); }
+  .m4 .pan.go .m4-mur { transform: translateX(38.2cqw); }
+  .m4.k-reduced .pan.go .m4-mur { transform: none; }
+  .m4 .m4-mur i { position: absolute; display: block; }
+  .m4 .m4-mur .gaine { left: 0; right: 0; top: 3.2cqw; height: .45cqw; box-shadow: 0 .25cqw .4cqw rgba(0,0,0,.5); background:
+      repeating-linear-gradient(90deg, transparent 0 14cqw, rgba(12,10,6,.9) 14cqw 14.9cqw, transparent 14.9cqw 15cqw),
+      linear-gradient(180deg, #3a3122, #5c5038 35%, #282115); }
+  .m4 .m4-mur .boite { left: 63cqw; top: 2.95cqw; width: 2.4cqw; height: 1.05cqw; border: .1cqw solid #1a160e; background: linear-gradient(180deg, #4a4130, #2c2519); }
+  .m4 .m4-mur .b2 { left: 129cqw; }
+
+  /* fuite de lumière chaude au plein soleil (aube), un passage mené par K.anim ; sans dériver en atténué */
+  .m4 .m4-fuite { position: absolute; inset: -12% -25%; z-index: 5; pointer-events: none; opacity: 0; mix-blend-mode: screen; will-change: transform, opacity;
+      background: radial-gradient(ellipse 30% 48% at 74% 10%, rgba(255,214,150,.95), rgba(255,214,150,.4) 45%, transparent 75%),
+                  radial-gradient(ellipse 14% 26% at 60% 2%, rgba(255,214,150,.7), transparent 70%); }
+  /* désaveu : la lampe du liège baisse (voile sur tout le tableau, au-dessus des papiers et des fils) */
+  .m4 .m4-ombre { position: absolute; inset: 0; pointer-events: none; opacity: 0; will-change: opacity;
+      background: radial-gradient(ellipse 60% 80% at 50% 35%, rgba(6,5,3,.34), rgba(6,5,3,.6)); }
+
+  /* encre : le masque de .k-encre sur les tampons de la v1 et les éclaboussures du CLASSIFIÉ, qui suivent la frappe */
+  .m4 .doc .stamp, .m4 .paid { -webkit-mask-image: var(--k-encre); mask-image: var(--k-encre); -webkit-mask-size: 10cqw 10cqw; mask-size: 10cqw 10cqw; }
+  .m4 .m4-ecl { position: absolute; right: 2cqw; top: 9.4cqw; width: 18.9cqw; height: 4.9cqw; overflow: visible; pointer-events: none; z-index: 3;
+      opacity: 0; transform: rotate(-11deg) scale(.86); transition: opacity .06s .17s, transform .14s .17s cubic-bezier(.2,.8,.2,1);
+      -webkit-mask-image: var(--k-encre); mask-image: var(--k-encre); -webkit-mask-size: 10cqw 10cqw; mask-size: 10cqw 10cqw; }
+  .m4 .doc .stamp.on ~ .m4-ecl { opacity: 1; transform: rotate(-11deg); }
+  .m4.k-reduced .doc .m4-ecl { transform: rotate(-11deg); }
+  /* « ×2 » du post-it entouré au feutre */
+  .m4 .m4-x2 { position: relative; }
+  .m4 .m4-cx2 { position: absolute; left: -.6cqw; top: -.4cqw; width: calc(100% + 1.2cqw); height: calc(100% + .8cqw); overflow: visible; pointer-events: none; }
+  .m4 .m4-cx2 path { fill: none; stroke: #b3302a; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .3s cubic-bezier(.2,.8,.2,1); }
+  .m4 .m4-cx2.on path { stroke-dashoffset: 0; }
+  /* liasse de billets sous la fiche RÉSEAU, douille de 5,56 sous scellé au bordereau des fusils, signature « V. » */
+  .m4 .pp.m4-liasse { left: 43.6cqw; top: 24.6cqw; width: 9cqw; height: 4.3cqw; box-shadow: .2cqw .35cqw .7cqw rgba(0,0,0,.5); }
+  .m4 .m4-liasse i { position: absolute; inset: 0; border: .1cqw solid #6f765e; background:
+      radial-gradient(ellipse 18% 32% at 72% 50%, rgba(70,80,60,.45), transparent 70%),
+      repeating-linear-gradient(90deg, rgba(70,80,60,.12) 0 .12cqw, transparent .12cqw .5cqw), #a2a88d; }
+  .m4 .m4-liasse i:nth-child(1) { transform: translate(.35cqw, .3cqw); filter: brightness(.78); }
+  .m4 .m4-liasse i:nth-child(2) { transform: translate(.15cqw, .12cqw); filter: brightness(.88); }
+  .m4 .m4-liasse b { position: absolute; left: 3.1cqw; top: -.15cqw; bottom: -.15cqw; width: 2.2cqw; background: #d8cfa9; box-shadow: 0 0 .2cqw rgba(0,0,0,.35); }
+  .m4 .m4-scelle { position: absolute; left: 1.2cqw; top: 8.25cqw; width: 4.2cqw; height: 5cqw; overflow: visible; pointer-events: none;
+      transform: rotate(3deg); transform-origin: 50% 0; filter: drop-shadow(.15cqw .3cqw .3cqw rgba(0,0,0,.45)); }
+  .m4 .m4-sig { position: absolute; left: .7cqw; bottom: .45cqw; width: 3.4cqw; height: 1.8cqw; overflow: visible; pointer-events: none; }
+  .m4 .m4-sig path { fill: none; stroke: #262b38; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+      transition: stroke-dashoffset .26s ease-in-out; }
+  .m4 .m4-sig.on path { stroke-dashoffset: 0; }
+  .m4 #m4-v2 path { transition-delay: .12s; }
+  .m4 #m4-v3 path { transition-delay: .24s; }
+  /* nuancier d'identification : silhouette en couleur et pastille, au verrouillage (les portraits passent au kaki) */
+  .m4 .m4-nu { position: absolute; top: 1.05cqw; right: .3cqw; width: 2.6cqw; height: 2.5cqw; overflow: visible; pointer-events: none;
+      opacity: 0; transform: scale(1.35); transform-origin: 100% 0; transition: opacity .15s, transform .22s cubic-bezier(.3,1.4,.5,1); }
+  .m4 .m4-nu.on { opacity: 1; transform: none; }
+  .m4.k-reduced .m4-nu { transform: none; }
+
+  /* svg superposé à la vue satellite (même viewBox, son calque à lui) : ce qui s'y trace ne repeint pas la vue */
+  .m4 .m4-sur { will-change: transform; pointer-events: none; overflow: hidden; }
+  .m4 .m4-sur text { font-family: 'Courier New', Courier, monospace; font-size: 9px; font-weight: bold; text-shadow: none; }
+  .m4 .m4-sur .f4 { opacity: 0; transition: opacity .2s; }
+  .m4 .m4-sur .f4.on { opacity: 1; }
+  /* carte de tir : cercles de 100 à 400 m à l'encre du plan, 430 m en jaune */
+  .m4 .m4-ann path { fill: none; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .m4 .m4-ann path.arc { stroke: #2a271b; stroke-opacity: .7; stroke-width: 1.1; }
+  .m4 .m4-ann path.sous { stroke: #2b2310; stroke-opacity: .5; stroke-width: 4.6; }
+  .m4 #m4-a430 path.arc { stroke: #f0c040; stroke-opacity: 1; stroke-width: 2.2; }
+  .m4 .m4-ann text { fill: #2a271b; text-anchor: middle; paint-order: stroke; stroke: rgba(214,205,170,.85); stroke-width: 2.6; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
+  .m4 .m4-ann .on text { opacity: 1; }
+  .m4 #m4-zero text { fill: #f0c040; text-anchor: middle; }
+  /* « ZÉRO 430 m » sort de sous le compteur comme un tiroir (son groupe parent le coupe au bas du cartouche) */
+  .m4 .m4-sur #m4-zero { transform: translateY(-13px); transition: opacity .1s, transform .22s cubic-bezier(.2,.8,.2,1); }
+  .m4 .m4-sur #m4-zero.on { transform: none; }
+  .m4.k-reduced .m4-sur #m4-zero { transform: none; transition: opacity .2s; }
+  /* raccord de lumière vers « ton poste » : le soleil accroche la cuve du château d'eau (aube), mené par K.anim */
+  .m4 #m4-reflet { opacity: 0; }
+  .m4 #m4-reflet path { fill: rgb(255,214,150); }
+  /* coupe à l'échelle */
+  .m4 .m4-coupe .sol { stroke: #e9dfbd; stroke-opacity: .55; stroke-width: 1; }
+  .m4 .m4-coupe .ref { fill: none; stroke: #e9dfbd; stroke-opacity: .4; stroke-width: .8; stroke-dasharray: 3 3; }
+  .m4 .m4-coupe .tour { fill: none; stroke: #f0c040; stroke-width: 1.2; }
+  .m4 .m4-coupe .cuve { fill: #f0c040; }
+  .m4 .m4-coupe .cible { fill: #e04848; }
+  .m4 #m4-ctir { fill: none; stroke: #f0c040; stroke-width: 1.4; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  /* itinéraires et fuites : tirets rouges révélés par un masque que K.anim trace */
+  .m4 .m4-iti .rev, .m4 .m4-fuites .rev { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .m4 .m4-iti .tir { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  /* ils ont servi : en retrait quand le champ de tir s'ouvre (la carte de tir d'abord) */
+  .m4 .m4-iti { transition: opacity .3s; }
+  .m4 .m4-iti.loin { opacity: .4; }
+  .m4 .m4-fuites .tir { fill: none; stroke-width: 1.8; stroke-linecap: round; }
+  .m4 .m4-fuites .fl { opacity: 0; }
+  .m4 .m4-fuites circle.porte { fill: none; stroke: #e04848; stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .25s cubic-bezier(.2,.8,.2,1); }
+  .m4 .m4-fuites circle.porte.on { stroke-dashoffset: 0; }
+  /* ★ la frise des 6 s : les tirs et leur vol en jaune, le son et la fuite jusqu'à l'igloo en rouge */
+  .m4 .m4-frise text { fill: #e9dfbd; text-anchor: middle; font-size: 10px; }
+  /* elle entre en se déroulant de son bord haut, sous « ZÉRO 430 m » ; en fondu seul en atténué */
+  .m4 .m4-sur .m4-frise { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); transition: opacity .12s, transform .26s cubic-bezier(.2,.8,.2,1); }
+  .m4 .m4-sur .m4-frise.on { transform: none; }
+  .m4.k-reduced .m4-sur .m4-frise { transform: none; transition: opacity .2s; }
+  .m4 .m4-frise text.n { fill: #15130d; }
+  .m4 .m4-frise .axe, .m4 .m4-frise .grad { fill: none; stroke: #e9dfbd; stroke-opacity: .6; stroke-width: .9; }
+  .m4 .m4-frise .ft, .m4 .m4-frise .fs, .m4 .m4-frise .fi { opacity: 0; transition: opacity .12s; }
+  .m4 .m4-frise .ft.on, .m4 .m4-frise .fs.on, .m4 .m4-frise .fi.on { opacity: 1; }
+  .m4 .m4-frise .pas { fill: #f0c040; transform-box: fill-box; transform-origin: center; transform: scale(1.8); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+  .m4 .m4-frise .ft.on .pas { transform: none; }
+  .m4.k-reduced .m4-frise .pas { transform: none; }
+  .m4 .m4-frise .vol { stroke: #f0c040; stroke-width: 2.4; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .18s cubic-bezier(.2,.8,.2,1) .08s; }
+  .m4 .m4-frise .ft.on .vol { stroke-dashoffset: 0; }
+  .m4 .m4-frise .impact { fill: none; stroke: #e04848; stroke-width: 1.6; }
+  /* à « 3 TIRS EN 6 S », l'alerte court du son jusqu'à 6 s, puis l'igloo se ferme au bout ; posés d'emblée en atténué */
+  .m4 .m4-frise .alerte { stroke: #e04848; stroke-opacity: .85; stroke-width: 1.6; transform-box: fill-box; transform-origin: 0 50%; transform: scaleX(0);
+      transition: transform .28s cubic-bezier(.4,0,.2,1); }
+  .m4 .m4-frise .fs.on .alerte { transform: none; }
+  .m4 .m4-frise .abri { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(.4); opacity: 0;
+      transition: opacity .1s .26s, transform .2s cubic-bezier(.3,1.4,.5,1) .26s; }
+  .m4 .m4-frise .fi.on .abri { transform: none; opacity: 1; }
+  .m4.k-reduced .m4-frise .alerte { transform: none; }
+  .m4.k-reduced .m4-frise .abri { transform: none; transition: opacity .15s; }
+  .m4 .m4-frise .onde { fill: none; stroke: #e04848; stroke-width: 1.1; stroke-dasharray: 2 2; }
+  .m4 .m4-frise .arcs { fill: none; stroke: #e04848; stroke-width: 1.1; stroke-linecap: round; }
+  .m4 .m4-frise .igloo { fill: #e04848; }
+  /* horloge du rendez-vous */
+  .m4 .m4-horl line { stroke: #f0c040; stroke-linecap: round; }
 </style>
 </head>
 <body>
@@ -157,9 +303,13 @@
     <div class="bg"></div>
     <div class="scene" id="scene">
 
-      <div class="hud" id="hud"><span class="rec">●</span><span>CAM 2 · <span class="an2" id="hloc">ARRIÈRE-BOUTIQUE</span> · AFFAIRE 04</span></div>
+      <div class="hud" id="hud"><span class="rec">●</span><span>CAM 2 · <span class="an2" id="hloc">ARRIÈRE-BOUTIQUE</span> · AFFAIRE 04</span><span class="m4-rec" id="m4-rec">· <span id="m4-rech">00:00:00</span></span></div>
+      <div class="m4-af" id="m4-af1"><i></i><i></i><i></i><i></i></div>
+      <div class="m4-af" id="m4-af2"><i></i><i></i><i></i><i></i></div>
 
-      <div class="wall" id="wall"><div class="pan" id="pan"><div class="board" id="board">
+      <div class="wall" id="wall"><div class="m4-cam" id="m4-cam"><div class="pan" id="pan">
+        <div class="m4-mur" id="m4-mur"><i class="gaine"></i><i class="boite"></i><i class="boite b2"></i></div>
+        <div class="board" id="board">
 
         <div class="pp doc" id="doc">
           <div class="dh">ÉTAT-MAJOR · SÉCURITÉ MILITAIRE</div>
@@ -172,7 +322,12 @@
           <div class="dc"><b>CONCLUSION :</b> CLASSÉ SANS SUITE</div>
           <div class="dl">SIGNÉ : <span class="cz" style="--i:9">Col. Brandt</span></div>
           <div class="stamp" id="stamp">CLASSIFIÉ<small>· DÉFENSE ·</small></div>
-          <div class="sticky" id="sticky">Militaires<br>= tarif <b>×2</b></div>
+          <svg class="m4-ecl" id="m4-ecl" viewBox="0 0 189 49" preserveAspectRatio="none"><g fill="#b3302a" fill-opacity=".88">
+            <circle cx="-6" cy="8" r="4.2"/><circle cx="-13" cy="4" r="1.6"/><circle cx="-17" cy="1.5" r=".9"/><ellipse cx="-4" cy="40" rx="5" ry="2.2" transform="rotate(28 -4 40)"/><circle cx="-11" cy="45" r="1.2"/>
+            <circle cx="44" cy="-5" r="2.6"/><circle cx="50" cy="-10" r="1.1"/><circle cx="121" cy="54" r="3.4"/><circle cx="128" cy="59" r="1.4"/><circle cx="133" cy="62" r=".8"/>
+            <ellipse cx="195" cy="13" rx="5.2" ry="2.4" transform="rotate(-24 195 13)"/><circle cx="203" cy="8" r="1.5"/><circle cx="192" cy="41" r="2.6"/><circle cx="198" cy="46" r="1"/>
+            <circle cx="160" cy="-4" r="1.8"/><circle cx="74" cy="54" r="1.3"/></g></svg>
+          <div class="sticky" id="sticky">Militaires<br>= tarif <b class="m4-x2">×2<svg class="m4-cx2" id="m4-x2" viewBox="0 0 26 23" preserveAspectRatio="none"><path pathLength="1" d="M23.5 6.5 Q22 1.2 12.5 1.6 Q2.2 2.4 2 11.6 Q2.4 21 13.4 21.2 Q23.6 20.6 24.4 12.4 Q24.6 7.4 19.6 4.4"/></svg></b></div>
         </div>
 
         <div class="pp clip" id="clip" style="--r:.8deg">
@@ -181,6 +336,7 @@
           <div class="ctx"></div>
         </div>
 
+        <div class="pp m4-liasse" id="m4-liasse" style="--r:-6deg"><i></i><i></i><i></i><b></b></div>
         <div class="pp net" id="net" style="--r:-1deg">
           <div class="nh">FICHE CENTRALE</div>
           <div class="nn">RÉSEAU<svg class="nring" viewBox="0 0 146 43.5" preserveAspectRatio="none"><ellipse class="dr" id="netring" pathLength="1" cx="73" cy="21.75" rx="70" ry="19.5"/></svg></div>
@@ -188,22 +344,22 @@
           <div class="nl">PAIEMENT · CASH</div>
         </div>
 
-        <div class="pp slip" id="sl1" style="top:3cqw; --r:2deg"><div class="sh">BORDEREAU N° 0417</div><div class="sq">40 FUSILS</div><div class="sd">CAL. 5,56 · 12/05</div><div class="paid" id="pd1">PAYÉ CASH</div></div>
-        <div class="pp slip" id="sl2" style="top:17cqw; --r:-1.5deg"><div class="sh">BORDEREAU N° 0422</div><div class="sq">12 CAISSES</div><div class="sd">MUNITIONS 7,62</div><div class="paid" id="pd2">PAYÉ CASH</div></div>
-        <div class="pp slip" id="sl3" style="top:31cqw; --r:1deg"><div class="sh">BORDEREAU N° 0431</div><div class="sq">4 MORTIERS</div><div class="sd">OBUS 81 MM</div><div class="paid" id="pd3">PAYÉ CASH</div></div>
+        <div class="pp slip" id="sl1" style="top:3cqw; --r:2deg"><div class="sh">BORDEREAU N° 0417</div><div class="sq">40 FUSILS</div><div class="sd">CAL. 5,56 · 12/05</div><div class="paid" id="pd1">PAYÉ CASH</div><svg class="m4-sig" id="m4-v1" viewBox="0 0 34 18"><path pathLength="1" d="M2.5 4 Q4.6 10 7.6 15.6 Q11.6 7.6 17 3.4 Q18.8 2.3 19.4 4.2 M22.6 14.6 L23.8 15.4"/></svg><svg class="m4-scelle" id="m4-scelle" viewBox="0 0 42 50"><rect x="1" y="4" width="40" height="45" rx="2.5" fill="rgba(222,230,234,.18)" stroke="rgba(236,242,245,.5)" stroke-width=".8"/><rect x="1" y="4" width="40" height="4.5" fill="rgba(236,242,245,.28)"/><path d="M19 22 L20 18.5 L23 18.5 L24 22Z" fill="#9a7c3f"/><rect x="18" y="22" width="7" height="18" rx=".6" fill="#a8894a"/><rect x="17.6" y="40" width="7.8" height="1.8" fill="#8c7038"/><rect x="19.2" y="23" width="1.3" height="16" fill="rgba(255,240,200,.45)"/><rect x="0" y="10" width="42" height="6.5" fill="#d8cfa8"/><path d="M4 12.4 H22 M4 14.6 H17" stroke="rgba(40,36,24,.55)" stroke-width=".6"/><circle cx="32.5" cy="13.2" r="2.4" fill="none" stroke="#b3302a" stroke-width=".9"/><path d="M6 22 Q8 34 6.5 46" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="1.2"/><path d="M14 2.6 H28" stroke="#6f6f6f" stroke-width="1.3"/></svg></div>
+        <div class="pp slip" id="sl2" style="top:17cqw; --r:-1.5deg"><div class="sh">BORDEREAU N° 0422</div><div class="sq">12 CAISSES</div><div class="sd">MUNITIONS 7,62</div><div class="paid" id="pd2">PAYÉ CASH</div><svg class="m4-sig" id="m4-v2" viewBox="0 0 34 18"><path pathLength="1" d="M2.5 4 Q4.6 10 7.6 15.6 Q11.6 7.6 17 3.4 Q18.8 2.3 19.4 4.2 M22.6 14.6 L23.8 15.4"/></svg></div>
+        <div class="pp slip" id="sl3" style="top:31cqw; --r:1deg"><div class="sh">BORDEREAU N° 0431</div><div class="sq">4 MORTIERS</div><div class="sd">OBUS 81 MM</div><div class="paid" id="pd3">PAYÉ CASH</div><svg class="m4-sig" id="m4-v3" viewBox="0 0 34 18"><path pathLength="1" d="M2.5 4 Q4.6 10 7.6 15.6 Q11.6 7.6 17 3.4 Q18.8 2.3 19.4 4.2 M22.6 14.6 L23.8 15.4"/></svg></div>
 
         <div class="sus" style="top:1.2cqw">
           <div class="pp pol" id="pol1" style="--r:-2deg"><div class="photo" id="ph1"><img src="img/portrait-mafia-woman-02.png" alt=""><div class="tint"></div><div class="brk" id="brk1"><span></span></div></div><div class="pcap">02/05 · 11:58</div></div>
-          <div class="pp tag" id="tg1" style="--r:1.2deg"><div class="tn">CIBLE 1</div><div class="tr" data-reset data-v="COMMANDANT"></div><div class="tnm" data-reset data-v="VERNE"></div><div class="tx">SIGNE LES BONS</div></div>
+          <div class="pp tag" id="tg1" style="--r:1.2deg"><div class="tn">CIBLE 1</div><div class="tr" data-reset data-v="COMMANDANT"></div><div class="tnm" data-reset data-v="VERNE"></div><div class="tx">SIGNE LES BONS</div><svg class="m4-nu" id="m4-nu1" viewBox="0 0 26 25"><g class="sil" transform="translate(0 4)"><path d="M1 21 L1.6 16.2 Q2.4 14.1 6 13.7 Q9.6 14.1 10.4 16.2 L11 21Z" fill="#1d2a4f"/><rect x="5.1" y="11.6" width="1.8" height="2.4" fill="#b99a7c"/><ellipse cx="6" cy="9.2" rx="2.5" ry="2.9" fill="#b99a7c"/><path d="M3.5 8.9 Q3.6 6 6 5.9 Q8.4 6 8.5 8.9 Q7.6 7.4 6 7.4 Q4.4 7.4 3.5 8.9Z" fill="#2b2018"/><circle cx="6" cy="5" r="1.6" fill="#2b2018"/><rect x="6.6" y="15.4" width="3.8" height="4.8" rx=".3" fill="#7a5c34"/><rect x="7" y="16.2" width="3" height="3.6" fill="#e6e0c8"/></g><circle class="pas" cx="19.6" cy="8.4" r="5.1" fill="#1d2a4f" stroke="rgba(40,36,24,.8)" stroke-width=".7"/></svg></div>
         </div>
         <div class="sus" style="top:15.2cqw">
           <div class="pp pol" id="pol2" style="--r:1.6deg"><div class="photo" id="ph2"><img src="img/portrait-mafia-henchman.png" alt=""><div class="tint"></div><div class="brk" id="brk2"><span></span></div></div><div class="pcap">02/05 · 12:03</div>
             <svg class="hring" viewBox="0 0 85 106.25" preserveAspectRatio="none"><ellipse class="dr" id="helm" pathLength="1" cx="42.5" cy="25.5" rx="34" ry="23"/></svg></div>
-          <div class="pp tag" id="tg2" style="--r:-1deg"><div class="tn">CIBLE 2</div><div class="tr" data-reset data-v="CAPITAINE"></div><div class="tnm" data-reset data-v="HALDER"></div><div class="hand" id="casque">jamais sans<br>son casque !</div></div>
+          <div class="pp tag" id="tg2" style="--r:-1deg"><div class="tn">CIBLE 2</div><div class="tr" data-reset data-v="CAPITAINE"></div><div class="tnm" data-reset data-v="HALDER"></div><div class="hand" id="casque">jamais sans<br>son casque !</div><svg class="m4-nu" id="m4-nu2" viewBox="0 0 26 25"><g class="sil" transform="translate(0 4)"><path d="M1 21 L1.6 16.2 Q2.4 14.1 6 13.7 Q9.6 14.1 10.4 16.2 L11 21Z" fill="#666645"/><rect x="5.1" y="11.6" width="1.8" height="2.4" fill="#b99a7c"/><ellipse cx="6" cy="9.2" rx="2.5" ry="2.9" fill="#b99a7c"/><path d="M3.1 9.4 Q3.1 5.2 6 5.1 Q8.9 5.2 8.9 9.4 L9.6 9.7 L2.4 9.7Z" fill="#141416"/></g><circle class="pas" cx="19.6" cy="8.4" r="5.1" fill="#141416" stroke="rgba(40,36,24,.8)" stroke-width=".7"/><g class="barre"><circle cx="19.6" cy="19.4" r="5.1" fill="#c9b07a" stroke="rgba(40,36,24,.8)" stroke-width=".7"/><path d="M15.7 23.3 L23.5 15.5" stroke="#b3302a" stroke-width="1.5" stroke-linecap="round"/></g></svg></div>
         </div>
         <div class="sus" style="top:29.2cqw">
           <div class="pp pol" id="pol3" style="--r:-1deg"><div class="photo" id="ph3"><img src="img/portrait-mafia-woman-01.png" alt=""><div class="tint"></div><div class="brk" id="brk3"><span></span></div></div><div class="pcap">04/05 · 12:01</div></div>
-          <div class="pp tag" id="tg3" style="--r:1.5deg"><div class="tn">CIBLE 3</div><div class="tr" data-reset data-v="LIEUTENANT"></div><div class="tnm" data-reset data-v="ROSSI"></div><div class="tx">LOGISTIQUE</div></div>
+          <div class="pp tag" id="tg3" style="--r:1.5deg"><div class="tn">CIBLE 3</div><div class="tr" data-reset data-v="LIEUTENANT"></div><div class="tnm" data-reset data-v="ROSSI"></div><div class="tx">LOGISTIQUE</div><svg class="m4-nu" id="m4-nu3" viewBox="0 0 26 25"><g class="sil" transform="translate(0 4)"><path d="M1 21 L1.6 16.2 Q2.4 14.1 6 13.7 Q9.6 14.1 10.4 16.2 L11 21Z" fill="#f2efe6" stroke="rgba(40,36,24,.55)" stroke-width=".5"/><path d="M4.6 13.9 L6 15.8 L7.4 13.9" fill="none" stroke="rgba(40,36,24,.6)" stroke-width=".5"/><rect x="5.1" y="11.6" width="1.8" height="2.4" fill="#b99a7c"/><ellipse cx="6" cy="9.2" rx="2.5" ry="2.9" fill="#b99a7c"/><path d="M3.5 9 Q3.4 5.9 6 5.8 Q8.6 5.9 8.5 9 Q8 7.5 6 7.4 Q4 7.5 3.5 9Z" fill="#2b2018"/></g><circle class="pas" cx="19.6" cy="8.4" r="5.1" fill="#f2efe6" stroke="rgba(40,36,24,.8)" stroke-width=".7"/></svg></div>
         </div>
 
         <div class="print" id="print">
@@ -292,12 +448,34 @@
               <text x="83" y="231" font-size="11" font-weight="bold" fill="#f0c040">RDV · 12:00</text></g>
             <g id="a-tir" class="an"><rect x="166" y="218" width="96" height="18" fill="#15130d"/><text x="172" y="231" font-size="11" font-weight="bold" fill="#ff6a55">3 TIRS EN 6 S</text></g>
           </svg>
+          <svg class="m4-sur" id="m4-sur" viewBox="0 0 705 398" preserveAspectRatio="none">
+            <defs>
+              <!-- les cercles passent sous les cartouches de la v1 -->
+              <mask id="m4-mann" maskUnits="userSpaceOnUse" x="0" y="0" width="705" height="398">
+                <rect width="705" height="398" fill="#fff"/>
+                <g fill="#000"><rect width="705" height="25"/><rect x="60" y="216" width="102" height="22"/><rect x="164" y="216" width="100" height="22"/><rect x="318" y="214" width="68" height="23"/>
+                  <rect x="576" y="191" width="124" height="40"/><rect x="588" y="359" width="100" height="22"/><rect x="24" y="370" width="174" height="20"/><rect x="680" y="34" width="25" height="30"/></g>
+              </mask>
+              <clipPath id="m4-czero"><rect x="318" y="236" width="68" height="16"/></clipPath>
+            </defs>
+            <g class="m4-ann" id="m4-anneaux" mask="url(#m4-mann)"></g>
+            <g class="m4-iti" id="m4-iti"></g>
+            <g class="m4-coupe f4" id="m4-coupe"></g>
+            <g clip-path="url(#m4-czero)"><g class="f4" id="m4-zero"><rect x="320" y="237" width="64" height="13" fill="#15130d"/><text x="352" y="246.6">ZÉRO 430 m</text></g></g>
+            <g class="m4-frise f4" id="m4-frise"></g>
+            <g class="m4-fuites" id="m4-fuites"></g>
+            <g class="m4-horl f4" id="m4-horl"><circle cx="73" cy="227" r="6.6" fill="#15130d"/><circle cx="73" cy="227" r="5.5" fill="none" stroke="#f0c040" stroke-width="1.3"/>
+              <line id="m4-hm" x1="73" y1="227" x2="73" y2="222.4" stroke-width="1.1" transform="rotate(-120.00 73 227)"/><line id="m4-hh" x1="73" y1="227" x2="73" y2="224.2" stroke-width="1.3" transform="rotate(-10.00 73 227)"/></g>
+            <g id="m4-reflet" transform="translate(634 280)"><path d="M0 -17L2.4 -2.4L17 0L2.4 2.4L0 17L-2.4 2.4L-17 0L-2.4 -2.4Z"/></g>
+          </svg>
           <div class="glare"></div>
         </div>
 
         <svg class="strings" id="strings" viewBox="0 0 172 42.2" preserveAspectRatio="none"></svg>
-      </div></div></div>
+        <div class="m4-ombre" id="m4-ombre"></div>
+      </div></div></div></div>
 
+      <div class="m4-fuite" id="m4-fuite"></div>
       <div class="radio" id="radio"><span class="dot">●</span><span>CANAL SÉCURISÉ · <span class="an2" id="aname">ANTON, FIXEUR</span></span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
       <div class="sub" id="sub"></div>
       <div class="title" id="title"><div class="t1">MISSION 04</div><div class="ln"></div><div class="t2">LA BASE</div></div>
@@ -338,7 +516,8 @@
     mk('circle', { cx: x - .16, cy: y - .17, r: .17, fill: 'rgba(255,255,255,.6)' }, g)
   })
   // repères des trois cibles sur la vue satellite + ordre de tir
-  ;[['mk-v', 112.4, 12.8, 'V'], ['mk-h', 110.4, 15.0, 'H'], ['mk-r', 113.8, 16.8, 'R']].forEach(([id, x, y, l]) => {
+  const MARQUES = [['mk-v', 112.4, 12.8, 'V'], ['mk-h', 110.4, 15.0, 'H'], ['mk-r', 113.8, 16.8, 'R']]
+  MARQUES.forEach(([id, x, y, l]) => {
     const g = mk('g', { id, class: 'tk' }, gMark)
     mk('circle', { cx: x, cy: y, r: 1.05, fill: '#1b1912', stroke: '#d1463a', 'stroke-width': .22 }, g)
     mk('text', { x, y: y + .42, 'font-size': 1.15, 'text-anchor': 'middle', fill: '#f0e3bd' }, g).textContent = l
@@ -373,16 +552,212 @@
   }
   const lockOn = (K, n, at) => [[at, K => { K.on('brk' + n); K.snd.beep(1100) }], [at + 260, K => { K.on('brk' + n, 'lock'); K.snd.beep(1500) }]]
 
+
+  // ── v2 (tâche C14) : données et dessins ──
+  const $id = id => document.getElementById(id)
+  const deux = n => String(n).padStart(2, '0')
+  // un nombre écrit sans « -0 » (un dessin au repos rend 0)
+  const f2 = v => (Math.abs(v) < 5e-3 ? 0 : v).toFixed(2)
+  const f3 = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3)
+  const sur = $id('m4-sur')
+  // Vue satellite (viewBox 705 × 398 sur 70,5 × 39,8 cqw : 10 unités par cqw), posée dans le tableau à (100 ; 1,2) cqw ;
+  // échelle de la v1 : 120 unités pour « 100 m ». La ligne de tir de la v1 (a-fire) va du château d'eau au dépôt.
+  const versPlan = ([x, y]) => [(x - 100) * 10, (y - 1.2) * 10]
+  const CHATEAU = [634, 280], PAR_METRE = 1.2, VISEE = Math.atan2(137 - 280, 122 - 634)
+  const [PV, PH, PR] = MARQUES.map(([, x, y]) => versPlan([x, y]))
+
+  // CAM 2 : le compteur compte au temps vrai, de l'allumage (400 ms) à la censure du lieu (2 950 ms du désaveu,
+  // 33 924 ms du montage), où le REC s'arrête
+  const REC_DUREE = 33524
+  const hms = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(deux).join(':')
+  const rec = k => { const v = hms(Math.floor(k * REC_DUREE / 1000 + 1e-6)), e = $id('m4-rech'); if (e.textContent !== v) e.textContent = v }
+
+  // carte de tir : un cercle par 100 m et celui de 430 m, chacun en deux arcs qui partent de la ligne de tir et
+  // s'arrêtent au bord du plan (sous l'en-tête), à la même vitesse angulaire ; tracés quand le compteur de la v1 (3 000 ms
+  // du temps, 1 000 ms, linéaire) les franchit
+  const ANNEAUX = [100, 200, 300, 400, 430]
+  const auCercle = (R, a) => [CHATEAU[0] + R * Math.cos(a), CHATEAU[1] + R * Math.sin(a)]
+  const dansLePlan = ([x, y]) => x >= 0 && x <= 705 && y >= 25 && y <= 398
+  const anneau = {}
+  ;(function carteDeTir() {
+    const n = [-Math.sin(VISEE), Math.cos(VISEE)]   // normale à la visée, vers le haut du plan
+    for (const m of ANNEAUX) {
+      const R = m * PAR_METRE, g = mk('g', { id: 'm4-a' + m }, $id('m4-anneaux'))
+      const cotes = [1, -1].map(sens => {
+        let a = 0
+        while (a < Math.PI && dansLePlan(auCercle(R, VISEE + sens * (a + 0.004)))) a += 0.004
+        const [x0, y0] = auCercle(R, VISEE), [x1, y1] = auCercle(R, VISEE + sens * a)
+        const d = `M${x0.toFixed(2)} ${y0.toFixed(2)} A${R.toFixed(1)} ${R.toFixed(1)} 0 0 ${sens > 0 ? 1 : 0} ${x1.toFixed(2)} ${y1.toFixed(2)}`
+        const chemins = m === 430 ? [mk('path', { class: 'sous', pathLength: 1, d }, g)] : []
+        chemins.push(mk('path', { class: 'arc', pathLength: 1, d }, g))
+        return { a, chemins }
+      })
+      // l'étiquette en dedans du cercle, au-dessus de la visée, dans son sens
+      if (m < 430) {
+        const c = [CHATEAU[0] + Math.cos(VISEE) * (R - 17) + n[0] * 7, CHATEAU[1] + Math.sin(VISEE) * (R - 17) + n[1] * 7]
+        const angle = (VISEE * 180 / Math.PI + 180).toFixed(1)
+        mk('text', { x: c[0].toFixed(1), y: (c[1] + 3).toFixed(1), transform: `rotate(${angle} ${c[0].toFixed(1)} ${c[1].toFixed(1)})` }, g).textContent = m + ' m'
+      }
+      const max = Math.max(...cotes.map(c => c.a))
+      anneau[m] = k => cotes.forEach(c => { const v = f3(1 - Math.min(1, k * max / c.a)); c.chemins.forEach(p => { p.style.strokeDashoffset = v }) })
+    }
+  })()
+
+  // coupe à l'échelle (spec du lot 3 §3 : œil à 37,5 m, 428,5 m au sol, 4,9° ; la cible touchée à 1 m du sol), dans un
+  // cartouche libre sous la piste
+  const COUPE = { sol: 384, cible: 414, tour: 566, oeil: 37.5, dist: 428.5, haut: 1 }
+  ;(function coupe() {
+    const g = $id('m4-coupe'), e = (COUPE.tour - COUPE.cible) / COUPE.dist
+    const yo = COUPE.sol - COUPE.oeil * e, yc = COUPE.sol - COUPE.haut * e, th = 38 * e
+    mk('rect', { x: 404, y: 352, width: 176, height: 38, fill: '#15130d', 'fill-opacity': '.9' }, g)
+    mk('line', { class: 'sol', x1: 410, y1: COUPE.sol, x2: 574, y2: COUPE.sol }, g)
+    mk('path', { class: 'ref', d: `M${COUPE.tour} ${yo.toFixed(2)} H${COUPE.cible + 24}` }, g)
+    mk('path', { class: 'tour', d: `M${COUPE.tour - 2.6} ${COUPE.sol} L${COUPE.tour - 1} ${(COUPE.sol - th + 2.4).toFixed(2)} M${COUPE.tour + 2.6} ${COUPE.sol} L${COUPE.tour + 1} ${(COUPE.sol - th + 2.4).toFixed(2)}` }, g)
+    mk('rect', { class: 'cuve', x: COUPE.tour - 3.2, y: (COUPE.sol - th).toFixed(2), width: 6.4, height: 2.8, rx: 1 }, g)
+    mk('circle', { class: 'cible', cx: COUPE.cible, cy: (COUPE.sol - .9).toFixed(2), r: 1.6 }, g)
+    mk('path', { id: 'm4-ctir', pathLength: 1, d: `M${COUPE.tour} ${yo.toFixed(2)} L${COUPE.cible} ${yc.toFixed(2)}` }, g)
+  })()
+  const coupe = k => { $id('m4-ctir').style.strokeDashoffset = f3(1 - k) }
+
+  // tracés en tirets révélés par un masque (itinéraires, fuites) : le masque suit k, la pointe paraît à l'arrivée
+  const tirets = (g, id, points, couleur, motif, pointe) => {
+    const d = points.map(([x, y], i) => `${i ? 'L' : 'M'}${(+x).toFixed(2)} ${(+y).toFixed(2)}`).join(' ')
+    const masque = mk('mask', { id: id + '-m', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 705, height: 398 }, g)
+    mk('path', { class: 'rev', pathLength: 1, d }, masque)
+    mk('path', { class: 'tir', d, stroke: couleur, 'stroke-dasharray': motif, mask: `url(#${id}-m)` }, g)
+    if (pointe) {
+      const [a, b] = points.slice(-2), L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]]
+      const q = [b[0] - u[0] * 4.2, b[1] - u[1] * 4.2]
+      mk('path', { class: 'fl', fill: couleur, d: `M${b[0].toFixed(2)} ${b[1].toFixed(2)}L${(q[0] + n[0] * 2.4).toFixed(2)} ${(q[1] + n[1] * 2.4).toFixed(2)}L${(q[0] - n[0] * 2.4).toFixed(2)} ${(q[1] - n[1] * 2.4).toFixed(2)}Z` }, g)
+    }
+  }
+  const trace = ids => k => ids.forEach(id => {
+    const g = $id(id); g.querySelector('.rev').style.strokeDashoffset = f3(1 - k)
+    const fl = g.querySelector('.fl'); if (fl) fl.style.opacity = k > .97 ? '1' : '0'
+  })
+
+  // itinéraires des trois officiers : de la caserne, des hangars et du parc des véhicules, par les routes de la v1
+  // (trois tracés parallèles sur le tronc commun) et le portail du dépôt (v1 : rect 233,126), jusqu'à V, H et R ; ils
+  // arrivent ensemble, à midi
+  const ITINERAIRES = [
+    ['m4-iv', [[562, 158], [545, 158], [545, 245], [268, 245], [268, 133], [236, 133], PV]],
+    ['m4-ih', [[398, 206], [398, 248], [271, 248], [271, 136], [236, 136], PH]],
+    ['m4-ir', [[452, 262], [452, 251], [274, 251], [274, 139], [236, 139], PR]],
+  ]
+  for (const [id, pts] of ITINERAIRES) tirets(mk('g', { id }, $id('m4-iti')), id, pts, '#e04848', '4 3', false)
+
+  // fuites vers les abris : de chaque marque à la porte d'igloo la plus proche (portes de la v1, plus claires, sur
+  // l'aire du dépôt), cerclée de rouge ; la flèche s'arrête au cercle
+  ;(function fuites() {
+    const portes = [...document.querySelectorAll('#print .sat g[fill="#d2cbb0"] rect')]
+      .map(r => [+r.getAttribute('x') + +r.getAttribute('width') / 2, +r.getAttribute('y') + +r.getAttribute('height') / 2])
+    const g = $id('m4-fuites'), R = 8, cerclees = []
+    ;[['v', PV], ['h', PH], ['r', PR]].forEach(([l, p]) => {
+      const porte = portes.reduce((a, b) => (Math.hypot(b[0] - p[0], b[1] - p[1]) < Math.hypot(a[0] - p[0], a[1] - p[1]) ? b : a))
+      const L = Math.hypot(porte[0] - p[0], porte[1] - p[1]), fin = [porte[0] - (porte[0] - p[0]) / L * R, porte[1] - (porte[1] - p[1]) / L * R]
+      tirets(mk('g', { id: 'm4-fu' + l }, g), 'm4-fu' + l, [p, fin], '#e04848', '2.4 2.6', true)
+      if (!cerclees.includes(porte)) cerclees.push(porte)
+    })
+    cerclees.forEach(([x, y], i) => mk('circle', { id: 'm4-po' + (i + 1), class: 'porte', cx: x, cy: y, r: R, pathLength: 1 }, g))
+  })()
+
+  // ★ la frise des 6 s (spec du lot 3 §2, « 3c » : 430 m en 0,54 s de vol, le son à 343 m/s en 1,25 s, les officiers à
+  // l'abri à 6 s), sous « 3 TIRS EN 6 S », 45 unités par seconde : seul le premier tir arrive avant le son
+  const FRISE = { x0: 186, parS: 45, axe: 279, tirs: [0, 1.5, 3], vol: 0.54, son: 1.25, igloo: 6 }
+  const fx = t => FRISE.x0 + FRISE.parS * t
+  const secondes = t => String(t).replace('.', ',') + ' s'
+  ;(function frise() {
+    const g = $id('m4-frise'), y = FRISE.axe, vol = (FRISE.vol * FRISE.parS).toFixed(2)
+    mk('rect', { class: 'fond', x: 162, y: 254, width: 320, height: 50, fill: '#15130d', 'fill-opacity': '.92' }, g)
+    mk('line', { class: 'axe', x1: fx(0), y1: y, x2: fx(FRISE.igloo), y2: y }, g)
+    mk('path', { class: 'grad', d: [...Array(FRISE.igloo + 1).keys()].map(t => `M${fx(t)} ${y - 2}V${y + 2}`).join('') }, g)
+    const fs = mk('g', { id: 'm4-fson', class: 'fs', transform: `translate(${fx(FRISE.son)} 0)` }, g)
+    mk('line', { class: 'alerte', x1: 0, y1: y, x2: (fx(FRISE.igloo) - fx(FRISE.son)).toFixed(2), y2: y }, fs)
+    mk('path', { class: 'onde', d: `M0 ${y - 18}V${y + 8}` }, fs)
+    mk('path', { class: 'arcs', d: `M3 ${y - 16.4}q2 2.2 0 4.4M6 ${y - 18.4}q3.8 4.2 0 8.4` }, fs)
+    FRISE.tirs.forEach((t, i) => {
+      const ft = mk('g', { id: 'm4-ft' + (i + 1), class: 'ft', transform: `translate(${fx(t)} 0)` }, g)
+      mk('text', { x: 0, y: y + 19 }, ft).textContent = secondes(t)
+      mk('line', { class: 'vol', x1: 0, y1: y, x2: vol, y2: y, pathLength: 1 }, ft)
+      mk('path', { class: 'impact', d: `M${vol} ${y - 5}V${y + 5}` }, ft)
+      mk('circle', { class: 'pas', cx: 0, cy: y, r: 6.2 }, ft)
+      mk('text', { class: 'n', x: 0, y: y + 3.5 }, ft).textContent = i + 1
+    })
+    // l'igloo dans un groupe à lui (.abri) : il se ferme par une transformation CSS, que l'attribut transform du groupe
+    // #m4-figl, qui le place sur l'axe, ne supporterait pas
+    const fi = mk('g', { id: 'm4-figl', class: 'fi', transform: `translate(${fx(FRISE.igloo)} 0)` }, g)
+    mk('text', { x: 0, y: y + 19 }, fi).textContent = secondes(FRISE.igloo)
+    const abri = mk('g', { class: 'abri' }, fi)
+    mk('path', { class: 'igloo', d: `M-7.5 ${y - 3}A7.5 7.5 0 0 1 7.5 ${y - 3}Z` }, abri)
+    mk('path', { d: `M-2 ${y - 3}V${y - 7}H2V${y - 3}Z`, fill: '#15130d' }, abri)
+  })()
+
+  const reduit = () => $id('st').classList.contains('k-reduced')
+  const entre = (a, b, k) => a + (b - a) * k
+  // horloge du rendez-vous : de 11:40 à midi (les deux aiguilles en haut) ; l'aiguille des minutes dépasse midi une
+  // fois (8 % de sa course, vers les quatre cinquièmes), puis s'y pose
+  const horloge = k => {
+    const r = k + .6 * Math.sin(Math.PI * k) * k
+    $id('m4-hm').setAttribute('transform', `rotate(${f2(-120 * (1 - r))} 73 227)`)
+    $id('m4-hh').setAttribute('transform', `rotate(${f2(-10 * (1 - r))} 73 227)`)
+  }
+  // fuite de lumière : monte, passe et s'éteint (0,24 au plus) en dérivant de 7 cqw ; sans dériver en atténué
+  const fuiteDeLumiere = k => {
+    const e = $id('m4-fuite')
+    e.style.opacity = f3(0.24 * Math.sin(Math.PI * k) ** 1.4)
+    e.style.transform = `translateX(${reduit() ? '0' : f2(7 * k)}cqw)`
+  }
+  // raccord de lumière vers « ton poste » : quand la fuite s'éteint, le soleil accroche la cuve du château d'eau ;
+  // l'éclat grandit puis retombe en tournant, éteint avant l'anneau du poste
+  const reflet = k => {
+    const g = $id('m4-reflet'), a = Math.sin(Math.PI * k)
+    g.style.opacity = f3(a)
+    g.firstElementChild.setAttribute('transform', `rotate(${f2(50 * k)}) scale(${f3(.35 + .65 * a)})`)
+  }
+  // désaveu : la lampe du liège vacille deux fois (le voile monte d'un coup, puis retombe), puis s'éteint ; en atténué,
+  // un fondu sans vaciller (o, de K.anim)
+  const lampe = (k, o) => {
+    const v = reduit() ? o : Math.min(1, k + (k > .1 && k < .18 ? .4 : 0) + (k > .34 && k < .42 ? .3 : 0))
+    $id('m4-ombre').style.opacity = f3(v)
+  }
+
+  // ── v2, mouvement (demande du 3 décembre 2026) : la caméra de CAM 2 ──
+  // #m4-cam, un cadre autour du travelling de la v1 : x le glissé en cqw, e l'échelle. Au repos (0 ; 1), c'est le cadre
+  // de la v1 ; en atténué, elle n'en bouge pas. Un mouvement par plan, chacun parti d'où le précédent s'arrête :
+  // classifié, elle pousse sur le document ; le tableau, elle recule pendant qu'il s'épingle ; les officiers, elle glisse
+  // vers eux ; la base, un recul (anticipation), le travelling de la v1, un dépassement à l'arrivée, puis le cadre de la
+  // v1 ; ton poste et trois tirs, une poussée lente vers la carte ; le désaveu, elle se retire avec la lampe.
+  const CAM = { doc: 1.04, officiers: -3, recul: -2.2, arrivee: -0.8, carte: 1.03 }
+  const cam = (x, e) => {
+    $id('m4-cam').style.transform = ((Math.abs(x) < 5e-3 ? '' : `translateX(${f2(x)}cqw) `) + (Math.abs(e - 1) < 5e-5 ? '' : `scale(${e.toFixed(4)})`)).trim()
+  }
+  const camera = dessin => k => { if (!reduit()) dessin(k) }
+  const vise = origine => { $id('m4-cam').style.transformOrigin = origine }
+
   K.run({
     music: 'tense',
-    stateClasses: ['pin', 'cens', 'go', 'taut', 'sun', 'gone'],
+    stateClasses: ['pin', 'cens', 'go', 'taut', 'sun', 'gone', 'arret', 'loin'],
+    reset: K => {
+      $id('m4-rech').textContent = hms(0)
+      for (const p of sur.querySelectorAll('.rev, #m4-anneaux path, #m4-ctir')) p.style.strokeDashoffset = ''
+      for (const e of sur.querySelectorAll('.fl')) e.style.opacity = ''
+      horloge(0)
+      for (const e of [$id('m4-fuite'), $id('m4-ombre'), $id('m4-reflet'), $id('m4-cam')]) { e.style.opacity = ''; e.style.transform = ''; e.style.transformOrigin = '' }
+    },
     beats: [
       { label: 'allumage', min: 1900, cues: [
           [100, K => K.crt()], [400, K => on(K, 'wall', 'hud')], [700, K => { K.on('doc'); K.snd.paper() }],
-          [1000, K => K.on('doc', 'cens')], ...[1000, 1290, 1580, 1870].map(t => [t, K => K.snd.marker()])] },
+          [1000, K => K.on('doc', 'cens')], ...[1000, 1290, 1580, 1870].map(t => [t, K => K.snd.marker()]),
+          // v2 : le compteur de CAM 2 tourne avec l'image ; la caméra fait sa mise au point sur le document
+          [400, K => { K.on('m4-af1'); K.anim(rec, REC_DUREE, { courbe: 'lineaire' }) }], [1000, K => K.on('m4-af1', 'off')]] },
       { label: 'classifié', pre: 200, say: 'Des militaires. Ça, ça se paie double.',
         cues: [[0, K => K.glitch(220, .6)], [1450, K => { K.on('stamp'); K.snd.stamp(); K.shake(); K.glitch(160, .6) }],
-          [2350, K => { K.on('sticky'); K.snd.paper() }]] },
+          [2350, K => { K.on('sticky'); K.snd.paper() }],
+          // v2 : « ×2 » entouré une fois le post-it collé
+          [2650, K => K.on('m4-x2')],
+          // v2, mouvement : la caméra pousse sur le document pendant toute la réplique (ancrée à la gaine du mur, qui
+          // ne monte pas dans le bandeau de CAM 2)
+          [0, K => { vise('50% 6%'); K.anim(camera(k => cam(0, entre(1, CAM.doc, k))), 3200, { courbe: 'douce' }) }]] },
       { label: 'le tableau', pre: 500, say: 'Trois officiers. Ils vendent les armes de l\'armée au réseau, contre du cash.',
         cues: [
           [0, K => K.glitch(380, .9)], [150, K => { K.on('doc', 'pin'); K.snd.paper() }], [1000, K => pinUp(K, 'tk-d1', 'tk-d2')],
@@ -393,6 +768,10 @@
           [4050, K => tighten(K, 'f-s1', 'f-s2', 'f-s3')],
           ...['pd1', 'pd2', 'pd3'].map((id, i) => [4450 + i * 150, K => { K.on(id); K.snd.slap() }]),
           [4950, K => tighten(K, 'f-v1', 'f-v2', 'f-v3', 'f-d', 'f-c')],
+          // v2 : la liasse de billets arrive avec la fiche RÉSEAU (« contre du cash »)
+          [3450, K => K.on('m4-liasse')],
+          // v2, mouvement : elle recule pendant que le document s'épingle (la même durée, partie vite, posée lentement)
+          [150, K => K.anim(camera(k => cam(0, entre(CAM.doc, 1, k))), 950, { courbe: 'sortie' })],
         ] },
       { label: 'les officiers', say: 'Commandant Verne. Capitaine Halder, jamais sans son casque. Lieutenant Rossi.',
         cues: [
@@ -400,6 +779,11 @@
           [1250, K => nameTag(K, 2)], ...lockOn(K, 2, 1850),
           [2400, K => { on(K, 'casque', 'helm'); K.snd.marker() }],
           [3850, K => nameTag(K, 3)], ...lockOn(K, 3, 4400),
+          // v2 : la pastille de chaque officier à son verrouillage ; puis « V. » sur les trois bordereaux (Verne signe les bons)
+          [1010, K => K.on('m4-nu1')], [2110, K => K.on('m4-nu2')], [4660, K => K.on('m4-nu3')],
+          [4900, K => ['m4-v1', 'm4-v2', 'm4-v3'].forEach(id => K.on(id))],
+          // v2, mouvement : elle glisse vers les officiers, à droite du tableau (le travelling y repartira)
+          [200, K => K.anim(camera(k => cam(entre(0, CAM.officiers, k), 1)), 5000, { courbe: 'douce' })],
         ] },
       { label: 'la base', pre: 800, say: 'Ils se retrouvent au dépôt de munitions, à midi. Plein soleil.',
         cues: [
@@ -409,12 +793,32 @@
           [2350, K => tighten(K, 'f-m1', 'f-m2', 'f-m3')], [2650, K => { on(K, 'mk-v', 'mk-h', 'mk-r'); K.snd.ping() }],
           [3450, K => { K.on('a-rdv'); K.snd.clock() }],
           [3950, K => { K.on('print', 'sun'); K.snd.beep(2400) }],
+          // v2 : mise au point au bout du travelling ; les itinéraires une fois V, H et R posés ; l'horloge jusqu'à midi ;
+          // la fuite de lumière au plein soleil
+          [1450, K => K.on('m4-af2')], [1950, K => K.on('m4-af2', 'off')],
+          [2800, K => { K.on('m4-iti'); K.anim(trace(['m4-iv', 'm4-ih', 'm4-ir']), 600, { courbe: 'douce' }) }],
+          [3450, K => { K.on('m4-horl'); K.anim(horloge, 450, { courbe: 'sortie', attenue: 'fin' }) }],
+          [3950, K => { K.on('m4-fuite'); K.anim(fuiteDeLumiere, 1400, { courbe: 'douce' }) }],
+          // v2, mouvement : un recul avant le travelling de la v1 (100 ms, 1 350 ms), un dépassement à son arrivée, puis le
+          // cadre de la v1 ; quand la fuite de lumière s'éteint, le soleil accroche la cuve du château d'eau
+          [0, K => K.anim(camera(k => cam(entre(CAM.officiers, CAM.recul, k), 1)), 220, { courbe: 'douce' })],
+          [220, K => K.anim(camera(k => cam(entre(CAM.recul, CAM.arrivee, k), 1)), 1230, { courbe: 'douce' })],
+          [1450, K => K.anim(camera(k => cam(entre(CAM.arrivee, 0, k), 1)), 420, { courbe: 'douce' })],
+          [4850, K => K.anim(reflet, 600, { courbe: 'douce', attenue: 'fin' })],
         ] },
       { label: 'ton poste', say: 'Le château d\'eau domine toute la base. C\'est ton poste.',
         cues: [
           [250, K => { K.on('a-post'); K.snd.ping() }], [1150, K => { K.on('a-view'); K.snd.sweep() }],
           [2550, K => { K.on('a-postt'); K.snd.beep(1200) }], [2700, K => on(K, 'a-fire0', 'a-fire')],
           [3000, K => { K.on('a-dist'); K.counter('a-distv', 0, 430, 1000, ' m', 20) }],
+          // v2 : la coupe sur « toute la base » ; chaque cercle quand le compteur le franchit ; « ZÉRO 430 m » à l'arrivée
+          [1500, K => K.on('m4-coupe')], [1700, K => K.anim(coupe, 500, { courbe: 'douce' })],
+          ...ANNEAUX.map(m => [Math.round(3000 + 1000 * m / 430), K => { K.on('m4-a' + m); K.anim(anneau[m], 110, { courbe: 'sortie' }) }]),
+          [4000, K => K.on('m4-zero')],
+          // v2 : les itinéraires ont servi, ils passent en retrait quand le champ de tir s'ouvre
+          [1150, K => K.on('m4-iti', 'loin')],
+          // v2, mouvement : une poussée lente vers la carte, jusqu'à la fin de « trois tirs » (même ancrage en hauteur)
+          [300, K => { vise('58% 6%'); K.anim(camera(k => cam(0, entre(1, CAM.carte, k))), 8400, { courbe: 'douce' }) }],
         ] },
       { label: 'trois tirs', say: 'Pas d\'ombre où te cacher. Trois tirs, vite, avant qu\'ils comprennent.',
         cues: [
@@ -422,9 +826,18 @@
           [900, K => { K.on('a-guards'); K.snd.beep(700) }],
           ...['sh1', 'sh2', 'sh3'].map((id, i) => [1800 + i * 300, K => { K.on(id); K.snd.beep(1400 + i * 200) }]),
           [2750, K => { K.on('a-tir'); K.snd.clock() }],
+          // v2 ★ : la frise sur « Trois tirs » ; chaque tir avec sa pastille ; le son et l'igloo avec « 3 TIRS EN 6 S » ;
+          // puis les fuites vers les abris et leurs portes (la frise d'abord, la carte ensuite)
+          [1400, K => K.on('m4-frise')], ...[1, 2, 3].map(i => [1500 + i * 300, K => K.on('m4-ft' + i)]),
+          [2750, K => { K.on('m4-fson'); K.on('m4-figl') }],
+          [3250, K => { ['m4-fuv', 'm4-fuh', 'm4-fur'].forEach(id => K.on(id)); K.anim(trace(['m4-fuv', 'm4-fuh', 'm4-fur']), 400, { courbe: 'douce' }) }],
+          [3650, K => sur.querySelectorAll('circle.porte').forEach(c => K.on(c))],
         ] },
       { label: 'désaveu', pre: 700, post: 900, say: '… Et si tu te fais prendre, je ne te connais pas.',
-        cues: [[0, K => K.glitch(260, .55)], [2550, K => { K.on('aname', 'gone'); K.snd.marker(); K.glitch(220, .7) }], [2950, K => { K.on('hloc', 'gone'); K.snd.marker(); K.shake() }]] },
+        cues: [[0, K => K.glitch(260, .55)], [2550, K => { K.on('aname', 'gone'); K.snd.marker(); K.glitch(220, .7) }], [2950, K => { K.on('hloc', 'gone'); K.snd.marker(); K.shake() }],
+          // v2 : le REC s'arrête avec la censure du lieu, puis la lampe du liège vacille et s'éteint ; la caméra se retire
+          [2950, K => K.on('hud', 'arret')],
+          [3300, K => { K.anim(lampe, 1100, { courbe: 'douce', attenue: 'fondu' }); K.anim(camera(k => cam(0, entre(CAM.carte, 1, k))), 1200, { courbe: 'douce' }) }]] },
       { label: 'carton-titre', min: 2800, cues: [
           [0, K => { K.$('sub').textContent = ''; K.off('radio'); K.music(null); K.lost(400) }],
           [400, K => { K.on('wall', 'out'); K.off('hud') }], [600, K => K.title()], [1900, K => K.black()]] },
