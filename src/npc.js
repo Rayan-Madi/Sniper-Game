@@ -74,6 +74,8 @@ const STATE_CLIPS = {
   walk: 'Walk', flee: 'Run', idle: 'Idle', scratch: 'Look',
   phone: 'Wave', talk: 'Wave', react: 'Crouch', alert: 'Threaten', dance: 'Dance',
 }
+// Les états calmes d'un PNJ immobile (option immobile : un invité de la fête qui ne danse pas)
+const ETATS_CALMES = [STATES.IDLE, STATES.SCRATCH, STATES.TALK]
 
 // Éclaircit une couleur hex (0..1)
 function lighten(hex, amt) {
@@ -242,11 +244,12 @@ export class NPC {
   // posé (null sans lui). Aucun tirage.
   // immobile (tâche 3b.12, les invités de la fête de M6 qui ne dansent pas : src/campaign/party.js) : il part en IDLE et
   // change d'état parmi les états calmes, IDLE, SCRATCH et TALK, d'un tirage comme les autres, jamais la marche : il reste
-  // à sa place ; assis, il garde la pose assise (clip Talk). Il fuit comme les autres. Sans lui, rien ne change (le départ
-  // en marche) ; aucun tirage de plus.
+  // à sa place ; assis, il garde la pose assise (clip Talk), debout l'Idle, dans ses trois états (relecture de 3b.12 :
+  // _clipDuMoment). Il fuit comme les autres. Sans lui, rien ne change (le départ en marche) ; aucun tirage de plus.
   // phase (même tâche) : la fraction de sa durée (0 à 1) où commence le clip qui ne change pas de la soirée, la danse
-  // verrouillée (lockState) ou la pose assise (Talk) : dix danseurs nés à la même image ne dansent plus à l'unisson, ni
-  // trois invités d'un canapé du même geste. Les autres clips partent de leur début. 0 : rien ne change ; aucun tirage.
+  // verrouillée (lockState), la pose assise (Talk) ou l'Idle d'un invité immobile debout : dix danseurs nés à la même
+  // image ne dansent plus à l'unisson, ni trois invités d'un canapé du même geste, ni quatre au bar du même balancement.
+  // Les autres clips partent de leur début. 0 : rien ne change ; aucun tirage.
   constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null, routine = null, accessoire = null, immobile = false, phase = 0 }) {
     if (onPhone !== undefined) throw new Error('NPC : l\'option onPhone est retirée (assise et telephone)')
     this.groundY    = groundY
@@ -484,11 +487,15 @@ export class NPC {
   }
 
   // Le clip du moment : assis (le commanditaire, jusqu'à son lever), la pose assise qui gesticule, Talk, jamais le
-  // « coucou » du Wave ni la danse ; debout au téléphone, Idle (le Wave de l'état phone lèverait l'autre bras) ; sinon
-  // le clip de son état.
+  // « coucou » du Wave ni la danse ; debout au téléphone, Idle (le Wave de l'état phone lèverait l'autre bras) ; un
+  // invité immobile debout, dans ses états calmes, Idle (relecture de 3b.12, mesuré sur les vrais modèles : le Wave de
+  // TALK lève la main 13 à 16 cm au-dessus de l'épaule, près de la tête, et dans la fête de M6 seul le téléphone du
+  // commanditaire doit porter une main à une tête ; le Look de SCRATCH fait reculer les hanches de 77 à 79 cm, puis les
+  // ramène d'un bond quand il boucle : l'invité quitterait sa place) ; sinon le clip de son état.
   _clipDuMoment() {
     if (this.assis) return 'Talk'
     if (this.state === STATES.PHONE && this._telephoneALOreille()) return 'Idle'
+    if (this.immobile && ETATS_CALMES.includes(this.state)) return 'Idle'
     return STATE_CLIPS[this.state] || 'Idle'
   }
 
@@ -596,8 +603,10 @@ export class NPC {
     if (!action || this._clip === action) return
     if (this._clip) this._clip.fadeOut(CLIP_FADE)
     action.reset().fadeIn(CLIP_FADE).play()
-    // La phase : le clip de toute la soirée (la danse verrouillée, la pose assise) part à cette fraction de sa durée
-    const deLaSoiree = (name === 'Talk' && this.assis) || (this.lockState && name === STATE_CLIPS[this.lockState])
+    // La phase : le clip de toute la soirée (la danse verrouillée, la pose assise, l'Idle d'un invité immobile debout)
+    // part à cette fraction de sa durée (l'Idle reconnu à son action : le constructeur le demande sous le nom 'idle')
+    const deLaSoiree = (name === 'Talk' && this.assis) || (this.lockState && name === STATE_CLIPS[this.lockState]) ||
+      (this.immobile && !this.assis && action === acts.Idle)
     if (this.phase && deLaSoiree) action.time = this.phase * action.getClip().duration
     this._clip = action
   }

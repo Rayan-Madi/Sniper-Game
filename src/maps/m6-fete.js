@@ -7,7 +7,7 @@
 // milieu du mur gauche (une double porte vers le couloir), la plaque VILLA MOREAU sur la façade.
 // L'œil (0 ; 17,6 ; 14,2), 0,6 m derrière l'ouverture sans verre de l'atelier (de x = −0,9 à 0,9, de l'allège à 16,95 m à
 // la traverse à 18,2 m), est à 37,74 m du milieu de la piste (0 ; 1,65 ; −20) pour les 38 qu'annonce Anton ; les têtes de
-// la salle de 35,6 à 42,7 m, en plongée de 22,5 à 26,7° (écart 4 de la spec, §2 « 3b »). À ×3, le zoom de départ de la
+// la salle de 35,6 à 43,0 m, en plongée de 22,5 à 27,0° (écart 4 de la spec, §2 « 3b »). À ×3, le zoom de départ de la
 // mission, tout le champ de la lunette passe par l'ouverture ; les montants de la baie sont hors des lignes de tir des
 // places de la fête. La baie est une vitre (vitre, src/maps/prims.js) : la balle la traverse, sa traversée est relevée
 // (dernierTirMortel.traversees : la kill-cam du lot 4 y fera ses éclats). La lumière : l'ambiante de la nuit d'avant, les
@@ -28,6 +28,21 @@ const Z_ATELIER = 13.6
 const TOIT = 16.45
 const MUR_SALLE = 0x231a2e
 const FACADE = 0x12121c
+
+// Les canapés et leurs places assises (relecture de la tâche 3b.12), taillés sur la pose assise des invités, mesurée sur
+// les trois modèles de la fête (clip Talk, le personnage posé sur le parquet, 1,8 m ± 6 % ; tests/m6.invites.glb.test.js) :
+// le dessous du bassin de 0,42 à 0,50 m, les pieds sur le parquet (0,03 à 0,06 m), le dos 0,20 à 0,31 m derrière les
+// hanches, les mollets et les talons 0,31 m devant elles au moins. L'assise : son dessus à 0,46 m (le bassin s'y enfonce
+// de 4 cm au plus, ou reste au-dessus de 4 cm au plus), profonde de 0,55 m, du dossier à 0,25 m devant les hanches, dont
+// les tibias tombent devant sa face ; les hanches (la place) à 0,3 m du dossier. Le dossier, posé sur le parquet, monte
+// à 0,85 m (0,39 m au-dessus de l'assise, comme un canapé) ; les accoudoirs à 0,66 m. Avant la relecture, la banquette
+// de 1,2 m, centrée sur la place et haute de 0,55 m, et le personnage posé à 0,2 m : les tibias et les chaussures dans la
+// banquette, les pieds à 20 cm du parquet.
+const CANAPE = { assise: 0.46, profondeur: 0.55, dos: 0.3, dossier: 0.85, accoudoir: 0.66 }
+// La face des dossiers qui regarde l'assise : contre le mur du fond (sa face intérieure en z = −24,85 ; dossier de 0,5 m),
+// et côté baie (dossier de 0,4 m, de −16,3 à −16,7)
+const DOSSIER_FOND = -24.35
+const DOSSIER_BAIE = -16.7
 
 // Des pièces fusionnées en un maillage de la carte, qui ne sont pas solides (peinture, verre, bouteilles) : la balle les
 // traverse. Rend le maillage.
@@ -138,20 +153,26 @@ function salon() {
     fusionNonSolide(parCouleur[i], 'bouteilles', new THREE.MeshLambertMaterial({ color: c })).name = 'bouteilles'
   })
 
-  // Les canapés, à gauche : celui du fond (l'assise, le dossier contre le mur, deux accoudoirs), tourné vers la baie ; le
-  // second dos à la baie. Bois, trop bas pour que box() en fasse des obstacles : déclarés à la main, assise et dossier.
-  const canape = (z, zDossier, dDossier, couleur) => {
+  // Les canapés, à gauche : celui du fond (le dossier contre le mur), tourné vers la baie ; le second dos à la baie.
+  // Chacun : l'assise, le dossier posé sur le parquet, deux accoudoirs. Taillés sur la pose assise des invités (clip
+  // Talk, le personnage posé sur le parquet : CANAPE, plus bas), pour que rien ne flotte ni ne se traverse : leurs
+  // tibias tombent devant la face de l'assise, leurs pieds sur le parquet. Bois, trop bas pour que box() en fasse des
+  // obstacles : déclarés à la main, du dos du dossier au bord de l'assise.
+  // faceDossier : le z de la face du dossier qui regarde l'assise ; sens : +1, l'assise vers +Z (le canapé du fond), −1
+  // vers −Z (celui de la baie)
+  const canape = (faceDossier, sens, dDossier, couleur) => {
+    const zAssise = faceDossier + sens * CANAPE.profondeur / 2
     blocs([
-      { w: 4, h: 0.55, d: 1.2, x: -9.5, y: 0.275, z },
-      { w: 4, h: 0.8, d: dDossier, x: -9.5, y: 0.6, z: zDossier },
-      { w: 0.25, h: 0.72, d: 1.2, x: -11.375, y: 0.36, z },
-      { w: 0.25, h: 0.72, d: 1.2, x: -7.625, y: 0.36, z },
+      { w: 4, h: CANAPE.assise, d: CANAPE.profondeur, x: -9.5, y: CANAPE.assise / 2, z: zAssise },
+      { w: 4, h: CANAPE.dossier, d: dDossier, x: -9.5, y: CANAPE.dossier / 2, z: faceDossier - sens * dDossier / 2 },
+      { w: 0.25, h: CANAPE.accoudoir, d: CANAPE.profondeur, x: -11.375, y: CANAPE.accoudoir / 2, z: zAssise },
+      { w: 0.25, h: CANAPE.accoudoir, d: CANAPE.profondeur, x: -7.625, y: CANAPE.accoudoir / 2, z: zAssise },
     ], couleur, { surface: 'bois' })
+    const [a, b] = [faceDossier - sens * dDossier, faceDossier + sens * CANAPE.profondeur]
+    addObstacle({ minX: -11.5, maxX: -7.5, minZ: Math.min(a, b), maxZ: Math.max(a, b) })
   }
-  canape(-23.75, -24.6, 0.5, 0x3a1a2a)
-  addObstacle({ minX: -11.5, maxX: -7.5, minZ: -24.85, maxZ: -23.15 })
-  canape(-17.3, -16.5, 0.4, 0x1a2a3a)
-  addObstacle({ minX: -11.5, maxX: -7.5, minZ: -17.9, maxZ: -16.3 })
+  canape(DOSSIER_FOND, 1, 0.5, 0x3a1a2a)      // le dossier de z = −24,85 (le mur) à −24,35, l'assise jusqu'à −23,8
+  canape(DOSSIER_BAIE, -1, 0.4, 0x1a2a3a)     // le dossier de z = −16,3 à −16,7, l'assise jusqu'à −17,25
   // Le guéridon, au bout du canapé du fond
   solide(box(0.5, 0.5, 0.5, 0x2a2a2a, -12.2, 0.25, -24.0), 'bois')
   addObstacle({ minX: -12.45, maxX: -11.95, minZ: -24.25, maxZ: -23.75 })
@@ -360,9 +381,11 @@ function placesDeLaFete() {
   places.dj2 = { x: 4.5, z: -22.4, cap: Math.PI / 2 }
   places.baie1 = { x: 6.5, z: -17, cap: Math.PI / 2 }
   places.baie2 = { x: 9, z: -17, cap: Math.PI / 2 }
+  // Assis : les hanches à CANAPE.dos du dossier (z = −24,05 et −17), le personnage posé sur le parquet (assise 0 : la
+  // pose assise a ses pieds au sol et son bassin à la hauteur de l'assise du canapé)
   for (const [k, x] of [-10.7, -9.5, -8.3].entries()) {
-    places[`assis${k + 1}`] = { x, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 }
-    places[`assis${k + 4}`] = { x, z: -17.3, assise: 0.2, debout: [0, -1.2], cap: Math.PI }
+    places[`assis${k + 1}`] = { x, z: DOSSIER_FOND + CANAPE.dos, assise: 0, debout: [0, 1.2], cap: 0 }
+    places[`assis${k + 4}`] = { x, z: DOSSIER_BAIE - CANAPE.dos, assise: 0, debout: [0, -1.2], cap: Math.PI }
   }
   return places
 }
@@ -390,10 +413,11 @@ export function buildMapParty() {
       // Les 24 places de la fête à rôles fixes (plan du sous-lot 3b, tâche 3b.12 ; src/campaign/party.js), citées par la
       // mission : dix danseurs sur la piste, tournés vers son milieu (0 ; −20) ; quatre au bar et deux au DJ, de profil
       // (cap π/2 : tournés vers +X, leur côté droit vers le tireur) ; deux debout côté baie, de même ; six sur les deux
-      // canapés, assis à 0,2 m (assise), et levés pour fuir 1,2 m devant la banquette (debout : pas en x et z, m), hors de
-      // l'assise élargie (celui du fond tourné vers la baie et le tireur, celui de la baie dos à elle). Le commanditaire
-      // est tiré à l'une des 14 places des non-danseurs ; un téléphone à l'oreille droite ne s'y cache jamais derrière la
-      // tête.
+      // canapés, les hanches à 0,3 m du dossier, posés sur le parquet (assise 0 : la pose assise a les pieds au sol et le
+      // bassin sur l'assise du canapé, CANAPE), et levés pour fuir 1,2 m devant leur place (debout : pas en x et z, m),
+      // hors de l'assise élargie (celui du fond tourné vers la baie et le tireur, celui de la baie dos à elle). Le
+      // commanditaire est tiré à l'une des 14 places des non-danseurs ; un téléphone à l'oreille droite ne s'y cache
+      // jamais derrière la tête.
       places: placesDeLaFete(),
       // La double porte du mur gauche : le point de sortie, 0,6 m au-delà du mur, au milieu de la porte (citée en 3b.13)
       sorties: { porte: { x: -15.6, z: -20.5 } },

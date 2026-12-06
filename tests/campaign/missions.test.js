@@ -889,9 +889,11 @@ describe('valeurs du sous-lot 3b', () => {
     for (const [k, z] of [-22.5, -21, -19.5, -18].entries()) places[`bar${k + 1}`] = { x: 11.7, z, cap: Math.PI / 2 }
     Object.assign(places, { dj1: { x: 1.5, z: -22.4, cap: Math.PI / 2 }, dj2: { x: 4.5, z: -22.4, cap: Math.PI / 2 },
       baie1: { x: 6.5, z: -17, cap: Math.PI / 2 }, baie2: { x: 9, z: -17, cap: Math.PI / 2 } })
+    // Assis : les hanches à 0,3 m du dossier, le personnage posé sur le parquet (relecture de 3b.12 ; avant, z = −23,75
+    // et −17,3, assise 0,2 : les tibias dans la banquette)
     for (const [k, x] of [-10.7, -9.5, -8.3].entries()) {
-      places[`assis${k + 1}`] = { x, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 }
-      places[`assis${k + 4}`] = { x, z: -17.3, assise: 0.2, debout: [0, -1.2], cap: Math.PI }
+      places[`assis${k + 1}`] = { x, z: -24.05, assise: 0, debout: [0, 1.2], cap: 0 }
+      places[`assis${k + 4}`] = { x, z: -17, assise: 0, debout: [0, -1.2], cap: Math.PI }
     }
     expect(Object.keys(a.places).sort()).toEqual(NOMS_FETE.slice().sort())
     for (const [nom, p] of Object.entries(places)) {

@@ -8,12 +8,19 @@ import * as THREE from 'three'
 // n'est pas un état tiré) ; sa fuite finie, rien ne le relance.
 // L'option phase (même tâche, vue sur les captures : dix danseurs partis à la même image dansent à l'unisson, trois
 // invités côte à côte sur un canapé parlent du même geste) : la fraction de sa durée où commence le clip qui ne change
-// pas de la soirée, la danse verrouillée (lockState) ou la pose assise (Talk) ; les autres clips (Idle, Look, Wave, la
-// course) partent de leur début. Sans elle (0), rien ne change ; aucun tirage.
+// pas de la soirée, la danse verrouillée (lockState), la pose assise (Talk) ou l'Idle d'un invité immobile debout ; les
+// autres clips (la course, la réaction) partent de leur début. Sans elle (0), rien ne change ; aucun tirage.
 //
-// Faux modèle au squelette Mixamo complet (tests/shot/fakeMixamo.js), un clip de course, un clip de danse de 2 s.
-// Témoin : le src/npc.js de 3b.11 (options inconnues, ignorées : le PNJ part en marche et quitte sa place ; tous les
-// clips partent de leur début), vu rouge.
+// Debout, il joue Idle dans ses trois états calmes (relecture de 3b.12), jamais le Wave de TALK ni le Look de SCRATCH
+// des autres PNJ : le Wave lève la main au-dessus de l'épaule, près de la tête, et dans la salle de M6, seul le
+// téléphone du commanditaire doit mettre une main à une tête ; le Look fait reculer ses hanches de 77 à 79 cm et les
+// ramène d'un bond à chaque boucle (mesuré sur les vrais modèles : tests/m6.invites.glb.test.js).
+//
+// Faux modèle au squelette Mixamo complet (tests/shot/fakeMixamo.js), un clip de course, un clip de danse de 2 s, Look et
+// Wave.
+// Témoins : le src/npc.js de 3b.11 (options inconnues, ignorées : le PNJ part en marche et quitte sa place ; tous les
+// clips partent de leur début) ; celui de 3b.12 (l'invité debout joue Wave en TALK, Look en SCRATCH, et son Idle part
+// de son début), vus rouges.
 vi.mock('../src/scene.js', async () => {
   const THREE = await import('three')
   return { scene: new THREE.Scene(), setLighting: () => {} }
@@ -29,6 +36,10 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
           new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 0.6], [0, 0, 0, 1, 0, 0, 0, 1])]))
         g.animations.push(new THREE.AnimationClip('Dance', 2, [
           new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 2], [0, 0, 0, 1, 0, 0, 0, 1])]))
+        for (const nom of ['Look', 'Wave']) {
+          g.animations.push(new THREE.AnimationClip(nom, 1, [
+            new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])]))
+        }
         return g
       }
     },
@@ -83,6 +94,26 @@ describe('NPC immobile : les états calmes, jamais la marche', () => {
     expect(etats.has(STATES.WALK)).toBe(false)
     expect(ecart).toBe(0)
     expect(talkMin, 'Talk à pleine force').toBe(1)
+  })
+
+  it('debout : le clip Idle dans ses trois états calmes, jamais le Wave ni le Look', () => {
+    const vus = { idle: new Set(), scratch: new Set(), talk: new Set() }
+    for (const g of [1, 2, 3]) {
+      withSeed(g, () => {
+        const npc = new NPC({ isCivilian: true, color: 0x7a6aaa, x: 2, z: -3, bounds: BOUNDS, immobile: true })
+        let etat = npc.state, depuis = 0
+        for (let k = 0; k < 120 * 60; k++) {
+          npc.update(DT)
+          if (npc.state !== etat) { etat = npc.state; depuis = 0 } else depuis += DT
+          // passé le fondu d'un clip à l'autre, le clip qui joue à pleine force
+          if (depuis > 0.3) for (const [nom, a] of Object.entries(npc.character.actions)) if (a.isRunning() && a.getEffectiveWeight() === 1) vus[etat]?.add(nom)
+        }
+        npc.dispose()
+      })
+    }
+    expect([...vus.talk], 'en TALK').toEqual(['Idle'])
+    expect([...vus.idle], 'en IDLE').toEqual(['Idle'])
+    expect([...vus.scratch], 'en SCRATCH').toEqual(['Idle'])
   })
 
   it('il fuit comme les autres : levé, il court', () => {
@@ -141,7 +172,8 @@ describe('NPC phase : la danse et la pose assise décalées d\'un PNJ à l\'autr
     expect(paire({ lockState: 'dance' }, 0, 'Dance')).toBeCloseTo(0, 9)
   })
 
-  it('un invité debout immobile à la phase 0,5 : son Idle part de son début (la phase ne touche que les clips de toute la soirée)', () => {
-    expect(paire({ immobile: true }, 0.5, 'Idle')).toBeCloseTo(0, 9)
+  it('un invité debout immobile à la phase 0,5 : son Idle, le clip de toute sa soirée, a une demi-durée d\'avance', () => {
+    const d = withSeed(9, () => { const n = new NPC({ isCivilian: true, color: 0, x: 0, z: 0, bounds: BOUNDS }); const v = n.character.actions.Idle.getClip().duration; n.dispose(); return v })
+    expect(paire({ immobile: true }, 0.5, 'Idle')).toBeCloseTo(0.5 * d, 6)
   })
 })

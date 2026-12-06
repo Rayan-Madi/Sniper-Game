@@ -106,10 +106,11 @@ const CAS = [
   [4, 'route (sol), tirée du poste', v(0, 7, 24), v(2, -6.8, -28), 'sol', ['y', 0.2]],
   [4, 'promontoire du poste (pierre)', v(0, 3, 20), v(0, 0, 1), 'pierre', ['z', 24]],
   // M6 fête (réécrite au sous-lot 3b, tâche 3b.11 : la villa Moreau vue de l'atelier sous verrière, le salon réaménagé ;
-  // le premier cas est celui d'avant, toujours vrai). Le canapé du fond : son assise (de 0 à 0,55 m) arrête un rayon bas,
-  // son dossier (de 0,2 à 1 m, contre le mur du fond) un rayon qui passe au-dessus de l'assise.
+  // le premier cas est celui d'avant, toujours vrai). Le canapé du fond : son assise (de 0 à 0,46 m, son bord en
+  // z = −23,8 depuis la relecture de 3b.12 ; avant, 0,55 m et −23,15) arrête un rayon bas, son dossier (de 0 à 0,85 m,
+  // contre le mur du fond) un rayon qui passe au-dessus de l'assise.
   [5, 'mur du fond de la salle (pierre)', v(0, 4, -20), v(0, 0, -1), 'pierre', ['z', -24.85]],
-  [5, 'assise du canapé du fond (bois)', v(-9.5, 0.4, -20), v(0, 0, -1), 'bois', ['z', -23.15]],
+  [5, 'assise du canapé du fond (bois)', v(-9.5, 0.4, -20), v(0, 0, -1), 'bois', ['z', -23.8]],
   [5, 'dossier du canapé du fond (bois)', v(-9.5, 0.7, -20), v(0, 0, -1), 'bois', ['z', -24.35]],
   // La baie est une vitre (tests/maps.vitres.test.js) : un rayon entre ses montants passe ; sur un montant, il s'arrête
   [5, 'montant de la baie (metal)', v(5.5, 4, -10), v(0, 0, -1), 'metal', ['z', -15.99]],

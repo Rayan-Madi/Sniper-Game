@@ -64,13 +64,17 @@ const canape = () => M6.ancres.places[CIBLE_ASSISE.place]
 
 // Comme mountLevel en M6 : les options de sa vraie mission sur sa vraie carte (optionsDeCible, tâche 3b.4), le modèle de
 // sa mission (un modèle de la foule, casting de la tâche A6 du lot 3) et son polo sombre, l'ombre des civils, verrouillé
-// au téléphone, fuite vers les côtés, assis sur le canapé (l'option assise, tâche 3b.5).
-function commanditaire() {
+// au téléphone, fuite vers les côtés, assis sur le canapé (l'option assise, tâche 3b.5). Depuis la relecture de 3b.12,
+// le canapé est taillé sur la pose assise : le personnage assis est posé sur le parquet (assise 0), les pieds au sol.
+// surSiege : la hauteur d'un siège surélevé (un tabouret : une pose assise qui ne touche pas le sol), à la place de celle
+// de la carte, pour les cas du lever qui descend du siège au parquet (le canapé de M6 avant la relecture, à 0,2 m).
+const SIEGE_HAUT = 0.2
+function commanditaire(surSiege = null) {
   const commun = { random: () => 0.5, obstacles: maps.getObstacles(), groundY: M6.groundY, allure: M6_MISSION.allure,
     sideFlee: M6_MISSION.fuite === 'laterale', marqueurs: M6_MISSION.marqueurs, civilColors: [0x7a6aaa] }
   const o = APPARITIONS.optionsDeCible(CIBLE_ASSISE, 0, resoudreAncres(M6_MISSION, M6.ancres), commun)
   expect([o.lockState, o.telephone, o.assise, o.fleeSideways]).toEqual([STATES.PHONE, true, canape().assise, true])
-  return new NPC(o)
+  return new NPC(surSiege === null ? o : { ...o, assise: surSiege })
 }
 const run = (npc, seconds, dt = 1 / 60) => { for (let s = 0; s < seconds - 1e-9; s += dt) npc.update(dt) }
 // Poids d'un clip dans la pose : 0 s'il ne joue pas (three donne un poids de 1 à une action jamais lancée).
@@ -104,16 +108,18 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
   })
 
   // Le canapé du fond de la villa réaménagée (tâche 3b.11 du lot 3) : contre le mur du fond, tourné vers la baie et le
-  // tireur (cap 0), l'assise à 0,2 m ; levé, le commanditaire se tient 1,2 m devant elle, sans table basse devant le
-  // canapé : de l'assise à 1 m au-delà du point debout, rien à hauteur des jambes. Témoin : le canapé d'avant la tâche
-  // (debout à 0,5 m, la table basse 0,35 m plus loin), vu rouge.
-  it('le canapé du fond : debout 1,2 m devant l\'assise, tourné vers le tireur, sans table basse devant', () => {
-    expect(canape()).toEqual({ x: -9.5, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 })
+  // tireur (cap 0) ; levé, le commanditaire se tient 1,2 m devant sa place, sans table basse devant le canapé : du bord
+  // de l'assise, élargi des jambes, à 1 m au-delà du point debout, rien à hauteur des jambes. Depuis la relecture de
+  // 3b.12, les hanches à 0,3 m du dossier, le bord de l'assise 0,25 m devant elles (les jambes assises tombent devant)
+  // et le personnage posé sur le parquet (z = −24,05, assise 0 ; avant, −23,75 et 0,2 : les tibias dans la banquette).
+  // Témoin : le canapé d'avant la tâche 3b.11 (debout à 0,5 m, la table basse 0,35 m plus loin), vu rouge.
+  it('le canapé du fond : debout 1,2 m devant la place, tourné vers le tireur, sans table basse devant', () => {
+    expect(canape()).toEqual({ x: -9.5, z: -24.05, assise: 0, debout: [0, 1.2], cap: 0 })
     const { x, z, debout: [, dz] } = canape()
     const genes = []
-    for (let k = 0; k <= 22; k++) {
-      // du bord de l'assise (0,6 m devant la place, jambes comprises) à 1 m au-delà du point debout
-      const zz = z + 0.8 + k * 0.1
+    for (let k = 0; k <= 30; k++) {
+      // du bord de l'assise élargi des jambes (0,25 + 0,15 m devant la place, et 5 cm) à 1 m au-delà du point debout
+      const zz = z + 0.45 + k * 0.1
       if (zz > z + dz + 1 + 1e-9) break
       for (const m of meublesTraverses(x, zz)) genes.push(`z = ${zz.toFixed(2)} : ${m.userData.surface}`)
     }
@@ -145,14 +151,18 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
     expect(npc.mesh.position.x).toBeLessThan(canape().x - 3)   // il court vers la sortie de gauche
   })
 
-  it('il se lève pendant le fondu des clips (0,25 s), sans tomber d\'un coup sur le parquet', () => {
-    const npc = commanditaire()
+  it('il se lève pendant le fondu des clips (0,25 s) : du canapé, sur le parquet de bout en bout ; d\'un siège surélevé, sans tomber d\'un coup', () => {
+    const duCanape = commanditaire()
+    run(duCanape, 1)
+    duCanape.flee(SHOT_FROM)
+    for (let i = 0; i < 30; i++) { duCanape.update(1 / 60); expect(duCanape.mesh.position.y, `image ${i}`).toBe(M6.groundY) }
+    const npc = commanditaire(SIEGE_HAUT)
     run(npc, 1)
     npc.flee(SHOT_FROM)
     const ys = []
     for (let i = 0; i < 30; i++) { npc.update(1 / 60); ys.push(npc.mesh.position.y) }
-    expect(ys[0]).toBeGreaterThan(0.15)                    // première image de la fuite : encore presque à l'assise
-    expect(ys[0]).toBeLessThan(canape().assise)
+    expect(ys[0]).toBeGreaterThan(0.15)                    // première image de la fuite : encore presque au siège
+    expect(ys[0]).toBeLessThan(SIEGE_HAUT)
     for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeLessThanOrEqual(ys[i - 1])
     expect(ys[14]).toBeCloseTo(0, 6)                       // au parquet au bout de 0,25 s
     expect(ys[29]).toBe(0)
@@ -175,8 +185,8 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
 
   // Relecture de T7 : tué pendant les 0,25 s du lever, il restait à la hauteur du moment (jusqu'à 20 cm au-dessus du
   // parquet), update ne finissant plus le lever d'un corps. Il le finit d'un coup en tombant : au parquet, devant l'assise.
-  it('tué pendant qu\'il se lève, son corps finit au parquet et devant l\'assise', () => {
-    const npc = commanditaire()
+  it('tué pendant qu\'il se lève (d\'un siège surélevé), son corps finit au parquet et devant l\'assise', () => {
+    const npc = commanditaire(SIEGE_HAUT)
     const { z: z0, debout: [, dz] } = canape()
     run(npc, 1)
     npc.flee(SHOT_FROM)
@@ -208,7 +218,7 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
 
   it('même chose à 144 images par seconde : le lever suit le temps, pas les images', () => {
     const at = (fps, t) => {
-      const npc = commanditaire()
+      const npc = commanditaire(SIEGE_HAUT)
       run(npc, 1, 1 / fps)
       npc.flee(SHOT_FROM)
       run(npc, t, 1 / fps)
@@ -216,7 +226,7 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
     }
     const p60 = at(60, 1 / 6), p144 = at(144, 1 / 6)
     expect(p144.y).toBeCloseTo(p60.y, 6)
-    expect(p144.y).toBeCloseTo(canape().assise / 3, 6)   // les deux tiers du fondu : un tiers de l'assise reste
+    expect(p144.y).toBeCloseTo(SIEGE_HAUT / 3, 6)   // les deux tiers du fondu : un tiers de la hauteur du siège reste
     expect(p144.z).toBeCloseTo(p60.z, 6)
     expect(p144.x).toBeCloseTo(p60.x, 6)
   })

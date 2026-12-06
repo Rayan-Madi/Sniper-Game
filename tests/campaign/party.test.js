@@ -27,8 +27,8 @@ PLACES.dj2 = { x: 4.5, z: -22.4, cap: Math.PI / 2 }
 PLACES.baie1 = { x: 6.5, z: -17, cap: Math.PI / 2 }
 PLACES.baie2 = { x: 9, z: -17, cap: Math.PI / 2 }
 for (const [k, x] of [-10.7, -9.5, -8.3].entries()) {
-  PLACES[`assis${k + 1}`] = { x, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 }
-  PLACES[`assis${k + 4}`] = { x, z: -17.3, assise: 0.2, debout: [0, -1.2], cap: Math.PI }
+  PLACES[`assis${k + 1}`] = { x, z: -24.05, assise: 0, debout: [0, 1.2], cap: 0 }
+  PLACES[`assis${k + 4}`] = { x, z: -17, assise: 0, debout: [0, -1.2], cap: Math.PI }
 }
 const NOMS = [...Array.from({ length: 10 }, (_, k) => `danse${k + 1}`), 'bar1', 'bar2', 'bar3', 'bar4', 'dj1', 'dj2',
   'baie1', 'baie2', 'assis1', 'assis2', 'assis3', 'assis4', 'assis5', 'assis6']
@@ -159,7 +159,8 @@ function casOptions({ optionsDInvite }) {
   expect(danseur.cap).toBeCloseTo(VERS_PISTE(0, -21.3), 12)
   expect(danseur.casting.teinte).toBeUndefined()
   const assis = optionsDInvite({ place: 'assis5', role: 'assis', modele: 'gangster_man_02' }, PLACES.assis5, COMMUN)
-  expect(assis).toMatchObject({ isCivilian: true, x: -9.5, z: -17.3, lockState: null, immobile: true, assise: 0.2,
+  // assise 0 (posé sur le parquet : relecture de 3b.12) : assis quand même, jamais null
+  expect(assis).toMatchObject({ isCivilian: true, x: -9.5, z: -17, lockState: null, immobile: true, assise: 0,
     standUp: [0, -1.2], cap: Math.PI, female: false })
   const bar = optionsDInvite({ place: 'bar2', role: 'bar', modele: 'mafia_woman_03' }, PLACES.bar2, COMMUN)
   expect(bar).toMatchObject({ lockState: null, immobile: true, assise: null, standUp: null, cap: Math.PI / 2, female: true })

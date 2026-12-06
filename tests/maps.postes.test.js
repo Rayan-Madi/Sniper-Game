@@ -44,7 +44,7 @@ import * as THREE from 'three'
 // Témoin : la carte et la mission d'avant la tâche (l'œil dans le volume de l'immeuble du tireur, 25,7 m pour 38, la
 // cible née dans le canapé et levée à 0,5 m, contre la table basse), vues rouges.
 // Tâche 3b.12 : la fête à rôles fixes. L'entrée M6 passe sur les 24 places de la carte (ancres places) : les lignes de
-// tir des 14 non-danseurs (lues sur la carte : debout, des hanches à la tête ; assis, de l'assise à la tête), et les
+// tir des 14 non-danseurs (lues sur la carte : debout, des hanches à la tête ; assis, du ventre à la tête), et les
 // apparitions de la fête telle que mountLevel la monte (invitesDeLaFete, optionsDInvite, la cible par optionsDeCible à
 // sa place tirée ; un invité assis compte, comme la cible, par son point debout). Témoin : le canapé côté baie tourné
 // face à la baie (son pas debout en z = −16,1, dans l'obstacle de la baie), remis le temps d'une passe, vu rouge.
@@ -80,7 +80,8 @@ function grille([x0, x1, pas], zs, ys) {
 const PLACES_M6_DEBOUT = [
   [11.7, -22.5], [11.7, -21], [11.7, -19.5], [11.7, -18], [1.5, -22.4], [4.5, -22.4], [6.5, -17], [9, -17],
 ]
-const PLACES_M6_ASSIS = [[-10.7, -23.75], [-9.5, -23.75], [-8.3, -23.75], [-10.7, -17.3], [-9.5, -17.3], [-8.3, -17.3]]
+// Assis : les hanches à 0,3 m du dossier depuis la relecture de 3b.12 (avant, z = −23,75 et −17,3).
+const PLACES_M6_ASSIS = [[-10.7, -24.05], [-9.5, -24.05], [-8.3, -24.05], [-10.7, -17], [-9.5, -17], [-8.3, -17]]
 
 // Une entrée par mission réécrite. lignes : les points que l'œil doit voir ; lampe : le point qu'une lampe de la mission
 // éclaire, et l'éclairement voulu (unités de three r185, comparable à l'ambiante de nuit, 0,85), ou null ; maxLumieres :
@@ -109,7 +110,8 @@ const POSTES = [
   {
     numero: 6,
     // Les places des 14 invités qui ne dansent pas (la fête de 3b.12), lues sur la carte : debout, des hanches à la tête ;
-    // assis, de l'assise à la tête (la cible en est une, tirée à chaque montage)
+    // assis, du ventre à la tête (posés sur le parquet depuis la relecture de 3b.12 : le ventre vers 0,8 m, la tête vers
+    // 1,15 m) ; la cible en est une, tirée à chaque montage
     lignes: ancres => Object.entries(ancres.places).filter(([nom]) => roleDePlace(nom) !== 'danse')
       .flatMap(([, p]) => (p.assise != null ? [0.8, 1.05, 1.3] : [1.0, 1.35, 1.7]).map(y => [p.x, y, p.z])),
     // Une salle de fête : ses lumières sont celles du jeu d'avant la tâche (cinq plafonniers, cinq projecteurs de
@@ -390,8 +392,9 @@ describe('M6 : la fête sur les 24 places de la carte', () => {
 })
 
 // Le poste de M6, chiffré : l'œil à 37,74 m du regard (34,2 m à l'horizontale, 38 annoncés : −0,7 %), une plongée de
-// 25,0° ; les têtes des 24 places de la fête (debout à 1,65 m, assises à 1,25 m) de 35,6 à 42,7 m, en plongée de 22,5 à
-// 26,7° (écart 4 de la spec, §2 « 3b »), en lacet de −18,8 à 20° (le bar). Le solide le plus proche de l'œil est la
+// 25,0° ; les têtes des 24 places de la fête (debout à 1,65 m, assises à 1,15 m) de 35,6 à 43,0 m, en plongée de 22,5 à
+// 27,0° (écart 4 de la spec, §2 « 3b » ; 42,7 m et 26,7° avant la relecture de 3b.12, les assis à 1,25 m, 0,3 m plus
+// loin du dossier), en lacet de −18,9 à 20° (le bar). Le solide le plus proche de l'œil est la
 // traverse de l'atelier, à 0,81 m (puis l'allège, à 0,82 m) ; à ×3 (le zoom de départ de la mission), toute la lentille
 // de la lunette voit par l'ouverture de l'atelier, vers chaque place de la salle : le premier solide rencontré est à plus
 // de 3 m. La porte d'entrée : une double porte de 2,2 m au milieu du mur gauche (z de −21,6 à −19,4), la sortie à 0,6 m
@@ -419,18 +422,18 @@ describe('M6 : le poste chiffré', () => {
     expect(plusProche).toBeCloseTo(0.81, 2)
   })
 
-  it('les têtes des 24 places de la fête : de 35,6 à 42,7 m, en plongée de 22,5 à 26,7°, en lacet jusqu\'à 20°', () => {
+  it('les têtes des 24 places de la fête : de 35,6 à 43,0 m, en plongée de 22,5 à 27,0°, en lacet jusqu\'à 20°', () => {
     const danse = [-4, -2, 0, 2, 4].flatMap(x => [[x, -21.3], [x, -18.7]])
     const tetes = [...PLACES_M6_DEBOUT, ...danse].map(([x, z]) => [x, 1.65, z])
-      .concat(PLACES_M6_ASSIS.map(([x, z]) => [x, 1.25, z]))
+      .concat(PLACES_M6_ASSIS.map(([x, z]) => [x, 1.15, z]))
     const mesures = tetes.map(([x, y, z]) => {
       const [dx, dy, dz] = [x - lieux.oeil[0], lieux.oeil[1] - y, z - lieux.oeil[2]]
       const h = Math.hypot(dx, dz)
       return { d: Math.hypot(h, dy), plongee: Math.atan2(dy, h) * 180 / Math.PI, lacet: Math.atan2(dx, -dz) * 180 / Math.PI }
     })
     const borne = (cle, f) => f(...mesures.map(m => m[cle]))
-    expect([borne('d', Math.min), borne('d', Math.max)].map(v => +v.toFixed(1))).toEqual([35.6, 42.7])
-    expect([borne('plongee', Math.min), borne('plongee', Math.max)].map(v => +v.toFixed(1))).toEqual([22.5, 26.7])
+    expect([borne('d', Math.min), borne('d', Math.max)].map(v => +v.toFixed(1))).toEqual([35.6, 43.0])
+    expect([borne('plongee', Math.min), borne('plongee', Math.max)].map(v => +v.toFixed(1))).toEqual([22.5, 27.0])
     expect(borne('lacet', Math.max)).toBeCloseTo(20.0, 1)
   })
 

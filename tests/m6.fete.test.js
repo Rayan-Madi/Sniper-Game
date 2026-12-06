@@ -198,7 +198,8 @@ function casLever(mission, deps) {
     const a5 = invite('assis5'), a2 = invite('assis2')
     for (let k = 0; k < 120; k++) for (const n of npcs) n.update(DT)
     const z0 = [a5.mesh.position.z, a2.mesh.position.z]
-    expect(a5.mesh.position.y, 'assis5 assis').toBeCloseTo(0.2, 6)
+    expect(a5.assis, 'assis5 assis').toBe(true)
+    expect(a5.mesh.position.y, 'assis5 à la hauteur de sa place').toBeCloseTo(placeDe.get(a5).assise, 6)
     fuirAutour(npcs, new THREE.Vector3(0, 0, -20), 20)
     expect(a5.state).toBe(STATES.FLEE)
     expect(a2.state).toBe(STATES.FLEE)
