@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
 import { playCinematic } from '../../src/briefing/index.js'
-import { lireScene, lireCss, contraste, sur, decomposer, simples, pseudoElement, decouper } from './analyse-scenes.js'
+import { lireScene, lireCss, contraste, sur, decomposer, simples, pseudoElement, decouper, KITS } from './analyse-scenes.js'
 
 // Prologue B, le téléphone (B1 à B13), cinématiques v2 (spec §3.4, « Prologue B » ; plan, tâche C7) : l'onde qui
 // raconte le message, la main qui se crispe, ★ le silence habité (veille sur la photo de famille, buée des
@@ -64,6 +64,19 @@ const fonction = (el, fn) => {
   return m ? +m[1] : /^scale/.test(fn) ? 1 : 0
 }
 const opacite = el => (el && el.style.opacity !== '' ? +el.style.opacity : null)
+// Spécificité d'un sélecteur (identifiants, classes, types), en un nombre comparable : celle qui départage les règles
+// qui prennent un même élément.
+const specificite = sel => {
+  if (/:(?:not|is|where|has)\(/.test(sel)) throw new Error(`sélecteur non pris en charge par la garde : ${sel}`)
+  let [a, b, c] = [0, 0, 0]
+  for (const compose of decomposer(sel).composes) for (const s of simples(compose)) {
+    if (s.startsWith('#')) a++
+    else if (s.startsWith('::')) c++
+    else if (/^[.[:]/.test(s)) b++
+    else if (s !== '*') c++
+  }
+  return a * 1e6 + b * 1e3 + c
+}
 
 // Empreinte de la ville et du bokeh de la v1 (e839e7a), tirés par la graine 7 du générateur de la scène (la même qu'au
 // prologue A, qui a la même ville).
@@ -138,17 +151,6 @@ describe('B1 à B3 : l\'onde raconte le message', () => {
   // Durée, en ms, de la transition de transform que le navigateur prend pour un élément : règles de la scène qui le
   // prennent, la plus précise l'emporte, puis la dernière ; le raccourci transition, puis transition-property et
   // transition-duration qui le retouchent.
-  const specificite = sel => {
-    if (/:(?:not|is|where|has)\(/.test(sel)) throw new Error(`sélecteur non pris en charge par la garde : ${sel}`)
-    let [a, b, c] = [0, 0, 0]
-    for (const compose of decomposer(sel).composes) for (const s of simples(compose)) {
-      if (s.startsWith('#')) a++
-      else if (s.startsWith('::')) c++
-      else if (/^[.[:]/.test(s)) b++
-      else if (s !== '*') c++
-    }
-    return a * 1e6 + b * 1e3 + c
-  }
   const enMs = t => (t.endsWith('ms') ? parseFloat(t) : parseFloat(t) * 1000)
   const estDuree = j => /^[-+]?(?:\d+\.?\d*|\.\d+)m?s$/.test(j)
   const dureeDeTransform = (regles, el) => {
@@ -1064,11 +1066,93 @@ describe('B20 : le carton-titre, LINE (le réticule se referme sur le trait, le 
     expect(d.sx).toBeCloseTo(g.sx, 3)
     expect(g.o).toBeGreaterThan(0.5)
     for (const f of await gele(NOIR + 10, fils)) expect(f, 'arrivée aux bords').toMatchObject({ sx: 1, o: 1 })
-    // chacun part du bout du trait (15 cqw du centre, au recouvrement près) et dépasse le bord de l'image (50 cqw)
-    const { regles } = lireCss(lireScene('prologue-b').css)
-    const largeur = regles.filter(r => r.selecteurs.includes('.pro .fil')).flatMap(r => r.declarations).filter(([p]) => p === 'width').map(([, v]) => v).at(-1)
-    expect(largeur, 'largeur des traits').toMatch(/^[\d.]+cqw$/)
-    expect(parseFloat(largeur)).toBeGreaterThanOrEqual(39)
+  })
+
+  // Où la ligne s'arrête. Sous Vitest, rien n'est mis en page : la géométrie se lit dans les feuilles, en cqw (l'image
+  // fait 100 cqw de large). Pour chaque élément, la déclaration que le navigateur retient parmi les règles du kit du jeu
+  // puis de la scène qui le prennent au gel (!important d'abord, puis la plus précise, puis la dernière), le style posé
+  // en ligne par le script avant toute règle sans !important ; null si rien ne la déclare.
+  const declaree = (regles, el, prop) => {
+    const prises = regles.flatMap((r, ordre) => {
+      const sels = r.selecteurs.filter(s => !pseudoElement(s) && el.matches(s))
+      const d = r.declarations.filter(([p]) => p === prop).at(-1)
+      return sels.length && d ? [{ poids: Math.max(...sels.map(specificite)), ordre, valeur: d[1], importante: !!d[2] }] : []
+    }).sort((x, y) => x.importante - y.importante || x.poids - y.poids || x.ordre - y.ordre)
+    const retenue = prises.at(-1), enLigne = el.style.getPropertyValue(prop)
+    return retenue?.importante ? retenue.valeur : enLigne || (retenue?.valeur ?? null)
+  }
+  // longueur CSS en cqw : 0, n cqw, n % (de `cent` cqw), ou leur somme dans un calc() ; NaN pour toute autre forme
+  const longueur = (v, cent) => {
+    let reste = String(v ?? '').trim().replace(/^calc\((.*)\)$/, '$1').trim(), total = 0
+    if (!reste) return NaN
+    for (let premier = true; reste; premier = false) {
+      const t = /^([+-]?)\s*(\d*\.?\d+)(cqw|%)?\s*/.exec(reste)
+      if (!t || (!premier && !t[1]) || (!t[3] && +t[2] !== 0)) return NaN
+      total += (t[1] === '-' ? -1 : 1) * +t[2] * (t[3] === '%' ? cent / 100 : 1)
+      reste = reste.slice(t[0].length)
+    }
+    return total
+  }
+  // ce que la géométrie de la ligne prend en compte ; tout autre décalage déclaré la ferait mentir
+  const LUES = {
+    carton: ['position', 'inset', 'display', 'flex-direction', 'align-items', 'transform-origin'],
+    trait: ['position', 'width', 'align-self'],
+    moitie: ['position', 'width', 'left', 'right', 'transform-origin'],
+  }
+  const IGNOREES = {
+    carton: ['left', 'right', 'width', 'margin', 'margin-left', 'margin-right', 'padding', 'padding-left', 'padding-right', 'translate', 'zoom'],
+    trait: ['left', 'right', 'margin', 'margin-left', 'margin-right', 'transform', 'translate', 'scale', 'zoom', 'order'],
+    moitie: ['margin', 'margin-left', 'margin-right', 'translate', 'scale', 'zoom'],
+  }
+
+  it('la ligne va vraiment d\'un bord à l\'autre de l\'image : chaque moitié part du bout du trait centré et dépasse le bord', async () => {
+    // témoins (relecture de LINE) : la scène retouchée pour l'essai, le carton aligné à gauche, le trait raccourci à
+    // 20 cqw, le trait décalé par une marge ; scaleX et largeur des moitiés restaient bons, la ligne s'arrêtait avant
+    // un bord
+    const regles = [...lireCss(KITS[0].css).regles, ...lireCss(lireScene('prologue-b').css).regles]
+    const lu = await gele(NOIR + 10, m => {
+      const lire = (el, quoi) => Object.fromEntries([...LUES[quoi], ...IGNOREES[quoi]].map(p => [p, declaree(regles, el, p)]))
+      const titre = m.$('#title')
+      return {
+        carton: { ...lire(titre, 'carton'), echelle: fonction(titre, 'scale'), transform: titre.style.transform },
+        trait: lire(m.$('#title .ln'), 'trait'),
+        g: lire(m.$('#pro-filg'), 'moitie'), d: lire(m.$('#pro-fild'), 'moitie'),
+        sx: [fonction(m.$('#pro-filg'), 'scaleX'), fonction(m.$('#pro-fild'), 'scaleX')],
+      }
+    })
+    const { carton, trait, g, d } = lu
+    // ce que la mesure ne suit pas n'est déclaré nulle part (ou neutre)
+    const neutre = (p, v) => v === null || v === 'none' || (v === 'auto' && /^(?:left|right)$/.test(p)) || longueur(v, 100) === 0
+    for (const [quoi, genre, decl] of [['carton', 'carton', carton], ['trait', 'trait', trait], ['moitié gauche', 'moitie', g], ['moitié droite', 'moitie', d]]) {
+      expect(IGNOREES[genre].filter(p => !neutre(p, decl[p])).map(p => `${p}: ${decl[p]}`), `${quoi} décalé autrement : la mesure ne le suit pas`).toEqual([])
+    }
+    // le carton couvre l'image, range ses lignes en colonne et ne fait que pousser depuis son centre (échelle seule)
+    expect(carton, JSON.stringify(carton)).toMatchObject({ position: 'absolute', inset: '0', display: 'flex', 'flex-direction': 'column', 'transform-origin': null })
+    expect(carton.transform, 'le carton ne fait que pousser').toMatch(/^(?:scale\([\d.]+\))?$/)
+    expect(carton.echelle).toBeGreaterThanOrEqual(1)
+    // le trait est le repère des deux moitiés ; sa place dans l'image suit l'alignement du carton (ou le sien)
+    expect(trait.position, 'repère des moitiés').toBe('relative')
+    const W = longueur(trait.width, 100)
+    const aligne = trait['align-self'] && trait['align-self'] !== 'auto' ? trait['align-self'] : carton['align-items']
+    const place = { center: (100 - W) / 2, 'flex-start': 0, start: 0, 'flex-end': 100 - W, end: 100 - W }[aligne] ?? NaN
+    // chaque moitié part du bout du trait (dedans, au recouvrement près : 5 cqw au plus) et file depuis lui
+    expect([g.position, d.position]).toEqual(['absolute', 'absolute'])
+    expect([g.left, d.right], 'chaque moitié placée par son bout intérieur').toEqual([null, null])
+    const gInt = W - longueur(g.right, W), gExt = gInt - longueur(g.width, W)
+    const dInt = longueur(d.left, W), dExt = dInt + longueur(d.width, W)
+    expect(gInt, `bout intérieur de la moitié gauche à ${gInt} cqw du début du trait`).toBeGreaterThanOrEqual(0)
+    expect(gInt).toBeLessThanOrEqual(5)
+    expect(W - dInt, `bout intérieur de la moitié droite à ${W - dInt} cqw de la fin du trait`).toBeGreaterThanOrEqual(0)
+    expect(W - dInt).toBeLessThanOrEqual(5)
+    expect([g['transform-origin'], d['transform-origin']], 'chacune file depuis le trait').toEqual(['100% 50%', '0 50%'])
+    // arrivées (scaleX de 1), chacune dépasse son bord : position dans l'image, le carton poussé depuis son centre
+    expect(lu.sx).toEqual([1, 1])
+    const image = x => 50 + carton.echelle * (place + x - 50)
+    const lieu = `trait de ${W} cqw à ${place} cqw du bord gauche (${aligne}), poussé à ${carton.echelle}`
+    expect(image(gExt), `la moitié gauche s'arrête à ${image(gExt).toFixed(2)} cqw du bord gauche ; ${lieu}`).toBeLessThanOrEqual(0)
+    expect(image(dExt), `la moitié droite s'arrête à ${(100 - image(dExt)).toFixed(2)} cqw du bord droit ; ${lieu}`).toBeGreaterThanOrEqual(100)
+    // et le trait est centré : le réticule du mur s'y referme, LINE s'ouvre depuis lui
+    expect(place + W / 2, lieu).toBeCloseTo(50, 3)
   })
 
   it('effets atténués : la ligne paraît en fondu, déjà aux bords, sans filer', async () => {
