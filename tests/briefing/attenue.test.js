@@ -48,7 +48,7 @@ const FLASH_MAX = 0.3
 // Familles d'effets (spec §3.7), par nom d'animation ; un nom absent va dans « autres », gardée comme les autres.
 const FAMILLES = {
   'caméra à l\'épaule': ['pro-hh', 'epi-hh', 'epi-hhd'],
-  'pluie': ['pro-rain', 'pro-rain2', 'm3-rainA', 'm3-rainB', 'pro-rg'],
+  'pluie': ['pro-rain', 'pro-rain2', 'm3-rainA', 'm3-rainB', 'm3-rainC', 'm3-rond', 'pro-rg'],
   'clignotements': ['k-blink', 'pro-strobe'],
   'ondes et anneaux': ['k-pulse', 'pro-ringc', 'epi-ringc'],
   'téléphone qui vibre, avatar qui saute': ['epi-buzz', 'pro-vib', 'pro-avj'],
@@ -58,6 +58,7 @@ const FAMILLES = {
   'lumière de la lampe': ['pro-dust'],
   'en train d\'écrire': ['pro-pts'],
   'chenillard du tracé': ['m1-chen'],
+  'files de points du flux': ['m3-flux'],
   'M6 : tremblés, parasites, danse, cœur': ['m6-jit', 'm6-txj', 'm6-tl', 'm6-ta', 'm6-tb', 'm6-tc', 'k-grain', 'm6-dance', 'm6-hb'],
 }
 const familleDe = nom => Object.keys(FAMILLES).find(f => FAMILLES[f].includes(nom)) || 'autres'

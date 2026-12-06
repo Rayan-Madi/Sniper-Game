@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Briefing M3 — Le passeur</title>
+<title>Briefing M3 · Le passeur</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  /* M3 — Le port de nuit sous la pluie : « les deux visages du quai 4 ».
+  /* M3, le port de nuit sous la pluie : « les deux visages du quai 4 ».
      Bleu froid + vert vision nocturne + orange thermique. Le récit tient sur les deux cibles :
      Vosko (agrandissement caméra → fiche), Mira (idem, en miroir), puis le duo côte à côte.
      Le conteneur n'est plus qu'une pièce à conviction, le choix moral une seule réplique. */
@@ -36,8 +36,14 @@
       background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><g stroke='rgb(170,200,245)' stroke-width='1' stroke-linecap='round'><path d='M15 8 L11.7 18 M48 30 L44.7 40 M80 12 L76.7 22 M30 62 L26.7 72 M66 70 L62.7 80 M92 46 L88.7 56 M8 84 L4.7 94'/></g></svg>") 0 0 / 6cqw 6cqw; }
   @keyframes m3-rainA { from { transform: translate(0, -33cqw); } to { transform: translate(-11cqw, 0); } }
   @keyframes m3-rainB { from { transform: translate(0, -18cqw); } to { transform: translate(-6cqw, 0); } }
+  /* troisième pluie (C12), la plus proche de l'objectif : tuile plus grande, gouttes plus longues, chute plus rapide,
+     même vent (trois vers le bas pour un vers la gauche) ; calque de #rain glissé en transform comme les deux autres */
+  .m3 .rain .m3-p3 { position: absolute; inset: 0 -16cqw -48cqw 0; opacity: .17; animation: m3-rainC .44s linear infinite;
+      background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><g stroke='rgb(220,235,255)' stroke-width='1.6' stroke-linecap='round'><path d='M30 10 L21 37 M118 40 L109 67 M70 96 L61 123 M146 118 L137 145 M12 130 L4 154'/></g></svg>") 0 0 / 16cqw 16cqw; }
+  @keyframes m3-rainC { from { transform: translate(0, -48cqw); } to { transform: translate(-16cqw, 0); } }
   /* effets atténués (k-reduced, posée par le kit sur #st) : pluie arrêtée à sa pose de repos */
   .m3.k-reduced .rain::before, .m3.k-reduced .rain::after { animation: none; }
+  .m3.k-reduced .rain .m3-p3 { animation: none; }
   .m3 .blinkr { animation: k-blink 1.4s steps(2) infinite; }
   .m3.k-reduced .blinkr { animation: none; }   /* effets atténués : allumé fixe */
 
@@ -46,13 +52,40 @@
       border: 1px solid rgba(108,200,255,.25); opacity: 0; transition: opacity .7s, transform .5s cubic-bezier(.7,0,.2,1); }
   .m3 .vista.on { opacity: 1; }
   .m3 .vista.out { opacity: 0; transform: scaleY(.02); }
-  .m3 .vista svg { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 59.5% 69.7%; }
-  .m3 .vista.push svg { transform: scale(1.08); transition: transform 7s linear; }
-  .m3 .vista.zoom svg { transform: scale(2.7); transition: transform .8s cubic-bezier(.7,0,.2,1); }
+  /* trois plans (C12), de même viewBox, poussés autour du même point : la ville au fond (×1,03), l'eau devant (×1,10),
+     le quai, ses grues et la Kalina aux facteurs de la v1 (×1,08 puis 2,7), pour que FRET et 2 CIBLES restent calés.
+     L'eau est peinte sous le quai : la coque de la Kalina cache les reflets qu'elle couvre. La poussée, en douceur,
+     finit quand la plongée part ; la plongée recule d'abord un peu (anticipation), puis plonge vers le quai 4. */
+  .m3 .vista .m3-plan, .m3 .vista svg { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 59.5% 69.7%; }
+  .m3 .vista.push svg { transform: scale(1.08); transition: transform 3.35s cubic-bezier(.45,0,.55,1); }
+  .m3 .vista.zoom svg { transform: scale(2.7); transition: transform .8s cubic-bezier(.6,-.18,.2,1); }
+  .m3 .vista.push .m3-ville { transform: scale(1.03); transition: transform 3.35s cubic-bezier(.45,0,.55,1); }
+  .m3 .vista.zoom .m3-ville { transform: scale(2.575); transition: transform .8s cubic-bezier(.6,-.18,.2,1); }
+  .m3 .vista.push .m3-eau { transform: scale(1.1); transition: transform 3.35s cubic-bezier(.45,0,.55,1); }
+  .m3 .vista.zoom .m3-eau { transform: scale(2.75); transition: transform .8s cubic-bezier(.6,-.18,.2,1); }
+  /* effets atténués : un seul facteur pour les trois plans, aux transitions de la v1 */
+  .m3.k-reduced .vista.push .m3-plan { transform: scale(1.08); transition: transform 7s linear; }
+  .m3.k-reduced .vista.zoom .m3-plan { transform: scale(2.7); transition: transform .8s cubic-bezier(.7,0,.2,1); }
+  /* ronds de pluie sur l'eau (C12) : plan de l'eau, places et rythmes tirés par K.graine(607) ; chacun s'ouvre et
+     s'efface, décalé de ses voisins ; arrêtés quand le panorama sort, et en effets atténués (pose de repos : un rond
+     pâle, fixe) */
+  .m3 .m3-ronds i { position: absolute; width: 2.4cqw; height: .55cqw; margin: -.275cqw 0 0 -1.2cqw; border-radius: 50%;
+      border: .1cqw solid rgba(170,210,255,.55); opacity: .22; transform: scale(.7); }
+  .m3 .vista:not(.out) .m3-ronds i { animation: m3-rond 1.4s cubic-bezier(.2,.7,.3,1) infinite; animation-duration: var(--t, 1.4s); animation-delay: var(--d, 0s); }
+  .m3.k-reduced .vista:not(.out) .m3-ronds i { animation: none; }
+  @keyframes m3-rond { 0% { transform: scale(.15); opacity: .85; } 100% { transform: scale(1); opacity: 0; } }
+  /* gouttes sur l'objectif du panorama (C12) : posées sur la vitre, hors des plans qui bougent, loin de FRET et des
+     deux cibles ; un reflet en haut, un bord clair en bas, le cœur un peu sombre (l'image retournée) */
+  .m3 .m3-gouttes { position: absolute; inset: 0; pointer-events: none; }
+  .m3 .m3-gouttes i { position: absolute; width: var(--g); aspect-ratio: 1 / 1.08; border-radius: 50%;
+      background: radial-gradient(circle at 38% 30%, rgba(235,244,255,.6) 0 7%, transparent 13%),
+        radial-gradient(circle at 50% 55%, rgba(4,8,18,.35) 0 38%, rgba(160,200,245,.3) 55%, transparent 68%); }
   .m3 .vista .vh { position: absolute; top: .9cqw; left: 1.2cqw; font-size: 1.15cqw; letter-spacing: .25em; color: var(--ice); }
   .m3 .vista .vt { position: absolute; top: .9cqw; right: 1.2cqw; font-size: 1.15cqw; letter-spacing: .2em; color: rgba(215,220,207,.7); }
   .m3 .vista .vt b { color: var(--blood); font-weight: normal; animation: k-blink 1s steps(2) infinite; }
   .m3.k-reduced .vista .vt b { animation: none; }   /* effets atténués : voyant allumé fixe */
+  /* ce qui ne se voit plus ne tourne plus (C12) : feux des grues et voyant du direct, une fois le panorama sorti */
+  .m3 .vista.out .blinkr, .m3 .vista.out .vt b { animation: none; }
   .m3 .vista .vc { position: absolute; left: 1.6cqw; bottom: 1.5cqw; transition: opacity .3s; }
   .m3 .vista.zoom .vc { opacity: 0; }
   .m3 .vista .vc .a { font-size: 2.6cqw; letter-spacing: .32em; color: #f1f4ea; min-height: 3.4cqw; }
@@ -96,6 +129,22 @@
   .m3 .feed .roll { position: absolute; left: 0; right: 0; height: 3cqw; top: -4cqw; background: linear-gradient(180deg, transparent, rgba(160,255,180,.1), transparent); animation: m3-roll 3.2s linear infinite; }
   @keyframes m3-roll { to { transform: translateY(48cqw) } }   /* de top -4cqw à 44cqw, en transform */
   .m3.k-reduced .feed .roll { animation: none; }   /* effets atténués : bande de défilement à sa pose de repos, hors cadre */
+  .m3 .feed.out .roll, .m3 .feed.out .rec { animation: none; }   /* caméra sortie (C12) : plus de défilement ni de REC */
+  /* macroblocs (C12) : carrés de compression dans l'image pixelisée, tirés par K.graine ; l'image nette les recouvre
+     quand la barre de l'amélioration descend */
+  .m3 .m3-mb { position: absolute; inset: 0; }
+  .m3 .m3-mb i { position: absolute; width: 12.5%; height: 10%; background: rgba(235,240,235,.2); box-shadow: inset 0 0 0 .08cqw rgba(235,240,235,.12); }
+  .m3 .m3-mb i.s { background: rgba(0,0,0,.32); }
+  /* gouttes réfractées sur le boîtier (C12), sous la teinte de la caméra : cœur sombre, bord et reflet clairs */
+  .m3 .m3-gr { position: absolute; inset: 0; pointer-events: none; }
+  .m3 .m3-gr i { position: absolute; width: var(--g); aspect-ratio: 1 / 1.1; border-radius: 50%;
+      background: radial-gradient(circle at 50% 74%, rgba(255,255,255,.4) 0 9%, transparent 26%),
+        radial-gradient(circle at 50% 50%, rgba(0,0,0,.3) 0 44%, rgba(255,255,255,.34) 57%, transparent 68%); }
+  /* parasites à l'allumage (C12) : bandes du signal qui sautent puis s'effacent (K.anim, 420 ms) ; rien en effets
+     atténués */
+  .m3 .m3-par { position: absolute; left: 0; right: 0; top: -10%; bottom: -10%; opacity: 0; pointer-events: none;
+      background: repeating-linear-gradient(180deg, transparent 0 1.3cqw, rgba(220,255,230,.55) 1.3cqw 1.45cqw, transparent 1.45cqw 2.1cqw, rgba(0,0,0,.55) 2.1cqw 2.5cqw, transparent 2.5cqw 4.3cqw),
+        repeating-linear-gradient(180deg, transparent 0 .5cqw, rgba(220,255,230,.2) .5cqw .62cqw, transparent .62cqw 1.7cqw); }
   .m3 .feed .fx { position: absolute; inset: 0; background: #f2fff4; opacity: 0; pointer-events: none; }
   .m3 .feed .fx.on { animation: m3-fx .5s ease-out forwards; }
   @keyframes m3-fx { 0% { opacity: .9 } 100% { opacity: 0 } }
@@ -166,6 +215,15 @@
   .m3 .fr.bad .chip { border-color: rgba(224,72,72,.75); color: var(--blood); }
   .m3 .fr.bad .ar { background: var(--blood); } .m3 .fr.bad .ar::after { border-left-color: var(--blood); }
   .m3 .fr.bad .rs { color: var(--blood); }
+  /* files de points sur les flèches (C12) : des têtes qu'on fait passer, par vagues (élan, puis arrêt), tant que la
+     fiche est là ; arrêtées en effets atténués (pose de repos : la file à l'arrêt) */
+  .m3 .fr .ar { color: var(--ice); } .m3 .fr.bad .ar { color: var(--blood); }
+  .m3 .fr .ar .m3-flux { position: absolute; left: 0; right: .5cqw; top: -.2cqw; height: .58cqw; overflow: hidden; }
+  .m3 .fr .ar .m3-flux i { position: absolute; top: 0; bottom: 0; left: -1.2cqw; right: 0;
+      background: radial-gradient(circle, currentColor 0 .2cqw, transparent .24cqw) 0 50% / 1.2cqw .58cqw repeat-x; }
+  .m3 .fiche:not(.out) .fr.on .m3-flux i { animation: m3-flux 1.4s cubic-bezier(.6,0,.3,1) infinite; }
+  .m3.k-reduced .fiche:not(.out) .fr.on .m3-flux i { animation: none; }
+  @keyframes m3-flux { 0% { transform: translateX(0); } 70%, 100% { transform: translateX(1.2cqw); } }
   /* routine : sur le quai jusqu'à minuit */
   .m3 .rt { margin: .9cqw 0 0 11.2cqw; width: 38cqw; opacity: 0; transition: opacity .3s; }
   .m3 .rt.on { opacity: 1; }
@@ -175,6 +233,10 @@
   .m3 .rtb i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(255,138,42,.25), var(--heat)); }
   .m3 .rt.on .rtb i { width: 100%; transition: width 1.6s linear; }
   .m3 .rtb b { position: absolute; right: -.15cqw; top: -.55cqw; bottom: -.55cqw; width: .3cqw; background: var(--heat); }
+  /* cadran de 21 h à minuit (C12), dans la marge de la frise : l'aiguille des heures saute à chaque coup d'horloge
+     (45 min), dans le quart chaud du cadran */
+  .m3 .rt { position: relative; }
+  .m3 .rt .m3-cadran { position: absolute; left: -5.4cqw; top: -.7cqw; width: 4cqw; height: 4cqw; overflow: visible; }
   /* le registre de Mira : elle compte les têtes */
   .m3 .reg { margin: .4cqw 0 .6cqw 11.2cqw; width: 41cqw; padding: .6cqw 1.1cqw .5cqw; background: #e4dfd0; color: #23242a; text-shadow: none;
       transform: rotate(-.8deg); box-shadow: 0 .6cqw 1.2cqw rgba(0,0,0,.55); opacity: 0; transition: opacity .3s; }
@@ -183,8 +245,16 @@
   .m3 .reg .rgr { display: flex; align-items: center; gap: 1.2cqw; margin-top: .4cqw; }
   .m3 .reg svg { width: 19cqw; height: 3.2cqw; flex: none; }
   .m3 .reg .tk { opacity: 0; } .m3 .reg .tk.on { opacity: 1; }
+  /* traits tracés à la main (C12) : chacun se trace quand il tombe */
+  .m3 .reg .tk { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .m3 .reg .tk.on { stroke-dashoffset: 0; transition: stroke-dashoffset 90ms cubic-bezier(.3,.6,.3,1); }
   .m3 .reg .rgn { font-size: 1.5cqw; font-weight: bold; white-space: nowrap; }
   .m3 .reg .rgn b { color: #b4231b; opacity: 0; } .m3 .reg .rgn b.on { opacity: 1; }
+  /* « 0 ERREUR » entouré à la main (C12), à l'encre du fixeur, une fois écrit */
+  .m3 .reg .rgn b { position: relative; }
+  .m3 .reg .m3-cerc { position: absolute; left: -.9cqw; top: -.55cqw; width: calc(100% + 1.6cqw); height: calc(100% + 1.05cqw); overflow: visible; pointer-events: none; }
+  .m3 .m3-cerc path { fill: none; stroke: #e04848; stroke-width: .2cqw; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .m3 .reg .rgn b.on .m3-cerc path { stroke-dashoffset: 0; transition: stroke-dashoffset .32s cubic-bezier(.4,0,.2,1) .18s; }
 
   /* ── D. le duo : deux fiches lisibles côte à côte, photos face à face ── */
   .m3 .card { position: absolute; top: 4.8cqw; width: 46cqw; height: 20.4cqw; z-index: 1;
@@ -301,15 +371,25 @@
 
       <!-- A. le port, de nuit -->
       <div class="vista" id="port">
-        <svg viewBox="0 0 940 413">
+        <!-- trois plans (C12) : la ville, l'eau, puis le quai (grues, conteneurs, la Kalina, FRET et 2 CIBLES) -->
+        <svg class="m3-plan m3-ville" id="m3-ville" viewBox="0 0 940 413">
           <defs>
             <linearGradient id="m3sky" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#02040a"/><stop offset=".66" stop-color="#0c1830"/><stop offset=".72" stop-color="#050a16"/><stop offset="1" stop-color="#02040a"/>
             </linearGradient>
-            <radialGradient id="m3lamp"><stop offset="0" stop-color="#ffc070" stop-opacity=".85"/><stop offset=".22" stop-color="#ff8a2a" stop-opacity=".3"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient>
-            <linearGradient id="m3refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a40" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></linearGradient>
           </defs>
           <rect width="940" height="413" fill="url(#m3sky)"/>
+        </svg>
+        <svg class="m3-plan m3-eau" id="m3-eau" viewBox="0 0 940 413">
+          <defs>
+            <linearGradient id="m3refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a40" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a40" stop-opacity="0"/></linearGradient>
+          </defs>
+        </svg>
+        <svg class="m3-plan" id="m3-quai" viewBox="0 0 940 413">
+          <defs>
+            <radialGradient id="m3lamp"><stop offset="0" stop-color="#ffc070" stop-opacity=".85"/><stop offset=".22" stop-color="#ff8a2a" stop-opacity=".3"/><stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/></radialGradient>
+            <linearGradient id="m3-sodiumg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2b36b" stop-opacity=".22"/><stop offset="1" stop-color="#f2b36b" stop-opacity=".05"/></linearGradient>
+          </defs>
           <g id="m3port"></g>
           <g transform="translate(487 264.5)"><g class="pop" id="fret">
             <path d="M-36 -11 V-18 H-28 M28 -18 H36 V-11 M36 11 V18 H28 M-28 18 H-36 V11" stroke="#e04848" stroke-width="2" fill="none"/>
@@ -320,6 +400,8 @@
             <text x="-15" y="-20" font-size="11" fill="#ff8a2a" font-family="Courier New" font-weight="bold" letter-spacing="1.5">2 CIBLES</text>
           </g></g>
         </svg>
+        <div class="m3-plan m3-eau m3-ronds" id="m3-ronds"></div>
+        <div class="m3-gouttes" id="m3-gouttes"><i style="left:8%;top:21%;--g:2.1cqw"></i><i style="left:27%;top:11%;--g:1.3cqw"></i><i style="left:47%;top:14%;--g:1cqw"></i><i style="left:73%;top:26%;--g:1.7cqw"></i><i style="left:87%;top:50%;--g:2.6cqw"></i><i style="left:94%;top:83%;--g:1.5cqw"></i><i style="left:16%;top:60%;--g:1.2cqw"></i></div>
         <div class="vh">FLUX 01 · CAM PANORAMIQUE</div>
         <div class="vt"><b>●</b> DIRECT · 23:41:07</div>
         <div class="vc"><div class="a" id="pcA" data-reset></div><div class="b" id="pcB" data-reset></div></div>
@@ -327,9 +409,10 @@
 
       <!-- B. caméras : Vosko (vision nocturne) puis Mira (surveillance froide) -->
       <div class="feed" id="camA">
-        <div class="zw"><img class="lo" src="img/portrait-passeur-cam-lo.png" alt=""><div class="zf" id="zfA"><b>ZOOM ×8</b></div></div>
+        <div class="zw"><img class="lo" src="img/portrait-passeur-cam-lo.png" alt=""><div class="m3-mb" id="m3-mbA"></div><div class="zf" id="zfA"><b>ZOOM ×8</b></div></div>
         <div class="hw"><div class="zw"><img src="img/portrait-passeur-cam.png" alt=""></div></div>
-        <div class="tn"></div><div class="gw"></div><div class="sb"></div><div class="roll"></div><div class="sl3"></div><div class="vg"></div>
+        <div class="m3-gr" id="m3-grA"><i style="left:9%;top:38%;--g:7%"></i><i style="left:21%;top:27%;--g:4.5%"></i><i style="left:86%;top:70%;--g:8%"></i><i style="left:33%;top:60%;--g:3.5%"></i></div>
+        <div class="tn"></div><div class="gw"></div><div class="sb"></div><div class="roll"></div><div class="sl3"></div><div class="vg"></div><div class="m3-par" id="m3-parA"></div>
         <div class="fx" id="fxA"></div>
         <div class="co">
           <svg viewBox="0 0 400 500">
@@ -347,9 +430,10 @@
       </div>
 
       <div class="feed" id="camB">
-        <div class="zw"><img class="lo" src="img/portrait-seconde-cam-lo.png" alt=""><div class="zf" id="zfB"><b>ZOOM ×8</b></div></div>
+        <div class="zw"><img class="lo" src="img/portrait-seconde-cam-lo.png" alt=""><div class="m3-mb" id="m3-mbB"></div><div class="zf" id="zfB"><b>ZOOM ×8</b></div></div>
         <div class="hw"><div class="zw"><img src="img/portrait-seconde-cam.png" alt=""></div></div>
-        <div class="tn"></div><div class="gw"></div><div class="sb"></div><div class="roll"></div><div class="sl3"></div><div class="vg"></div>
+        <div class="m3-gr" id="m3-grB"><i style="left:12%;top:44%;--g:6.5%"></i><i style="left:84%;top:16%;--g:5%"></i><i style="left:22%;top:66%;--g:4%"></i><i style="left:88%;top:52%;--g:3.5%"></i></div>
+        <div class="tn"></div><div class="gw"></div><div class="sb"></div><div class="roll"></div><div class="sl3"></div><div class="vg"></div><div class="m3-par" id="m3-parB"></div>
         <div class="fx" id="fxB"></div>
         <div class="co">
           <svg viewBox="0 0 400 500">
@@ -374,13 +458,21 @@
         <div class="kv" data-reset data-k="RÔLE ...... " data-v="PASSEUR · RÉSEAU DU PORT"></div>
         <div class="kv" data-reset data-k="TARIF ..... " data-v="4 000 € LA TÊTE"></div>
         <div class="flow">
-          <div class="fr" id="frA1"><span class="chip">ILS PAIENT</span><i class="ar"></i><span class="rs">TRAVERSENT</span></div>
-          <div class="fr bad" id="frA2"><span class="chip">NE PAIENT PAS</span><i class="ar"></i><span class="rs">REVENDUS</span></div>
+          <div class="fr" id="frA1"><span class="chip">ILS PAIENT</span><i class="ar"><b class="m3-flux"><i></i></b></i><span class="rs">TRAVERSENT</span></div>
+          <div class="fr bad" id="frA2"><span class="chip">NE PAIENT PAS</span><i class="ar"><b class="m3-flux"><i></i></b></i><span class="rs">REVENDUS</span></div>
         </div>
         <div class="kv hot" data-reset data-k="SIGNE ..... " data-v="COSTUME SOMBRE · CHEVEUX PLAQUÉS"></div>
         <div class="kv" data-reset data-k="ROUTINE ... " data-v="QUAI 4 · JAMAIS PARTI AVANT MINUIT"></div>
         <div class="kv" data-reset data-k="            " data-v="VÉRIFIE LE CHARGEMENT LUI-MÊME"></div>
         <div class="rt" id="rtA">
+          <svg class="m3-cadran" id="m3-cadran" viewBox="-20 -20 40 40">
+            <circle r="17.5" fill="rgba(6,9,15,.92)" stroke="rgba(215,220,207,.45)" stroke-width="1.2"/>
+            <path d="M0 0 L-14.5 0 A14.5 14.5 0 0 1 0 -14.5 Z" fill="rgba(255,138,42,.2)"/>
+            <path d="M0 -17.5 V-13.5 M17.5 0 H13.5 M0 17.5 V13.5 M-17.5 0 H-13.5 M8.75 -15.16 L7.5 -13 M15.16 -8.75 L13 -7.5 M15.16 8.75 L13 7.5 M8.75 15.16 L7.5 13 M-8.75 15.16 L-7.5 13 M-15.16 8.75 L-13 7.5 M-15.16 -8.75 L-13 -7.5 M-8.75 -15.16 L-7.5 -13" stroke="rgba(215,220,207,.55)" stroke-width="1"/>
+            <path d="M0 -17.5 V-12.5" stroke="#ff8a2a" stroke-width="2"/>
+            <path id="m3-aiguille" d="M0 3 V-11.5" stroke="#ff8a2a" stroke-width="2.4" stroke-linecap="round" transform="rotate(-90)"/>
+            <circle r="1.9" fill="#ff8a2a"/>
+          </svg>
           <div class="rtt"><span>21 H</span><span>22 H</span><span>23 H</span><span class="mn">MINUIT</span></div>
           <div class="rtb"><i></i><b></b></div>
         </div>
@@ -396,7 +488,7 @@
         <div class="kv" data-reset data-k="TÂCHE ..... " data-v="COMPTE LES TÊTES · TIENT LE REGISTRE"></div>
         <div class="reg" id="regB">
           <div class="rgh">REGISTRE · QUAI 4 · CETTE NUIT</div>
-          <div class="rgr"><svg viewBox="0 0 190 32" id="tally"></svg><span class="rgn"><span id="rgn" data-reset></span> <b id="rge">· 0 ERREUR</b></span></div>
+          <div class="rgr"><svg viewBox="0 0 190 32" id="tally"></svg><span class="rgn"><span id="rgn" data-reset></span> <b id="rge">· 0 ERREUR<svg class="m3-cerc" id="m3-cerc" viewBox="0 0 100 40" preserveAspectRatio="none"><path pathLength="1" d="M10 13 C24 2 82 1 95 15 C104 28 72 39 45 37 C17 35 -1 27 5 16 C8 10 17 6 27 5"/></svg></b></span></div>
         </div>
         <div class="kv hot" data-reset data-k="SIGNE ..... " data-v="T-SHIRT CLAIR · CHIGNON"></div>
         <div class="kv" data-reset data-k="ROUTINE ... " data-v="TOUJOURS À DEUX PAS DE VOSKO"></div>
@@ -606,7 +698,7 @@
         </div>
       </div>
 
-      <div class="rain" id="rain"></div>
+      <div class="rain" id="rain"><i class="m3-p3" id="m3-pluie3"></i></div>
       <div class="radio" id="radio"></div>
       <div class="sub" id="sub"></div>
       <div class="title" id="title"><div class="t1">MISSION 03</div><div class="ln"></div><div class="t2">LE PORT</div></div>
@@ -619,12 +711,18 @@
   const NS = 'http://www.w3.org/2000/svg'
   const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e }
   let sd = 11; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647
+  const $id = id => document.getElementById(id)
+  const f1 = v => (Math.abs(v) < 5e-2 ? 0 : v).toFixed(1)
+  const f2 = v => (Math.abs(v) < 5e-3 ? 0 : v).toFixed(2)
+  const f3 = v => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3)
 
+  // trois plans (C12) : la ville (V), l'eau (E) et le quai (g), aux mêmes tirages que la v1, dans le même ordre ; ce
+  // qui s'ajoute ne tire que par K.graine
   ;(function buildPort() {
-    const g = document.getElementById('m3port'), GL = 296
-    const sky = mk('g', { fill: '#071022' }, g)
+    const g = document.getElementById('m3port'), V = $id('m3-ville'), E = $id('m3-eau'), GL = 296
+    const sky = mk('g', { fill: '#071022' }, V)
     for (let x = 0; x < 940;) { const w = 16 + rnd() * 38, h = 6 + rnd() * 30; mk('rect', { x, y: 268 - h, width: w, height: h + 2 }, sky)
-      if (rnd() < .55) mk('rect', { x: x + 3 + rnd() * (w - 8), y: 268 - h + 3 + rnd() * (h - 6), width: 2, height: 2, fill: '#ffb35a', opacity: .45 }, g); x += w + 2 }
+      if (rnd() < .55) mk('rect', { x: x + 3 + rnd() * (w - 8), y: 268 - h + 3 + rnd() * (h - 6), width: 2, height: 2, fill: '#ffb35a', opacity: .45 }, V); x += w + 2 }
     mk('rect', { x: 0, y: 268, width: 940, height: 32, fill: '#050a14' }, g)
     mk('path', { d: 'M0 300 H940', stroke: '#1e3a62', 'stroke-width': 1.5 }, g)
     // piles de conteneurs (le rouge : x 460, 2e niveau)
@@ -634,8 +732,8 @@
       const red = i === 8 && t === 1, y = GL - 21 * (t + 1)
       mk('rect', { x, y, width: 54, height: 21, fill: red ? '#3d1012' : '#0b1426', stroke: red ? '#b03a34' : '#1c3356' }, cg)
       mk('path', { d: `M${x + 13} ${y + 3} V${y + 18} M${x + 27} ${y + 3} V${y + 18} M${x + 41} ${y + 3} V${y + 18}`, stroke: red ? '#6a1e1e' : '#132540' }, cg) } })
-    // grues portuaires (silhouettes tracées)
-    ;[[150, .95], [330, 1], [640, 1], [830, .88]].forEach(([x0, s]) => {
+    // portiques (silhouettes tracées) : trois, comme le quai du jeu (D6 = A)
+    ;[[150, .95], [330, 1], [640, 1]].forEach(([x0, s]) => {
       const P = (dx, dy) => `${(x0 + dx * s).toFixed(1)} ${(GL + dy * s).toFixed(1)}`
       const d = `M${P(-32, 0)} L${P(-32, -150)} M${P(32, 0)} L${P(32, -150)} M${P(-32, -150)} L${P(32, -150)} M${P(-32, -95)} L${P(32, -95)} M${P(-32, -95)} L${P(32, -150)}` +
         ` M${P(-120, -160)} L${P(170, -160)} M${P(-120, -154)} L${P(170, -154)} M${P(-12, -160)} L${P(0, -225)} L${P(12, -160)} M${P(0, -225)} L${P(-120, -160)} M${P(0, -225)} L${P(170, -160)} M${P(0, -225)} L${P(80, -160)}`
@@ -648,15 +746,63 @@
       mk('polygon', { points: `${x + 2},204 ${x + 10},204 ${x + 46},${GL} ${x - 34},${GL}`, fill: 'rgba(255,150,60,.05)' }, g)
       mk('circle', { cx: x + 6, cy: 203, r: 46, fill: 'url(#m3lamp)' }, g)
       mk('circle', { cx: x + 6, cy: 203, r: 2.6, fill: '#ffe0b0' }, g)
-      mk('rect', { x: x, y: 302, width: 12, height: 92, fill: 'url(#m3refl)', opacity: .6 }, g)
-      for (let k = 0; k < 6; k++) { const w = 6 + rnd() * 18; mk('rect', { x: x + 6 - w / 2 + (rnd() - .5) * 8, y: 306 + rnd() * 96, width: w, height: 1.6, fill: '#ff9a40', opacity: .2 + rnd() * .3 }, g) } })
+      mk('rect', { x: x, y: 302, width: 12, height: 92, fill: 'url(#m3refl)', opacity: .6 }, E)
+      for (let k = 0; k < 6; k++) { const w = 6 + rnd() * 18; mk('rect', { x: x + 6 - w / 2 + (rnd() - .5) * 8, y: 306 + rnd() * 96, width: w, height: 1.6, fill: '#ff9a40', opacity: .2 + rnd() * .3 }, E) } })
+    // quai mouillé (C12) : la lumière des lampadaires et du projecteur traîne sur le béton, au bord du quai
+    const gm = K.graine(2911), mouille = mk('g', { id: 'm3-mouille' }, g)
+    ;[46, 268, 436, 566, 726, 556].forEach(cx => { for (let k = 0; k < 3; k++) {
+      const w = 8 + gm() * 22; mk('rect', { x: f1(cx - w / 2 + (gm() - .5) * 14), y: f1(296.2 + gm() * 2.6), width: f1(w), height: .8, fill: '#f2b36b', opacity: f2(.18 + gm() * .26) }, mouille) } })
+    // projecteur au sodium (C12), fixe, sur le pied gauche du troisième portique : il éclaire les deux silhouettes
+    const so = mk('g', { id: 'm3-sodium' }, g)
+    mk('polygon', { points: '602,181 608,183 600,296 512,296', fill: 'url(#m3-sodiumg)' }, so)
+    mk('ellipse', { cx: 556, cy: 297, rx: 46, ry: 2.6, fill: '#f2b36b', opacity: .2 }, so)
+    mk('rect', { x: 601, y: 174, width: 10, height: 6, fill: '#121b2c', stroke: '#2f5688', 'stroke-width': .6, transform: 'rotate(-28 606 177)' }, so)
+    mk('circle', { cx: 603.5, cy: 180.5, r: 1.9, fill: '#f2b36b' }, so)
     // les deux silhouettes du quai 4, sous le lampadaire : costume sombre / t-shirt clair
     ;[[552, '#05080f'], [566, '#a9b0ba']].forEach(([x, body]) => {
       const f = mk('g', { transform: `translate(${x} ${GL})`, stroke: 'rgba(255,170,90,.7)', 'stroke-width': .7 }, g)
       mk('path', { d: 'M-3.6 0 V-8 Q-3.6 -11.5 0 -11.5 Q3.6 -11.5 3.6 -8 V0 Z', fill: body }, f)
       mk('circle', { cx: 0, cy: -14, r: 2.3, fill: '#0d1320' }, f) })
-    const wv = mk('g', { stroke: 'rgba(108,200,255,.13)', 'stroke-width': 1 }, g)
+    const wv = mk('g', { stroke: 'rgba(108,200,255,.13)', 'stroke-width': 1 }, E)
     for (let k = 0; k < 70; k++) { const x = rnd() * 940, y = 306 + rnd() * 104, w = 8 + rnd() * 26; mk('path', { d: `M${x.toFixed(0)} ${y.toFixed(0)} h${w.toFixed(0)}` }, wv) }
+    // la Kalina à quai (C12), à droite : proue sombre, hublots dont trois allumés, amarres ; leurs reflets sur l'eau
+    const ka = mk('g', { id: 'm3-kalina' }, g)
+    mk('path', { d: 'M760 262 L714 298 M786 261 L744 298', stroke: '#2f5688', 'stroke-width': .7, opacity: .8 }, ka)
+    mk('path', { class: 'm3-coque', d: 'M748 252 L763 256 L940 256 L940 313 L790 313 Q771 313 761 292 Q754 272 748 252 Z', fill: '#070d18', stroke: '#1c3356', 'stroke-width': 1 }, ka)
+    mk('path', { d: 'M750 255.5 L764 259.5 H940 M781 306 H940', stroke: '#2f5688', 'stroke-width': .8, opacity: .6, fill: 'none' }, ka)
+    mk('rect', { x: 896, y: 222, width: 50, height: 34, fill: '#070d18', stroke: '#1c3356', 'stroke-width': 1 }, ka)
+    mk('rect', { x: 902, y: 230, width: 38, height: 3, fill: '#f2b36b', opacity: .45 }, ka)
+    mk('path', { d: 'M842 256 V214 M835 226 H849', stroke: '#1c3356', 'stroke-width': 1.4, fill: 'none' }, ka)
+    for (let i = 0; i < 10; i++) {
+      const cx = 800 + i * 14, lit = i === 2 || i === 3 || i === 7
+      mk('circle', { cx, cy: 280, r: 1.7, fill: lit ? '#f2b36b' : '#0f1a2c', stroke: '#1c3356', 'stroke-width': .6 }, ka)
+      if (lit) mk('rect', { class: 'm3-reflet-hublot', x: cx - .8, y: 316, width: 1.6, height: 12, fill: '#f2b36b', opacity: .3 }, E)
+    }
+  })()
+
+  // ronds de pluie (C12) : places et rythmes tirés par K.graine(607), sous la ligne du quai, sans toucher au
+  // générateur partagé (sd = 11 ci-dessus)
+  ;(function buildRonds() {
+    const g = K.graine(607), ronds = $id('m3-ronds')
+    for (let k = 0; k < 9; k++) {
+      const i = document.createElement('i')
+      i.style.left = `${f1(4 + g() * 92)}%`; i.style.top = `${f1(76.5 + g() * 21)}%`
+      i.style.setProperty('--t', `${f2(1.1 + g() * .7)}s`); i.style.setProperty('--d', `${f2(-g() * 1.8)}s`)
+      ronds.appendChild(i)
+    }
+  })()
+
+  // macroblocs des deux caméras (C12), tirés par K.graine : des carrés de la grille 8 × 10, clairs ou sombres
+  ;(function buildMacroblocs() {
+    ;[['A', 3011], ['B', 3029]].forEach(([s, n]) => {
+      const g = K.graine(n), mb = $id('m3-mb' + s)
+      for (let k = 0; k < 18; k++) {
+        const c = Math.floor(g() * 8), r = Math.floor(g() * 10), b = document.createElement('i')
+        if (g() < .45) b.className = 's'
+        b.style.left = `${c * 12.5}%`; b.style.top = `${r * 10}%`
+        mb.appendChild(b)
+      }
+    })
   })()
 
   ;(function buildPlan() {
@@ -667,12 +813,13 @@
     for (let k = 0; k < 26; k++) { const x = rnd() * 640, y = 304 + rnd() * 106; if (y > 312 && y < 396 && x < 600) continue; mk('path', { d: `M${x.toFixed(0)} ${y.toFixed(0)} q5 -3 10 0 t10 0`, fill: 'none' }, wv) }
   })()
 
-  ;(function buildTally() {                                   // 14 traits : 5 + 5 + 4
-    const sv = document.getElementById('tally')
+  ;(function buildTally() {                                   // 14 traits : 5 + 5 + 4, tracés à la main (C12)
+    const sv = document.getElementById('tally'), g = K.graine(1414), j = a => (g() - .5) * 2 * a
     for (let i = 0; i < 14; i++) {
-      const gI = Math.floor(i / 5), p = i % 5, x0 = 8 + gI * 66
-      const d = p < 4 ? `M${x0 + p * 11} 4 V28` : `M${x0 - 6} 24 L${x0 + 40} 8`
-      mk('path', { d, class: 'tk', stroke: '#23242a', 'stroke-width': 2.6, 'stroke-linecap': 'round', fill: 'none' }, sv)
+      const gI = Math.floor(i / 5), p = i % 5, x0 = 8 + gI * 66, x = x0 + p * 11
+      const d = p < 4 ? `M${f1(x + j(1))} ${f1(4 + j(1))} Q${f1(x + j(2.4))} 16 ${f1(x + j(1.2))} ${f1(28 + j(1))}`
+        : `M${f1(x0 - 6 + j(1))} ${f1(24 + j(1.5))} Q${f1(x0 + 17 + j(3))} ${f1(17 + j(2.5))} ${f1(x0 + 40 + j(1.5))} ${f1(8 + j(1.5))}`
+      mk('path', { d, class: 'tk', pathLength: 1, stroke: '#23242a', 'stroke-width': 2.6, 'stroke-linecap': 'round', fill: 'none' }, sv)
     }
   })()
 
@@ -681,9 +828,18 @@
   const typeKV = (K, f, dur = 300) => { f.innerHTML = '<span class="k"></span><span class="v"></span>'; f.querySelector('.k').textContent = f.dataset.k; K.type(f.querySelector('.v'), f.dataset.v, dur, true) }
   const chan = (K, ...ns) => { F('.m3 .ch').forEach(c => c.classList.remove('act')); ns.forEach(n => K.on('ch' + n, 'act')) }
   const fAk = F('#fA .kv'), fBk = F('#fB .kv'), dAk = F('#dA .kv'), dBk = F('#dB .kv'), tks = F('#tally .tk')
+  // parasites à l'allumage d'une caméra (C12) : les bandes sautent de ligne en ligne et s'effacent ; rien en effets
+  // atténués (K.anim, attenue 'fin' : dessin(1, 1), effacées d'emblée)
+  const parasites = s => k => {
+    const e = $id('m3-par' + s)
+    e.style.opacity = f3(.6 * (1 - k))
+    e.style.transform = k < 1 ? `translateY(${f2(((Math.floor(k * 13) * 7) % 5 - 2) * 1.1)}cqw)` : ''
+  }
+  // aiguille du cadran (C12) : un coup d'horloge la fait sauter de 45 min (22,5°), avec un léger dépassement
+  const aiguille = a0 => k => $id('m3-aiguille').setAttribute('transform', `rotate(${f2(a0 + 22.5 * (k + .6 * Math.sin(Math.PI * k) * k))})`)
   // agrandissement d'une image de caméra : pixelisée → cadre de zoom → ×8 → passage net → crochets → identifié
   const enhance = (s, t0) => [
-    [t0, K => { K.on('cam' + s); K.snd.crt(); K.type('zx' + s, '1', 30); K.type('st' + s, 'SIGNAL 40×50 px', 300) }],
+    [t0, K => { K.on('cam' + s); K.snd.crt(); K.type('zx' + s, '1', 30); K.type('st' + s, 'SIGNAL 40×50 px', 300); K.anim(parasites(s), 420, { courbe: 'sortie', attenue: 'fin' }) }],
     [t0 + 250, K => { K.on('zf' + s); K.snd.beep(900) }],
     [t0 + 350, K => { K.on('zf' + s, 'tight'); K.snd.sweep() }],
     [t0 + 1050, K => { K.on('cam' + s, 'zoom'); K.counter('zx' + s, 1, 8, 600, '', 1); K.type('st' + s, 'AMÉLIORATION… ', 300) }],
@@ -697,6 +853,10 @@
   K.run({
     music: 'somber',
     stateClasses: ['act', 'push', 'zoom', 'soft', 'tight', 'enh', 'mini', 'dim'],
+    reset: K => {
+      $id('m3-aiguille').setAttribute('transform', 'rotate(-90)')
+      for (const s of ['A', 'B']) { const e = $id('m3-par' + s); e.style.opacity = ''; e.style.transform = '' }
+    },
     beats: [
       { label: 'le port', min: 900, cues: [
           [100, K => K.crt()],
@@ -725,8 +885,11 @@
           [250, K => typeKV(K, fAk[2], 600)],
           [1000, K => { K.on('coA2'); K.on('lbA2'); K.snd.marker() }],
           [2100, K => typeKV(K, fAk[3], 500)],
-          [2400, K => { K.on('rtA'); K.snd.clock() }], [2800, K => K.snd.clock()], [3200, K => K.snd.clock()], [3600, K => K.snd.clock()],
-          [4000, K => { K.snd.clock(); K.snd.beep(1600) }],
+          [2400, K => { K.on('rtA'); K.snd.clock() }],
+          [2800, K => { K.snd.clock(); K.anim(aiguille(-90), 200, { courbe: 'sortie', attenue: 'fin' }) }],
+          [3200, K => { K.snd.clock(); K.anim(aiguille(-67.5), 200, { courbe: 'sortie', attenue: 'fin' }) }],
+          [3600, K => { K.snd.clock(); K.anim(aiguille(-45), 200, { courbe: 'sortie', attenue: 'fin' }) }],
+          [4000, K => { K.snd.clock(); K.snd.beep(1600); K.anim(aiguille(-22.5), 200, { courbe: 'sortie', attenue: 'fin' }) }],
           [3200, K => typeKV(K, fAk[4], 500)],
           [4300, K => { K.on('sA'); K.snd.stamp(); K.shake() }] ] },
       { label: 'cible 2 · mira', say: 'Mira, sa seconde. C\'est elle qui compte les têtes. Elle ne se trompe jamais.', post: 250,
