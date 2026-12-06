@@ -81,6 +81,9 @@ async function session(...ensembles) {
     missions: await import('../../src/campaign/missions/index.js'),
     npc: await import('../../src/npc.js'),
     scene: (await import('../../src/scene.js')).scene,
+    apparitions: await import('../../src/campaign/apparitions.js'),
+    routines: await import('../../src/campaign/routines.js'),
+    cartes: await import('../../src/maps/index.js'),
   }
   for (const e of ensembles) await s.characters.chargerModeles(typeof e === 'function' ? e(s) : e)
   return s
@@ -92,6 +95,7 @@ const ensembleDe = numero => s => s.modeles.modelesDeLaMission(s.missions.missio
 function montages(s, numero, n) {
   const { NPC, STATES } = s.npc
   const { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = s.missions
+  const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = s.apparitions
   const m = executer(['mountLevel'], {
     removeMoralLock: () => {}, applyQuality: () => {},
     currentMission: null, missionFor,
@@ -104,6 +108,8 @@ function montages(s, numero, n) {
     setZoom: () => {}, setZero: () => {}, recoil: { reset() {} }, recoilOffset: null,
     mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
+    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles: s.cartes.getObstacles,
+    creerRoutine: s.routines.creerRoutine,
   }, MAIN_SRC)
   const out = []
   for (let k = 0; k < n; k++) {

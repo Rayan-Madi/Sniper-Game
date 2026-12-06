@@ -165,7 +165,7 @@ describe('aucune exception de rôle : même niveau à même taille projetée', (
       new NPC({ isGuard: true, color: 0x334433, x: 0, z: 0, bounds: B }),
       new NPC({ isCivilian: true, color: 0x7a6aaa, x: 0, z: 0, bounds: B }),
       // le commanditaire de M6 : son modèle imposé, le polo teint sur son seul maillage, l'ombre des civils
-      new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: B, hideMarker: true, lockState: 'phone', onPhone: true,
+      new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: B, hideMarker: true, lockState: 'phone', telephone: true, assise: 0.2,
         shadowRole: 'civil', casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0x3a3f4a } } }),
       new NPC({ isCivilian: true, color: 0x888899, x: 0, z: 0, bounds: B, partyMode: true }),   // la foule du PvP
     ])
@@ -192,7 +192,7 @@ describe('niveaux et libération : 10 montages de M6 au faux renderer', () => {
       const b = info.ancres.zone
       const at = () => ({ x: b.minX + Math.random() * (b.maxX - b.minX), z: b.minZ + Math.random() * (b.maxZ - b.minZ) })
       const npcs = [new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: b, hideMarker: true, lockState: 'phone',
-        onPhone: true, shadowRole: 'civil',
+        telephone: true, assise: 0.2, shadowRole: 'civil',
         casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0x3a3f4a } } })]
       for (let i = 0; i < 2; i++) npcs.push(new NPC({ isGuard: true, color: 0x334433, ...at(), bounds: b }))
       for (let i = 0; i < 24; i++) npcs.push(new NPC({ isCivilian: true, color: 0x7a6aaa, ...at(), bounds: b, partyMode: true }))
