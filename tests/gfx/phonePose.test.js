@@ -3,7 +3,8 @@ import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { chargeurGltf } from '../../src/gfx/gltf.js'
+import { prefixeDe, composerClips } from '../../src/gfx/clips.js'
 import { boneKey, zonesFromSkeleton, rayVsZones } from '../../src/shot/hitzones.js'
 import { ZONES } from '../../src/shot/tuning.js'
 import * as TELEPHONE from '../../src/gfx/phonePose.js'
@@ -57,18 +58,26 @@ function osParcourus(file) {
 // Le filtre de _addPhoneProp d'avant la tâche (src/npc.js) : le premier os dont le nom contient « hand » et un « r ».
 const filtreDAvant = noms => noms.find(n => { const l = n.toLowerCase(); return l.includes('hand') && (l.includes('r') || l.includes('right')) }) ?? null
 
+// Depuis la tâche G2 du lot 5, les modèles sont compressés (EXT_meshopt_compression) et leurs 18 clips communs sont
+// dans public/models/animations/clips_mixamo.glb : ils sont lus comme le jeu les lit, par chargeurGltf() et
+// composerClips (src/gfx/gltf.js, src/gfx/clips.js), comme tests/shot/glb-bones.test.js. Témoin : l'ancien GLTFLoader
+// sans décodeur lève « setMeshoptDecoder must be called before loading compressed files » (vu rouge à la fusion de
+// main avant 3b.12).
 // ── Modèles chargés (GLTFLoader sous Node, comme tests/shot/glb-bones.test.js : les textures échouent sans bruit, la
 // géométrie et les os suffisent), ajustés à leur taille de jeu comme spawnCharacter ──
-async function loadModel(file) {
+const lire = (chargeur, file) => {
   const buf = readFileSync(resolve(DIR, file))
-  const gltf = await new Promise((ok, ko) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', ok, ko))
+  return chargeur.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '')
+}
+async function loadModel(chargeur, communs, file) {
+  const gltf = await lire(chargeur, file)
   const model = gltf.scene
   model.updateMatrixWorld(true)
   model.scale.multiplyScalar(FIT[file] / new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y)
   model.updateMatrixWorld(true)
   model.position.y -= new THREE.Box3().setFromObject(model).min.y
   model.updateMatrixWorld(true)
-  return { model, animations: gltf.animations, mixer: new THREE.AnimationMixer(model) }
+  return { model, animations: composerClips(gltf.animations, communs, prefixeDe(model)), mixer: new THREE.AnimationMixer(model) }
 }
 function pose(m, clip, t) {
   m.mixer.stopAllAction()
@@ -119,7 +128,9 @@ describe('les sept modèles chargés', () => {
   beforeAll(async () => {
     vi.stubGlobal('self', globalThis)
     const quiet = [vi.spyOn(console, 'error').mockImplementation(() => {}), vi.spyOn(console, 'warn').mockImplementation(() => {})]
-    for (const f of FILES) models[f] = await loadModel(f)
+    const chargeur = await chargeurGltf()
+    const communs = (await lire(chargeur, 'animations/clips_mixamo.glb')).animations
+    for (const f of FILES) models[f] = await loadModel(chargeur, communs, f)
     quiet.forEach(s => s.mockRestore())
     vi.unstubAllGlobals()
   }, 60000)
