@@ -141,7 +141,7 @@ describe('prologue B : le message de sa femme, l\'appel d\'Anton, le dossier', (
       [VM, 'Rappelle-moi. Vite.'],
       ['INCONNU', 'Viktor. Je sais ce qu\'ils ont fait ce soir.'],
       ['INCONNU', 'Je peux t\'aider.'],
-      ['INCONNU', 'Ils ont dépassé les bornes.'],
+      ['INCONNU', 'Ils ont franchi la ligne.'],   // décision LINE de Rayan (3 décembre 2026, D4 de sa conception)
       ['VIKTOR', 'Qui êtes-vous ?'],
       ['INCONNU', 'Tu vas savoir qui.'],
       [SMS, 'Je te donne les noms. Toi, tu as le fusil.'],

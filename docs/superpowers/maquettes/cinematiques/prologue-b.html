@@ -295,7 +295,10 @@
   /* ── carton-titre ── */
   .pro .title .t1 { color: var(--amb); letter-spacing: .7em; padding-left: .7em; }
   .pro .title .ln { background: linear-gradient(90deg, transparent, var(--amb) 22%, var(--red) 50%, var(--amb) 78%, transparent); }
-  .pro .title .t2 { color: #f6efe2; letter-spacing: .5em; padding-left: .5em; }
+  /* LINE (décision de Rayan du 3 décembre 2026), quatre lettres au lieu des six de SNIPER : le mot garde la largeur du
+     trait (30 cqw), d'un corps plus fort que le kit (6,4 au lieu de 5,2 cqw), lettres très espacées (0,8 em, rendus à
+     gauche pour qu'il reste centré sous le réticule) */
+  .pro .title .t2 { color: #f6efe2; font-size: 6.4cqw; letter-spacing: .8em; padding-left: .8em; }
 
   /* ══ v2 (cinématiques v2, spec §3.4 « Prologue B », tâche C7 : le téléphone, B1 à B13) ══ */
   /* B1 à B3 : la tête de lecture de la messagerie, au bord de la piste lue (K.anim, temps vrai) */
@@ -368,7 +371,7 @@
       background: radial-gradient(closest-side, rgba(224,72,72,.75), rgba(224,72,72,.3) 55%, rgba(224,72,72,0)); }
   .pro .mob.end .p-glow { opacity: .35; }
 
-  /* B8, « les bornes » : une vignette rouge (le danger) se resserre des bords (K.anim, transform), sur l'image entière,
+  /* B8, « la ligne » : une vignette rouge (le danger) se resserre des bords (K.anim, transform), sur l'image entière,
      hors de la caméra d'épaule ; un fondu sans mouvement en atténué */
   .pro .vign { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; pointer-events: none; will-change: transform;
       background: radial-gradient(ellipse at 50% 45%, rgba(224,72,72,0) 46%, rgba(224,72,72,.16) 70%, rgba(150,24,30,.55) 100%); }
@@ -429,12 +432,21 @@
   @keyframes pro-pts { 0%, 60%, 100% { opacity: .35; transform: none } 30% { opacity: 1; transform: translateY(-.25cqw) } }
   .pro.k-reduced .p-sms .pts i { animation: none; }   /* effets atténués : trois points fixes */
 
-  /* B20 : le réticule du mur se referme sur le centre du trait du titre pendant que le trait s'étire (K.anim) ; SNIPER
-     se révèle ensuite lettre par lettre (K.anim) : un seul fondu en atténué, où le réticule ne paraît pas */
+  /* B20 : le réticule du mur se referme sur le centre du trait du titre pendant que le trait s'étire (K.anim) ; LINE
+     s'ouvre depuis ce point (K.anim) : un seul fondu en atténué, où le réticule ne paraît pas */
   .pro .title .ln { position: relative; }
   .pro .tret { position: absolute; left: 50%; top: 50%; width: 14cqw; height: 14cqw; margin: -7cqw 0 0 -7cqw; opacity: 0; pointer-events: none; will-change: transform, opacity; }
   .pro .tret svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .pro .title .t2 span { display: inline-block; }   /* pose de repos : visibles ; le script les cache au titre */
+  /* LINE, la tenue : le carton pousse lentement jusqu'au noir (K.anim, transform du titre, calque à part) */
+  .pro .title { will-change: transform, opacity; }
+  /* LINE, la sortie : la ligne file des bouts du trait jusqu'aux deux bords de l'image (K.anim, scaleX depuis le bout
+     du trait), à l'ambre du trait (--amb) ; chaque moitié recouvre le bout du trait sur 4 cqw, où elle se fond avec lui,
+     et dépasse le bord de l'image. Pose de repos : aux bords (le script la replie quand le titre paraît) ; en atténué,
+     un fondu, déjà aux bords */
+  .pro .fil { position: absolute; top: 0; height: 100%; width: 40cqw; pointer-events: none; will-change: transform, opacity; }
+  .pro .fil.g { right: calc(100% - 4cqw); transform-origin: 100% 50%; background: linear-gradient(270deg, rgba(242,179,107,0), rgba(242,179,107,.8) 4cqw); }
+  .pro .fil.d { left: calc(100% - 4cqw); transform-origin: 0 50%; background: linear-gradient(90deg, rgba(242,179,107,0), rgba(242,179,107,.8) 4cqw); }
 </style>
 </head>
 <body>
@@ -527,7 +539,7 @@
           <div class="curt"></div>
           <div class="redw"></div>
         </div>
-        <!-- v2 (B8) : la vignette rouge des bornes, hors de la caméra d'épaule -->
+        <!-- v2 (B8) : la vignette rouge de « la ligne », hors de la caméra d'épaule -->
         <div class="vign" id="pro-vign"></div>
       </div>
 
@@ -662,10 +674,10 @@
 
       <div class="radio" id="radio"><span class="dot">●</span><span class="lb">CANAL INCONNU · NUMÉRO JETABLE</span><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span class="osc"><span class="w"><svg viewBox="0 0 240 16" preserveAspectRatio="none"><path id="pro-oscw" d="M0 8"/></svg></span><i class="plat"></i></span></div>
       <div class="sub" id="sub"></div>
-      <!-- v2 (C8) : le réticule qui se referme sur le trait ; SNIPER lettre par lettre -->
+      <!-- v2 (C8) : le réticule qui se referme sur le trait ; LINE qui s'ouvre depuis lui, la ligne qui file jusqu'aux bords -->
       <div class="title" id="title"><div class="t1">PROLOGUE</div><div class="ln"><i class="tret" id="pro-tret"><svg viewBox="-50 -50 100 100">
         <g fill="none" stroke="#e04848" stroke-width=".9"><circle r="44"/><circle r="45.5" stroke-width=".4" stroke-opacity=".6"/>
-          <path d="M-50 0 H-9 M9 0 H50 M0 -50 V-9 M0 9 V50"/></g><circle r="1.3" fill="#e04848"/></svg></i></div><div class="t2"><span>S</span><span>N</span><span>I</span><span>P</span><span>E</span><span>R</span></div></div>
+          <path d="M-50 0 H-9 M9 0 H50 M0 -50 V-9 M0 9 V50"/></g><circle r="1.3" fill="#e04848"/></svg></i><i class="fil g" id="pro-filg"></i><i class="fil d" id="pro-fild"></i></div><div class="t2"><span>L</span><span>I</span><span>N</span><span>E</span></div></div>
     </div>
   </div>
 </div>
@@ -928,19 +940,41 @@
     e.style.transform = `translate(${x.toFixed(3)}cqw, ${y.toFixed(3)}cqw) scale(${(1.74 * (1 - k) + 0.05 * k).toFixed(4)})`
     e.style.opacity = (k < 0.7 ? 1 : (1 - k) / 0.3).toFixed(3)
   }
-  // SNIPER, lancé quand le titre paraît : caché (sa pose de repos, dans la feuille, est visible), puis chaque lettre
-  // monte de 0,35 cqw en paraissant, 200 ms, une toutes les 60 ms, la première 100 ms après le titre : le mot est
-  // entier quand le fondu du titre (0,6 s) s'achève, comme dans la v1, pendant que le réticule se referme ; en atténué,
-  // le mot d'un seul fondu, avec le titre (aucun réticule à attendre)
-  const lettresSniper = () => [...$('title').querySelectorAll('.t2 span')]
-  const sniper = K => {
-    const ls = lettresSniper()
+  // LINE (décision de Rayan du 3 décembre 2026 : le jeu ne s'appelle plus SNIPER mais LINE, la ligne de visée et la
+  // ligne de non-retour). Le carton-titre reste le temps fort du prologue, en trois mouvements et un seul style, celui
+  // du réticule du mur et de sa ligne de visée :
+  // - entrée : le réticule se referme sur le centre du trait qui s'étire (referme, ci-dessus), et LINE s'ouvre depuis
+  //   ce point en suivant le trait. Le mot, caché quand le titre paraît (sa pose de repos, dans la feuille, est
+  //   visible), part du centre : L et E à 100 ms du titre, I et N à 180 ms dans leur sillage (les lettres du bord, qui
+  //   vont le plus loin, partent les premières : aucune ne repasse sur une autre), chaque lettre en 420 ms (courbe
+  //   douce, comme le trait du kit qu'elles suivent), décalée vers le centre de sa distance au centre (un pas et demi
+  //   pour L et E, un demi-pas pour I et N) et de 0,5 cqw sous sa place, le décalage vertical décroissant comme le carré
+  //   de l'horizontal : chaque lettre monte en s'écartant, en arc, et se pose à plat. Le mot est entier à 600 ms, quand
+  //   le fondu du titre (0,6 s, kit) s'achève, comme dans la v1 ;
+  // - tenue : le carton pousse de 1 à 1,03, du titre au noir tombé (1 850 ms, courbe douce : presque immobile pendant
+  //   l'entrée et le relais du réticule du mur) ;
+  // - sortie : à 1 000 ms du titre, la ligne file des bouts du trait jusqu'aux deux bords de l'image en 350 ms (courbe
+  //   de sortie), arrivée quand le noir part (K.black, repère de la v1).
+  // En atténué : le mot d'un seul fondu, avec le titre ; le carton à son échelle d'arrivée, sans pousser ; la ligne en
+  // fondu, déjà aux bords.
+  const PAS_LINE = 0.6 + 0.8   // em : chasse de Courier New et espacement des lettres (.pro .title .t2)
+  const lettresTitre = () => [...$('title').querySelectorAll('.t2 span')]
+  const ligneTitre = () => ['pro-filg', 'pro-fild'].map($)
+  const ouvre = K => {
+    const ls = lettresTitre(), n = ls.length
     ls.forEach(s => { s.style.opacity = '0' })
+    ligneTitre().forEach(f => { f.style.transform = 'scaleX(0)' })
     if (reduit()) { K.anim((k, o) => ls.forEach(s => { s.style.opacity = o.toFixed(3) }), 300, { attenue: 'fondu', courbe: 'douce' }); return }
-    ls.forEach((s, i) => K.at(100 + 60 * i, () => K.anim(k => {
-      s.style.opacity = k.toFixed(3); s.style.transform = `translateY(${(0.35 * (1 - k)).toFixed(3)}cqw)`
-    }, 200, { courbe: 'sortie' })))
+    ls.forEach((s, i) => {
+      const d = (i - (n - 1) / 2) * PAS_LINE   // distance de la lettre au centre du mot, en em
+      K.at(Math.abs(d) < PAS_LINE ? 180 : 100, () => K.anim(k => {
+        s.style.opacity = Math.min(1, k / 0.55).toFixed(3)
+        s.style.transform = `translateX(${(-d * (1 - k)).toFixed(3)}em) translateY(${(0.5 * (1 - k) * (1 - k)).toFixed(3)}cqw)`
+      }, 420, { courbe: 'douce' }))
+    })
   }
+  const pousse = k => { $('title').style.transform = `scale(${(1 + 0.03 * k).toFixed(4)})` }
+  const file = (k, o) => ligneTitre().forEach(f => { f.style.transform = `scaleX(${k.toFixed(4)})`; f.style.opacity = o.toFixed(3) })
 
   // ── outils de mise en scène ──
   const G = (ms, p) => K => K.glitch(ms, p)
@@ -991,10 +1025,11 @@
       $('ph1').querySelector('.p-av').style.transform = ''; $('ph1gl').firstElementChild.style.cssText = ''
       $('pro-vign').style.transform = ''; $('pro-acc').style.strokeDashoffset = ''
       rac.chemise = rac.o = rac.lampe = 0; raccord()
-      // v2 (C8) : fils tendus, mur, réticules et lettres à leur pose de repos
+      // v2 (C8) : fils tendus, mur, réticules et lettres à leur pose de repos ; LINE : le carton et sa ligne aussi
       for (const id of Object.keys(FILS)) tendre(id, 1)
       $('wall').style.transform = ''; $('ret').style.transform = ''; $('pro-tret').style.cssText = ''
-      lettresSniper().forEach(s => { s.style.cssText = '' })
+      lettresTitre().forEach(s => { s.style.cssText = '' })
+      $('title').style.transform = ''; ligneTitre().forEach(f => { f.style.cssText = '' })
     },
     beats: [
       // 1 · le message de sa femme, laissé à 19:04 sur la messagerie (la piste lue avance avec ses trois répliques)
@@ -1038,7 +1073,11 @@
           // v2 : l'avatar grossit et rougeoie jusqu'au raccroché
           [1800, K => K.anim(avatar, 11700, { attenue: 'fondu', courbe: 'douce' })]] },
       { label: 'aider', who: 'INCONNU', pre: 450, post: 350, say: 'Je peux t\'aider.', cues: [[450, talk]] },
-      { label: 'les bornes', who: 'INCONNU', pre: 400, post: 450, say: 'Ils ont dépassé les bornes.',
+      // LINE (décision de Rayan du 3 décembre 2026) : « Ils ont franchi la ligne. » au lieu de « Ils ont dépassé les
+      // bornes. », deux signes et 124 ms d'estimation de moins ; la radio s'ouvre au même instant (400 ms), la voix se
+      // tait au même instant (2 424 ms) : la frappe part 124 ms plus tard (pre de 400 à 524), post inchangé ; la
+      // vignette part sur « ligne »
+      { label: 'la ligne', who: 'INCONNU', pre: 524, post: 450, say: 'Ils ont franchi la ligne.',
         cues: [[400, talk], [1700, K => { K.on('sWin', 'red'); K.glitch(320, .85); H(K) }],
           // v2 : la vignette rouge se resserre des bords
           [1700, K => K.anim(vignette, 1200, { attenue: 'fin', courbe: 'sortie' })]] },
@@ -1108,8 +1147,10 @@
       { label: 'carton-titre', min: 3300, cues: [
           [0, K => { K.$('sub').textContent = ''; K.music(null); K.lost(500) }],
           [500, K => K.on('sBoard', 'out')], [750, K => K.title()], [2100, K => K.black()],
-          // v2 : le réticule se referme sur le trait qui s'étire, SNIPER paraît lettre par lettre
-          [750, K => { K.anim(referme, 800, { attenue: 'fin', courbe: 'douce' }); sniper(K) }]] },
+          // v2 : le réticule se referme sur le trait qui s'étire, LINE s'ouvre depuis lui, le carton pousse jusqu'au noir
+          [750, K => { K.anim(referme, 800, { attenue: 'fin', courbe: 'douce' }); ouvre(K); K.anim(pousse, 1850, { attenue: 'fin', courbe: 'douce' }) }],
+          // LINE : la ligne file jusqu'aux deux bords de l'image, arrivée quand le noir part
+          [1750, K => K.anim(file, 350, { attenue: 'fondu', courbe: 'sortie' })]] },
     ],
   })
 </script>

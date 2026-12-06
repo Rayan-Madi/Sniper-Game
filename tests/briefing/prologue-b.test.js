@@ -6,12 +6,12 @@ import { lireScene, lireCss, contraste, sur, decomposer, simples, pseudoElement,
 // Prologue B, le téléphone (B1 à B13), cinématiques v2 (spec §3.4, « Prologue B » ; plan, tâche C7) : l'onde qui
 // raconte le message, la main qui se crispe, ★ le silence habité (veille sur la photo de famille, buée des
 // respirations, photo de l'appui nette), la lumière qui tremble au vibreur, « CHIFFRÉ » qui se brouille, la trace de la
-// voix, la vignette rouge des bornes, l'avatar qui rougeoie, le canal refermé en une ligne, l'accolade à l'encre, le
+// voix, la vignette rouge de « la ligne », l'avatar qui rougeoie, le canal refermé en une ligne, l'accolade à l'encre, le
 // raccord de l'écran vers la lampe du mur. Puis le mur (B14 à B20, tâche C8) : la lampe qui vit (faisceau, poussière),
 // l'ombre des fiches collée au liège, le papier vrai, les fils qui se tendent, le mur qui encaisse le « ? », deux
 // lumières, les trois points, les tampons qui bavent, la tournée du réticule, le réticule qui se referme sur le trait
-// du titre et SNIPER lettre par lettre. Même durée, mêmes répliques, mêmes repères : tests/briefing/montage.test.js
-// (G1 à G3) ; le reste du prologue B (8 / 8 fiches, ANTON, radio éteinte) : tests/briefing/scenes.test.js.
+// du titre et LINE qui s'ouvre depuis lui (tâche LINE : le jeu s'appelle LINE, décision de Rayan du 3 décembre 2026).
+// Même durée, mêmes répliques, mêmes repères : tests/briefing/montage.test.js (G1 à G3) ; le reste du prologue B (8 / 8 fiches, ANTON, radio éteinte) : tests/briefing/scenes.test.js.
 // Scène jouée telle que le jeu la charge (src/briefing/scenes/prologue-b.js, générée depuis la maquette), sous faux
 // minuteurs ; les instants sont comptés depuis le montage, comme dans tests/briefing/references/chronologie-v1.json.
 
@@ -28,13 +28,13 @@ const [B1, , B3, B4, B5, B6, , B8, , , B11, B12, B13, B14, B15, B16, B17, B18, B
   [0, 5152, 8272, 10500, 14300, 17600, 21466, 23608, 26482, 28712, 31128, 32528, 35328, 38828, 41928, 44628, 48928, 53328, 57628, 62540]
 // Repères de la v1 : la piste lue part à 1 700 ms (vmbar.play) ; la veille (ph1.dim) à 500 ms de B4 ; les respirations
 // à 900 et 2 500 ms de B4 ; les vibreurs de l'appel à 0, 280, 900, 1 180, 1 800 et 2 080 ms de B5 ; le décroché à
-// 2 650 ms de B5 ; ANTON (ph1.ant) à 1 800 ms de B6 ; « les bornes » (sWin.red) à 1 700 ms de B8 ; le raccroché au
+// 2 650 ms de B5 ; ANTON (ph1.ant) à 1 800 ms de B6 ; « la ligne » (sWin.red) à 1 700 ms de B8 ; le raccroché au
 // début de B11 ; la deuxième ligne du numéro (lg2) à 1 400 ms de B12, REFUSÉ (lgt) à 2 100 ms ; la coupure vers le mur
 // à 2 700 ms de B13.
 const PISTE = B1 + 1700, PISTE_MS = 8500, BARRES = 34
 const VEILLE = B4 + 500, RESPIRATIONS = [B4 + 900, B4 + 2500]
 const VIBREURS = [0, 280, 900, 1180, 1800, 2080].map(t => B5 + t), DECROCHE = B5 + 2650
-const ANT = B6 + 1800, BORNES = B8 + 1700, COUPURE = B13 + 2700
+const ANT = B6 + 1800, LA_LIGNE = B8 + 1700, COUPURE = B13 + 2700
 // Choix de la maquette, lus ici comme dans la scène : la buée s'étale en 400 ms puis s'évapore en 1,5 s ; « CHIFFRÉ »
 // se brouille 300 ms ; l'avatar grossit jusqu'au raccroché ; la vignette se resserre en 1,2 s ; l'accolade se trace en
 // 450 ms à partir de 1 550 ms de B12 ; la chemise grandit de 2 500 à 2 700 ms de B13, la lumière gagne la lampe de
@@ -304,7 +304,7 @@ describe('B5 : la vibration fait trembler la lumière', () => {
   })
 })
 
-describe('B6 à B10 : la trace de la voix, l\'avatar qui rougeoie, la vignette des bornes', () => {
+describe('B6 à B10 : la trace de la voix, l\'avatar qui rougeoie, la vignette de « la ligne »', () => {
   // Lecture toutes les 50 ms de l'appel : la trace (.osc .w) et sa ligne plate (.osc .plat), selon que le canal parle.
   const oscilloscope = async reducedMotion => {
     const m = await monter({ reducedMotion })
@@ -371,17 +371,44 @@ describe('B6 à B10 : la trace de la voix, l\'avatar qui rougeoie, la vignette d
 
   const vignette = m => { const v = m.$('#pro-vign'); return v && { echelle: fonction(v, 'scale'), opacite: getComputedStyle(v).opacity } }
 
-  it('à « les bornes », une vignette rouge se resserre des bords (K.anim) ; en atténué, un fondu sans mouvement', async () => {
-    const avant = await gele(BORNES - 100, vignette)
+  it('à « la ligne », une vignette rouge se resserre des bords (K.anim) ; en atténué, un fondu sans mouvement', async () => {
+    const avant = await gele(LA_LIGNE - 100, vignette)
     expect(avant, 'aucune vignette').toBeTruthy()
     expect(avant.opacite).toBe('0')
-    const pendant = await gele(BORNES + RESSERRE / 4, vignette)
+    const pendant = await gele(LA_LIGNE + RESSERRE / 4, vignette)
     expect(pendant.opacite).toBe('1')
     expect(pendant.echelle).toBeGreaterThan(1.05)
-    const fin = await gele(BORNES + RESSERRE + 50, vignette)
+    const fin = await gele(LA_LIGNE + RESSERRE + 50, vignette)
     expect(fin.echelle).toBe(1)
-    expect(pendant.echelle).toBeLessThan((await gele(BORNES + 50, vignette)).echelle)
-    expect((await gele(BORNES + 50, vignette, true)).echelle).toBe(1)
+    expect(pendant.echelle).toBeLessThan((await gele(LA_LIGNE + 50, vignette)).echelle)
+    expect((await gele(LA_LIGNE + 50, vignette, true)).echelle).toBe(1)
+  })
+
+  // Tâche LINE (décision de Rayan du 3 décembre 2026, D4 de la conception LINE) : la réplique d'Anton en B8 devient
+  // « Ils ont franchi la ligne. », deux signes de moins que « Ils ont dépassé les bornes. » (124 ms d'estimation). Même
+  // durée, mêmes repères : la radio s'ouvre au même instant (400 ms, repère de la v1), la voix se tait au même instant
+  // (2 424 ms, radio.talk retirée : repère de la v1), la frappe part 124 ms plus tard (pre de 400 à 524 ms), post
+  // inchangé (450 ms). La vignette tombe donc encore sur le mot qui donne son titre au jeu, en train de se taper.
+  const SAY = 'Ils ont franchi la ligne.'
+  const sousTitre = m => ({ qui: m.$('#sub .spk')?.textContent ?? null, tx: m.$('#sub .tx')?.textContent ?? null })
+
+  it('Anton dit « Ils ont franchi la ligne. » ; la vignette rouge part sur le mot « ligne », en train de se taper', async () => {
+    const lu = await gele(LA_LIGNE + 10, sousTitre)
+    expect(lu.qui).toBe('INCONNU')
+    expect(SAY.startsWith(lu.tx), lu.tx).toBe(true)
+    expect(lu.tx.startsWith('Ils ont franchi la l'), lu.tx).toBe(true)
+    expect(lu.tx.length, lu.tx).toBeLessThan('Ils ont franchi la ligne'.length)
+    expect((await gele(B8 + 2500, sousTitre)).tx).toBe(SAY)
+  })
+
+  it('la voix d\'Anton se tait au même instant que dans la v1 (2 424 ms de B8), la radio s\'ouvre au même instant (400 ms)', async () => {
+    // témoin : la réplique raccourcie gardée à pre 400, post passé de 450 à 574 (même durée de temps) : la voix se tait
+    // 124 ms plus tôt, repère de la v1 déplacé (G3 rougit aussi)
+    const parle = m => m.$('#radio').classList.contains('talk')
+    expect(await gele(B8 + 390, parle)).toBe(false)
+    expect(await gele(B8 + 410, parle)).toBe(true)
+    expect(await gele(B8 + 2400, parle)).toBe(true)
+    expect(await gele(B8 + 2440, parle)).toBe(false)
   })
 })
 
@@ -856,7 +883,17 @@ describe('B19 : la tournée du réticule', () => {
   })
 })
 
-describe('B20 : le réticule se referme sur le trait du titre, SNIPER lettre par lettre', () => {
+// Tâche LINE (décision de Rayan du 3 décembre 2026 : le jeu ne s'appelle plus SNIPER mais LINE, « ligne de visée mais
+// en même temps ligne de non retour »). Le carton-titre reste le temps fort du prologue, en trois mouvements, un seul
+// style (le réticule du mur, la ligne de visée) : l'entrée, le réticule du mur se referme sur le centre du trait qui
+// s'étire (C8), et LINE s'ouvre depuis ce point en suivant le trait, L et E d'abord, I et N dans leur sillage, chaque
+// lettre en arc, sans qu'aucune ne repasse sur une autre ; la tenue, le carton pousse lentement jusqu'au noir ; la sortie, la ligne file du trait jusqu'aux deux bords de
+// l'image avant le noir (la ligne de visée devient la ligne qu'on ne repasse pas). Instants de la scène : le mot entier
+// à 600 ms du titre (fin de son fondu, comme dans la v1), la poussée du titre au noir tombé (2 600 ms de B20), la ligne
+// de 1 750 à 2 100 ms de B20, quand le noir part (K.black, repère de la v1).
+const MOT = TITRE + 600, NOIR = B20 + 2100, NOIR_TOMBE = B20 + 2600, FIL = B20 + 1750, FIL_MS = 350
+
+describe('B20 : le carton-titre, LINE (le réticule se referme sur le trait, le mot s\'ouvre depuis lui, la ligne file jusqu\'aux bords)', () => {
   const reticule = m => { const r = m.$('#pro-tret'); return r && { echelle: fonction(r, 'scale'), opacite: opacite(r) ?? 0, dansLeTrait: !!r.closest('#title .ln') } }
 
   it('le réticule se contracte pendant que le trait du titre s\'étire, au centre du trait', async () => {
@@ -879,42 +916,169 @@ describe('B20 : le réticule se referme sur le trait du titre, SNIPER lettre par
     }
   })
 
+  // Corps et espacement du mot, lus dans la feuille de la scène (la dernière déclaration de la règle du titre). Courier
+  // New, chasse fixe : chaque signe avance de 0,6 em, l'espacement s'ajoute après chacun.
+  const regleT2 = () => {
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    const lu = p => regles.filter(r => r.selecteurs.includes('.pro .title .t2')).flatMap(r => r.declarations).filter(([q]) => q === p).map(([, v]) => v).at(-1)
+    return { corps: lu('font-size'), espacement: lu('letter-spacing'), retrait: lu('padding-left') }
+  }
   const lettres = m => [...m.root.querySelectorAll('#title .t2 span')].map(s => opacite(s) ?? +getComputedStyle(s).opacity)
+  // pose d'une lettre : opacité, décalages posés par le dessin (translateX en em du corps du mot, lu ici : le motif de
+  // fonction() prendrait le « e » de « em » pour un exposant ; translateY en cqw), 0 sans décalage
+  const enEm = s => { const x = (s.style.transform || '').match(/translateX\(\s*(-?[\d.]+)em\s*\)/); return x ? +x[1] : 0 }
+  const poses = m => [...m.root.querySelectorAll('#title .t2 span')].map(s => ({
+    o: opacite(s) ?? +getComputedStyle(s).opacity, x: enEm(s), y: fonction(s, 'translateY') }))
 
-  it('SNIPER se révèle lettre par lettre, de gauche à droite, pendant que le réticule se referme', async () => {
+  it('le titre du jeu est LINE, quatre lettres (et plus SNIPER)', async () => {
     const m = await monter()
-    expect(m.$('#title .t2').textContent).toBe('SNIPER')
+    expect(m.$('#title .t2').textContent).toBe('LINE')
+    expect(m.root.querySelectorAll('#title .t2 span')).toHaveLength(4)
+    expect(m.$('#title .t1').textContent).toBe('PROLOGUE')
     m.handle.cancel()
-    expect(await gele(TITRE + 50, lettres)).toEqual([0, 0, 0, 0, 0, 0])
-    const milieu = await gele(TITRE + 300, lettres)
-    expect(milieu[0], JSON.stringify(milieu)).toBe(1)
-    expect(milieu[5], JSON.stringify(milieu)).toBe(0)
-    expect(milieu.every((o, i) => i === 0 || o <= milieu[i - 1]), JSON.stringify(milieu)).toBe(true)
-    expect(await gele(TITRE + 1200, lettres)).toEqual([1, 1, 1, 1, 1, 1])
   })
 
-  it('SNIPER est entier quand le titre a fini de paraître (fondu de 0,6 s du kit), comme dans la v1 : lisible 740 ms avant le noir', async () => {
+  it('espacement revu pour quatre lettres : LINE est aussi large que le trait (30 cqw, à 1,5 cqw près), plus gros que SNIPER, centré sous le réticule', () => {
+    // témoin : la règle de SNIPER (corps du kit, 5,2 cqw ; espacement de 0,5 em) : LINE n'y ferait que 20,3 cqw
+    const { corps, espacement, retrait } = regleT2()
+    expect(corps ?? 'absent', 'corps du mot dans la scène').toMatch(/^[\d.]+cqw$/)
+    expect(espacement ?? 'absent').toMatch(/^[\d.]+em$/)
+    const fs = parseFloat(corps), ls = parseFloat(espacement)
+    expect(fs, 'plus gros que le corps du kit (5,2 cqw)').toBeGreaterThan(5.2)
+    expect(Math.abs((4 * 0.6 + 3 * ls) * fs - 30), `largeur ${((4 * 0.6 + 3 * ls) * fs).toFixed(2)} cqw`).toBeLessThanOrEqual(1.5)
+    // l'espacement qui suit la dernière lettre est rendu à gauche : le mot reste centré sur le trait et son réticule
+    expect(retrait).toBe(espacement)
+  })
+
+  it('LINE s\'ouvre depuis le centre du trait : L et E d\'abord, puis I et N dans leur sillage, symétriques, chacun parti du réticule', async () => {
+    // témoin : SNIPER (C8), lettre par lettre de gauche à droite, chacune montée sur place
+    const ls = parseFloat(regleT2().espacement), pas = 0.6 + ls
+    expect((await gele(TITRE + 50, poses)).map(p => p.o)).toEqual([0, 0, 0, 0])
+    // au premier dessin de chaque paire, chaque lettre est encore presque au centre du mot : décalée de sa distance au
+    // centre (1,5 pas pour L et E, un demi-pas pour I et N)
+    const [L0, , , E0] = await gele(TITRE + 120, poses)
+    expect(L0.x, JSON.stringify(L0)).toBeGreaterThan(0.9 * 1.5 * pas)
+    expect(E0.x, JSON.stringify(E0)).toBeLessThan(-0.9 * 1.5 * pas)
+    const [, I0, N0] = await gele(TITRE + 200, poses)
+    expect(I0.x, JSON.stringify(I0)).toBeGreaterThan(0.9 * 0.5 * pas)
+    expect(N0.x, JSON.stringify(N0)).toBeLessThan(-0.9 * 0.5 * pas)
+    // en route : la paire du bord devant la paire du milieu, en miroir l'une de l'autre
+    const p = await gele(TITRE + 300, poses), [L, I, N, E] = p
+    expect(L.o, JSON.stringify(p)).toBeGreaterThan(I.o)
+    expect(I.o, JSON.stringify(p)).toBeGreaterThan(0)
+    expect(N.o).toBeCloseTo(I.o, 3)
+    expect(E.o).toBeCloseTo(L.o, 3)
+    expect(L.x, JSON.stringify(p)).toBeGreaterThan(I.x)
+    expect(I.x, JSON.stringify(p)).toBeGreaterThan(0)
+    expect(N.x).toBeCloseTo(-I.x, 3)
+    expect(E.x).toBeCloseTo(-L.x, 3)
+  })
+
+  it('les lettres ne se croisent jamais en s\'ouvrant : L, I, N, E dans l\'ordre, de gauche à droite, à chaque instant', async () => {
+    // témoin : la première entrée de LINE (I et N partis 80 ms avant L et E, du même point) : L et E repassaient
+    // par-dessus I et N, « II NE » à 350 ms du titre (capture shots/line/v2, 63 640 ms)
+    const pas = 0.6 + parseFloat(regleT2().espacement)
+    for (let t = TITRE + 100; t <= MOT; t += 20) {
+      const p = await gele(t, poses)
+      // place de chaque lettre visible sur le trait, en em depuis le centre du mot : sa place de repos plus son décalage
+      const x = p.map((l, i) => (i - 1.5) * pas + l.x).filter((_, i) => p[i].o > 0)
+      for (let i = 0; i + 1 < x.length; i++) expect(x[i], `à ${t - TITRE} ms du titre : ${x.map(v => v.toFixed(3)).join(' ')}`).toBeLessThanOrEqual(x[i + 1] + 1e-3)
+    }
+  })
+
+  it('chaque lettre glisse en arc, pas en ligne droite : elle monte en s\'écartant et se pose à plat sur sa place', async () => {
+    // décalages mesurés depuis la place de la lettre : une ligne droite garderait le même rapport y / x tout du long
+    const [a] = await gele(TITRE + 300, poses), [b] = await gele(TITRE + 500, poses)
+    expect(a.y, JSON.stringify(a)).toBeGreaterThan(0)
+    expect(b.x, JSON.stringify(b)).toBeGreaterThan(0)
+    expect(b.y / b.x, JSON.stringify([a, b])).toBeLessThan(0.5 * a.y / a.x)
+  })
+
+  it('LINE est entier, chaque lettre à sa place, quand le titre a fini de paraître (fondu de 0,6 s du kit) : lisible 1,5 s avant le noir', async () => {
     // Dans la v1, le mot paraissait avec le titre et y était entier à la fin de son fondu (1 350 ms de B20), 750 ms
-    // avant le noir (K.black à 2 100 ms). Témoin : la scène de C8 (f9264f5), lettres parties à 1 170 ms, mot entier à
-    // 1 670 ms, lisible 430 ms (remarque de la relecture de C8).
-    expect(await gele(TITRE + 610, lettres)).toEqual([1, 1, 1, 1, 1, 1])
+    // avant le noir (K.black à 2 100 ms), qui tombe en 0,5 s
+    for (const t of [MOT + 10, TITRE + 1200]) {
+      const p = await gele(t, poses)
+      expect(p.map(l => l.o), `à ${t} ms`).toEqual([1, 1, 1, 1])
+      expect(p.every(l => l.x === 0 && l.y === 0), JSON.stringify(p)).toBe(true)
+    }
   })
 
-  it('le style de base des lettres de SNIPER est leur pose de repos (visibles) : le script les cache au titre, puis les révèle', () => {
-    // §3.3, « captures qui ne mentent pas » : le style de base est la pose de repos ; sans le script, SNIPER paraît
+  it('le style de base des lettres de LINE est leur pose de repos (visibles) : le script les cache au titre, puis les révèle', () => {
+    // §3.3, « captures qui ne mentent pas » : le style de base est la pose de repos ; sans le script, LINE paraît
     // avec le titre, comme dans la v1
     const { regles } = lireCss(lireScene('prologue-b').css)
     const opacites = regles.filter(r => r.selecteurs.some(s => /\.title\b.*\.t2\b.*\bspan\b/.test(s))).flatMap(r => r.declarations).filter(([p]) => p === 'opacity').map(([, v]) => +v)
     expect(opacites.filter(o => o < 1), 'lettres cachées par la feuille').toEqual([])
   })
 
-  it('effets atténués : SNIPER paraît d\'un seul fondu, avec le titre (aucun réticule à attendre)', async () => {
-    // témoin : la scène de C8 (f9264f5), où le fondu partait à 1 170 ms comme les lettres, rien de SNIPER à 900 ms
-    const pendant = await gele(TITRE + 150, lettres, true)
-    expect(pendant).toHaveLength(6)
-    expect(new Set(pendant).size, JSON.stringify(pendant)).toBe(1)
-    expect(pendant[0]).toBeGreaterThan(0)
-    expect(pendant[0]).toBeLessThan(1)
-    expect(await gele(TITRE + 350, lettres, true)).toEqual([1, 1, 1, 1, 1, 1])
+  it('effets atténués : LINE paraît d\'un seul fondu, avec le titre, sans glisser (aucun réticule à attendre)', async () => {
+    const pendant = await gele(TITRE + 150, poses, true)
+    expect(pendant).toHaveLength(4)
+    expect(new Set(pendant.map(l => l.o)).size, JSON.stringify(pendant)).toBe(1)
+    expect(pendant[0].o).toBeGreaterThan(0)
+    expect(pendant[0].o).toBeLessThan(1)
+    expect(pendant.every(l => l.x === 0 && l.y === 0), JSON.stringify(pendant)).toBe(true)
+    expect(await gele(TITRE + 350, lettres, true)).toEqual([1, 1, 1, 1])
+  })
+
+  // la tenue : l'échelle du carton (#title), posée par le dessin
+  const echelle = m => fonction(m.$('#title'), 'scale')
+
+  it('tenue vivante : le carton pousse lentement, de 1 à 1,03 (courbe douce), du titre au noir tombé, sans à-coup', async () => {
+    // témoin : la v1 et C8, carton fixe du titre au noir
+    const s = []
+    for (const t of [TITRE + 20, MOT + 10, TITRE + 1000, NOIR, NOIR_TOMBE - 20]) s.push(await gele(t, echelle))
+    expect(s[0], 'départ en douceur : le relais du réticule du mur n\'en bouge pas').toBeLessThan(1.002)
+    for (let i = 1; i < s.length; i++) expect(s[i], JSON.stringify(s)).toBeGreaterThan(s[i - 1])
+    expect(s[3], JSON.stringify(s)).toBeGreaterThan(1.015)
+    expect(s[4], JSON.stringify(s)).toBeLessThanOrEqual(1.03)
+    // courbe douce, jamais à vitesse constante : au quart de la poussée, 0,156 du chemin (0,25 en linéaire)
+    const quart = await gele(TITRE + (NOIR_TOMBE - TITRE) / 4, echelle)
+    expect((quart - 1) / 0.03).toBeCloseTo(0.156, 1)
+  })
+
+  it('effets atténués : le carton ne pousse pas (la même échelle du titre au noir)', async () => {
+    const s = []
+    for (const t of [TITRE + 20, MOT + 10, NOIR]) s.push(await gele(t, echelle, true))
+    expect(new Set(s).size, JSON.stringify(s)).toBe(1)
+  })
+
+  // la sortie : deux traits, un de chaque côté du trait du titre, qui filent jusqu'aux bords de l'image
+  const fils = m => ['#pro-filg', '#pro-fild'].map(sel => {
+    const e = m.$(sel)
+    return e && { sx: fonction(e, 'scaleX'), o: opacite(e) ?? +getComputedStyle(e).opacity, dansLeTrait: !!e.closest('#title .ln') }
+  })
+
+  it('sortie : la ligne file du trait jusqu\'aux deux bords de l\'image, puis le noir tombe (ligne de visée, ligne de non-retour)', async () => {
+    // témoin : la v1 et C8, rien après le mot que le noir
+    const avant = await gele(FIL - 20, fils)
+    expect(avant.every(Boolean), 'ligne introuvable').toBe(true)
+    for (const f of avant) {
+      expect(f.dansLeTrait).toBe(true)
+      expect(f.sx === 0 || f.o === 0, JSON.stringify(avant)).toBe(true)
+    }
+    const [g, d] = await gele(FIL + FIL_MS / 3, fils)
+    expect(g.sx, JSON.stringify([g, d])).toBeGreaterThan(0.3)
+    expect(g.sx).toBeLessThan(1)
+    expect(d.sx).toBeCloseTo(g.sx, 3)
+    expect(g.o).toBeGreaterThan(0.5)
+    for (const f of await gele(NOIR + 10, fils)) expect(f, 'arrivée aux bords').toMatchObject({ sx: 1, o: 1 })
+    // chacun part du bout du trait (15 cqw du centre, au recouvrement près) et dépasse le bord de l'image (50 cqw)
+    const { regles } = lireCss(lireScene('prologue-b').css)
+    const largeur = regles.filter(r => r.selecteurs.includes('.pro .fil')).flatMap(r => r.declarations).filter(([p]) => p === 'width').map(([, v]) => v).at(-1)
+    expect(largeur, 'largeur des traits').toMatch(/^[\d.]+cqw$/)
+    expect(parseFloat(largeur)).toBeGreaterThanOrEqual(39)
+  })
+
+  it('effets atténués : la ligne paraît en fondu, déjà aux bords, sans filer', async () => {
+    const pendant = await gele(FIL + 150, fils, true)
+    expect(pendant.every(Boolean), 'ligne introuvable').toBe(true)
+    for (const f of pendant) {
+      expect(f.sx, JSON.stringify(pendant)).toBe(1)
+      expect(f.o, JSON.stringify(pendant)).toBeGreaterThan(0)
+      expect(f.o, JSON.stringify(pendant)).toBeLessThan(1)
+    }
+    for (const f of await gele(NOIR + 10, fils, true)) expect(f).toMatchObject({ sx: 1, o: 1 })
   })
 })
