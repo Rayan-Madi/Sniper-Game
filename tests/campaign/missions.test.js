@@ -26,6 +26,7 @@ const { withSeed } = await import('../../src/gfx/memtest.js')
 const { MAX_LEVEL } = await import('../../src/campaign/progress.js')
 const { MISSIONS, EVENEMENTS, ACCESSOIRES_CONNUS, missionFor, ancresCitees, resoudreAncres, nombreDeCivils } = await import('../../src/campaign/missions/index.js')
 const { CONDITIONS_DE_FIN } = await import('../../src/campaign/phase.js')
+const { roleDePlace } = await import('../../src/campaign/party.js')
 
 const ROOT = resolve(__dirname, '../..')
 const DOSSIER = join(ROOT, 'src', 'campaign', 'missions')
@@ -201,6 +202,24 @@ function defautsDeForme(m) {
   exige((Number.isInteger(n) ? n >= 0 : Array.isArray(n) && n.length === 2 && n.every(Number.isInteger) && n[0] >= 0 &&
     n[0] <= n[1]) && (civ.exclure === undefined || (Array.isArray(civ.exclure) && civ.exclure.every(nom))) &&
     facultatif(civ.zone), 'casting.civils')
+  // Tâche 3b.12 : la fête à rôles fixes (M6), facultative. places : des noms de places (ancres du groupe places), sans
+  // doublon, chacune d'un rôle que lit roleDePlace (src/campaign/party.js), une au moins qui ne danse pas (celle de la
+  // cible) ; modeles : { modèle: nombre entier positif }, dont la somme vaut le nombre de places moins un (la cible prend
+  // la dernière) et le nombre des civils (les invités) ; leurres : un entier de 0 à 2, au plus le nombre du modèle de la
+  // cible dans la fête ; la cible 0 sans place à elle (la fête la tire).
+  if (c.fete !== undefined) {
+    const f = c.fete
+    const places = objet(f) && Array.isArray(f.places) ? f.places : []
+    const modeles = objet(f) && objet(f.modeles) ? Object.entries(f.modeles) : []
+    const somme = modeles.reduce((s, [, k]) => s + k, 0)
+    const c0 = objet(cibles[0]) ? cibles[0] : {}
+    exige(objet(f) && Object.keys(f).sort().join() === 'leurres,modeles,places' && places.length > 0 && places.every(nom) &&
+      new Set(places).size === places.length && places.every(x => roleDePlace(x) !== null) &&
+      places.some(x => roleDePlace(x) !== 'danse') && modeles.length > 0 &&
+      modeles.every(([k, v]) => nom(k) && Number.isInteger(v) && v > 0) && somme === places.length - 1 && n === somme &&
+      Number.isInteger(f.leurres) && f.leurres >= 0 && f.leurres <= 2 && f.leurres <= (f.modeles[c0.modele] ?? 0) &&
+      c0.place === undefined, 'casting.fete')
+  }
   const a = m.allure || {}
   exige(fini(a.cibles) && fini(a.gardes) && typeof a.imprevisibles === 'boolean', 'allure')
   exige(typeof m.marqueurs === 'boolean', 'marqueurs')
@@ -252,6 +271,11 @@ function defautsDeForme(m) {
   if (m.convoi !== undefined) exige(!!m.convoi && nom(m.convoi.route) && fini(m.convoi.vitesse) && m.convoi.vitesse > 0, 'convoi')
   return out
 }
+
+// La fête de M6 telle que la tâche 3b.12 la pose : ses 24 places, ses trois modèles, ses deux leurres.
+const NOMS_FETE = [...Array.from({ length: 10 }, (_, k) => `danse${k + 1}`), 'bar1', 'bar2', 'bar3', 'bar4', 'dj1', 'dj2',
+  'baie1', 'baie2', 'assis1', 'assis2', 'assis3', 'assis4', 'assis5', 'assis6']
+const FETE = { places: NOMS_FETE, modeles: { gangster_man_02: 8, mafia_woman_02: 8, mafia_woman_03: 7 }, leurres: 2 }
 
 describe('chaque mission a tous ses champs, de la forme attendue', () => {
   MISSIONS.forEach(m => {
@@ -309,6 +333,28 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
       gardes: { nombre: 2, entrees: [{ routine: { type: 'suiveur', meneur: 1, decalage: [0, -2] } }, { zone: 'trottoir' }] },
     } })).toEqual([])
     expect(MISSIONS[5].casting.cibles[0].routine).toEqual({ type: 'telephone' })
+  })
+
+  // La fête à rôles fixes (tâche 3b.12) : celle que la tâche pose en M6 (24 places, 23 invités en trois modèles, deux
+  // leurres), sur une copie de M6, est acceptée ; chaque défaut est relevé, seul, sous casting.fete.
+  const COMMANDITAIRE = { modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, routine: { type: 'telephone' }, femme: false }
+  const avecFete = (fete, autres = {}) => ({ ...MISSIONS[5],
+    casting: { cibles: [COMMANDITAIRE], gardes: { nombre: 0 }, civils: { nombre: 23 }, fete, ...autres } })
+  it('la fête de M6 (24 places, 23 invités en trois modèles, deux leurres) est acceptée', () => {
+    expect(defautsDeForme(avecFete(FETE))).toEqual([])
+  })
+  it.each([
+    ['une somme des modèles fausse (24 invités pour 23 places)', { ...FETE, modeles: { ...FETE.modeles, gangster_man_02: 9 } }, {}],
+    ['plus de leurres que d\'invités au modèle de la cible', { ...FETE, modeles: { gangster_man_02: 1, mafia_woman_02: 15, mafia_woman_03: 7 } }, {}],
+    ['trois leurres', { ...FETE, leurres: 3 }, {}],
+    ['une place au rôle inconnu (le canapé de 3b.11)', { ...FETE, places: ['canape', ...NOMS_FETE.slice(1)] }, {}],
+    ['une place en double', { ...FETE, places: [...NOMS_FETE.slice(0, 23), 'danse1'] }, {}],
+    ['aucune place pour la cible (que des danseurs)', { places: ['danse1', 'danse2'], modeles: { gangster_man_02: 1 }, leurres: 0 }, { civils: { nombre: 1 } }],
+    ['des civils qui ne sont pas les invités', FETE, { civils: { nombre: 24 } }],
+    ['la cible à une place à elle', FETE, { cibles: [{ ...COMMANDITAIRE, place: 'assis2' }] }],
+    ['un champ de trop', { ...FETE, danse: true }, {}],
+  ])('témoin de la fête : %s : relevé', (_, fete, autres) => {
+    expect(defautsDeForme(avecFete(fete, autres))).toEqual(['casting.fete'])
   })
 
   // Témoins des règles (tâche A8) : chaque champ hors de sa forme est relevé, seul. Sur M1, qui n'a ni sortie ni abri : M2
@@ -464,7 +510,7 @@ describe('la copie des formes connaît chaque sorte que cite le module', () => {
         'groupe portes : absent ici (GROUPES), porte dans ancresCitees']],
     ['un abri rangé dans le groupe des sorties', "groupe: 'abris'", "groupe: 'sorties'", ['groupe sorties : sorte sortie ici, abri dans ancresCitees']],
     ['une sorte qui n\'est pas écrite en toutes lettres', "sorte: 'route'", 'sorte: m.convoi.sorte', ['une sorte qui n\'est pas écrite en toutes lettres']],
-    ['un groupe qui n\'est pas écrit en toutes lettres', "groupe: 'places'", 'groupe: c.groupe', ['un groupe qui n\'est pas écrit en toutes lettres']],
+    ['un groupe qui n\'est pas écrit en toutes lettres', "groupe: 'places', nom: c.place", 'groupe: c.groupe, nom: c.place', ['un groupe qui n\'est pas écrit en toutes lettres']],
   ])('témoin : %s : relevé', (_, avant, apres, attendu) => {
     expect(SOURCE_INDEX.split(avant), `« ${avant} » absent d'index.js, ou plusieurs fois : témoin impossible`).toHaveLength(2)
     expect(inconnuesDeLaCopie(citationsDuSource(SOURCE_INDEX.replace(avant, apres)))).toEqual(attendu)
@@ -492,7 +538,8 @@ describe('ancresCitees et resoudreAncres', () => {
     oeil: [1, 2, 3], regard: [4, 5, 6], autreOeil: [7, 8, 9], cadenas: [0, 1, 2],
     zone: { minX: -1, maxX: 1, minZ: -2, maxZ: 2 },
     route: { z: -4, depart: -55, sens: 1 },
-    places: { banc: { x: 1, z: 2, assise: 0.4, debout: [0, 0.5], cap: 1.5 }, chaise: { x: 3, z: 4 }, tabouret: { x: 5, z: 5, cap: NaN } },
+    places: { banc: { x: 1, z: 2, assise: 0.4, debout: [0, 0.5], cap: 1.5 }, chaise: { x: 3, z: 4 }, tabouret: { x: 5, z: 5, cap: NaN },
+      danse1: { x: 0, z: 6, cap: 0 }, bar1: { x: 2, z: 6, cap: 1.5 } },
     sorties: { porte: { x: 9, z: 9 }, ruelle: { x: -9, z: 9 } },
     abris: { igloo: { x: 0, z: -9 } },
     zones: {
@@ -507,6 +554,7 @@ describe('ancresCitees et resoudreAncres', () => {
       cibles: [{ place: 'banc' }, { zone: 'etal', routine: { type: 'appel', point: 'appel' } }, { place: 'chaise' }],
       gardes: { nombre: 2, entrees: [{}, { zone: 'trottoir' }] },
       civils: { zone: 'foule' },
+      fete: { places: ['danse1', 'bar1'] },
     },
     sorties: ['ruelle'], abris: ['igloo'],
     choixMoral: { cadenas: 'cadenas' }, convoi: { route: 'route' },
@@ -530,6 +578,8 @@ describe('ancresCitees et resoudreAncres', () => {
       { champ: 'casting.cibles[2].place', sorte: 'place', groupe: 'places', nom: 'chaise' },
       { champ: 'casting.gardes.entrees[1].zone', sorte: 'zone', groupe: 'zones', nom: 'trottoir' },
       { champ: 'casting.civils.zone', sorte: 'zone', groupe: 'zones', nom: 'foule' },
+      { champ: 'casting.fete.places[0]', sorte: 'place', groupe: 'places', nom: 'danse1' },
+      { champ: 'casting.fete.places[1]', sorte: 'place', groupe: 'places', nom: 'bar1' },
       { champ: 'sorties[0]', sorte: 'sortie', groupe: 'sorties', nom: 'ruelle' },
       { champ: 'abris[0]', sorte: 'abri', groupe: 'abris', nom: 'igloo' },
       { champ: 'choixMoral.cadenas', sorte: 'point', nom: 'cadenas' },
@@ -540,7 +590,7 @@ describe('ancresCitees et resoudreAncres', () => {
   it('resoudreAncres : les ancres citées, prises telles quelles dans la carte, et celles-là seulement', () => {
     expect(resoudreAncres(mission, ancres)).toEqual({
       oeil: [1, 2, 3], regard: [4, 5, 6], zone: ancres.zone,
-      places: { banc: ancres.places.banc, chaise: ancres.places.chaise },
+      places: { banc: ancres.places.banc, chaise: ancres.places.chaise, danse1: ancres.places.danse1, bar1: ancres.places.bar1 },
       sorties: { ruelle: ancres.sorties.ruelle }, abris: { igloo: ancres.abris.igloo },
       zones: { etal: ancres.zones.etal, trottoir: ancres.zones.trottoir, foule: ancres.zones.foule },
       points: { appel: ancres.points.appel },
@@ -568,6 +618,11 @@ describe('ancresCitees et resoudreAncres', () => {
     ['un point cité comme zone', { zone: 'oeil' }, /M7 : zone : l'ancre « oeil » n'a pas la forme d'une zone/],
     ['une route absente', { convoi: { route: 'piste' } }, /M7 : convoi\.route : l'ancre « piste » manque/],
     ['une place prise à la racine plutôt que dans places', { casting: { cibles: [{ place: 'cadenas' }] } }, /M7 : casting\.cibles\[0\]\.place : l'ancre « cadenas » manque/],
+    // Tâche 3b.12 : les places de la fête, une à une, dans le groupe places
+    ['une place de la fête absente', { casting: { cibles: [{}], fete: { places: ['danse1', 'estrade'] } } },
+      /M7 : casting\.fete\.places\[1\] : l'ancre « estrade » manque/],
+    ['une place de la fête prise à la racine plutôt que dans places', { casting: { cibles: [{}], fete: { places: ['cadenas'] } } },
+      /M7 : casting\.fete\.places\[0\] : l'ancre « cadenas » manque/],
     // Tâche 3b.4 : les zones nommées (cible, entrée de garde, civils), et le cap d'une place
     ['une zone de cible absente', { casting: { cibles: [{ zone: 'quai' }] } }, /M7 : casting\.cibles\[0\]\.zone : l'ancre « quai » manque/],
     ['une zone d\'entrée de garde absente', { casting: { cibles: [{}], gardes: { nombre: 1, entrees: [{ zone: 'quai' }] } } },
@@ -805,22 +860,48 @@ describe('valeurs du sous-lot 3b', () => {
       .toEqual([[], [], [], [], null, null, { calmeS: 0 }])
   })
 
-  // Le commanditaire assis sur le canapé du fond, au téléphone (son visage et son polo sombre d'A6) ; les deux gardes et
-  // les 24 invités dans la salle (une zone nommée, hors des meubles : tâche 3b.4) ; la fête et ses rôles fixes, sans
-  // garde, arrivent en 3b.12. Les ancres de la carte : la salle, le canapé (assis à 0,2 m, debout 1,2 m devant lui,
-  // tourné vers le tireur), la porte d'entrée (la sortie que 3b.13 citera, 0,6 m au-delà du mur gauche).
-  it('M6 : le commanditaire au canapé du fond, gardes et invités dans la salle ; les ancres de la villa', () => {
-    const { casting, zone } = missionFor(6)
-    expect(casting.cibles).toEqual([{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, place: 'canape',
+  // La fête à rôles fixes (tâche 3b.12) : le commanditaire (son visage et son polo sombre d'A6), au téléphone, sans place
+  // à lui (la fête la tire parmi les 14 places des non-danseurs), aucun garde (le briefing n'en a aucun : question 1 du
+  // plan), 23 invités, les places de la fête citées une à une, trois modèles, deux leurres. La fiche dit ce que sait
+  // Anton (briefing : DANSE : NON, TÉLÉPHONE : OUI, VISAGE : ????). Les ancres de la carte : les 24 places (10 danseurs
+  // tournés vers le milieu de la piste ; 4 au bar, 2 au DJ, 2 à la baie, tournés vers +X ; 6 assis sur les deux canapés,
+  // à 0,2 m, debout 1,2 m devant), la porte d'entrée (la sortie que 3b.13 citera, 0,6 m au-delà du mur gauche) ; ni la
+  // salle (la zone des gardes et des civils de 3b.11) ni le canapé de 3b.11 (assis2 est à sa place).
+  it('M6 : la fête à rôles fixes, le commanditaire sans place à lui, aucun garde, 23 invités ; les ancres de la villa', () => {
+    const { casting, zone, fiche } = missionFor(6)
+    expect(casting.cibles).toEqual([{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a },
       routine: { type: 'telephone' }, femme: false }])
-    expect(casting.gardes).toEqual({ nombre: 2, entrees: [{ zone: 'salle' }, { zone: 'salle' }] })
-    expect(casting.civils).toEqual({ nombre: 24, danse: true, zone: 'salle' })
+    expect(casting.gardes).toEqual({ nombre: 0 })
+    expect(casting.civils).toEqual({ nombre: 23 })
+    expect(casting.fete).toEqual(FETE)
+    expect(fiche.entrees).toEqual([{ cibleId: 0, nom: '???', role: 'COMMANDITAIRE',
+      signe: 'NE DANSE PAS · TÉLÉPHONE À\u00a0L\'OREILLE · VISAGE INCONNU', portrait: null }])
     expect(zone).toBe('zone')
     const a = cartes[5].info.ancres
     expect([a.oeil, a.regard]).toEqual([[0, 17.6, 14.2], [0, 1.65, -20]])
     expect(a.zone).toEqual({ minX: -14, maxX: 14, minZ: -24.5, maxZ: -16.5 })
-    expect(a.zones).toEqual({ salle: { minX: -14, maxX: 12, minZ: -22.4, maxZ: -16.6 } })
-    expect(a.places).toEqual({ canape: { x: -9.5, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 } })
+    expect(a.zones).toBeUndefined()
+    const places = {}
+    for (const [k, x] of [-4, -2, 0, 2, 4].entries()) {
+      places[`danse${k + 1}`] = { x, z: -21.3, cap: Math.atan2(0 - x, -20 - -21.3) }
+      places[`danse${k + 6}`] = { x, z: -18.7, cap: Math.atan2(0 - x, -20 - -18.7) }
+    }
+    for (const [k, z] of [-22.5, -21, -19.5, -18].entries()) places[`bar${k + 1}`] = { x: 11.7, z, cap: Math.PI / 2 }
+    Object.assign(places, { dj1: { x: 1.5, z: -22.4, cap: Math.PI / 2 }, dj2: { x: 4.5, z: -22.4, cap: Math.PI / 2 },
+      baie1: { x: 6.5, z: -17, cap: Math.PI / 2 }, baie2: { x: 9, z: -17, cap: Math.PI / 2 } })
+    for (const [k, x] of [-10.7, -9.5, -8.3].entries()) {
+      places[`assis${k + 1}`] = { x, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 }
+      places[`assis${k + 4}`] = { x, z: -17.3, assise: 0.2, debout: [0, -1.2], cap: Math.PI }
+    }
+    expect(Object.keys(a.places).sort()).toEqual(NOMS_FETE.slice().sort())
+    for (const [nom, p] of Object.entries(places)) {
+      const q = a.places[nom]
+      expect(Object.keys(q).sort(), nom).toEqual(Object.keys(p).sort())
+      for (const [k, v] of Object.entries(p)) {
+        if (Array.isArray(v)) expect(q[k], `${nom}.${k}`).toEqual(v)
+        else expect(q[k], `${nom}.${k}`).toBeCloseTo(v, 12)
+      }
+    }
     expect(a.sorties).toEqual({ porte: { x: -15.6, z: -20.5 } })
     expect(a.abris).toEqual({})
   })

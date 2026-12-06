@@ -240,7 +240,14 @@ export class NPC {
   // ni ne fuit (update) ; sans elle, rien ne change. Ni elle ni le téléphone ne tirent au hasard.
   // accessoire (tâche 3b.10) : un nom d'ACCESSOIRES, l'objet porté sur son os (la sacoche de Luc) ; npc.accessoire, l'objet
   // posé (null sans lui). Aucun tirage.
-  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null, routine = null, accessoire = null }) {
+  // immobile (tâche 3b.12, les invités de la fête de M6 qui ne dansent pas : src/campaign/party.js) : il part en IDLE et
+  // change d'état parmi les états calmes, IDLE, SCRATCH et TALK, d'un tirage comme les autres, jamais la marche : il reste
+  // à sa place ; assis, il garde la pose assise (clip Talk). Il fuit comme les autres. Sans lui, rien ne change (le départ
+  // en marche) ; aucun tirage de plus.
+  // phase (même tâche) : la fraction de sa durée (0 à 1) où commence le clip qui ne change pas de la soirée, la danse
+  // verrouillée (lockState) ou la pose assise (Talk) : dix danseurs nés à la même image ne dansent plus à l'unisson, ni
+  // trois invités d'un canapé du même geste. Les autres clips partent de leur début. 0 : rien ne change ; aucun tirage.
+  constructor({ isTarget = false, isGuard = false, isCivilian = false, color, x, z, groundY = 0, allure, bounds, fleeSideways = false, hideMarker = false, hat = 0, lockState = null, female = false, casting = null, shadowRole = null, partyMode = false, onPhone, telephone = false, standUp = null, cap = 0, assise = null, routine = null, accessoire = null, immobile = false, phase = 0 }) {
     if (onPhone !== undefined) throw new Error('NPC : l\'option onPhone est retirée (assise et telephone)')
     this.groundY    = groundY
     this.isTarget   = isTarget
@@ -248,6 +255,8 @@ export class NPC {
     this.isCivilian = isCivilian
     this.fleeSideways = fleeSideways
     this.lockState  = lockState   // bloque le PNJ dans un état (ex: téléphone)
+    this.immobile   = immobile    // les états calmes, jamais la marche (un invité de la fête qui ne danse pas)
+    this.phase      = phase       // où commence la danse verrouillée ou la pose assise, en fraction de sa durée
     this.assis      = assise !== null   // assis (clip Talk) jusqu'à ce qu'il se lève (le commanditaire de M6)
     this.standUp    = standUp     // [dx, dz] (m) : où il se tient une fois levé, depuis l'assise (place de la carte)
     this._rising    = null        // { fromY, t, k } : commanditaire qui se lève, du canapé vers le sol, devant l'assise
@@ -292,7 +301,7 @@ export class NPC {
     this.applyShadows(shadowMode)
     scene.add(this.mesh)
 
-    this.state        = lockState || STATES.WALK
+    this.state        = lockState || (immobile ? STATES.IDLE : STATES.WALK)
     this.stateTimer   = 0
     this.walkDir      = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()
     this.fleeDir      = new THREE.Vector3()
@@ -587,6 +596,9 @@ export class NPC {
     if (!action || this._clip === action) return
     if (this._clip) this._clip.fadeOut(CLIP_FADE)
     action.reset().fadeIn(CLIP_FADE).play()
+    // La phase : le clip de toute la soirée (la danse verrouillée, la pose assise) part à cette fraction de sa durée
+    const deLaSoiree = (name === 'Talk' && this.assis) || (this.lockState && name === STATE_CLIPS[this.lockState])
+    if (this.phase && deLaSoiree) action.time = this.phase * action.getClip().duration
     this._clip = action
   }
 
@@ -599,6 +611,13 @@ export class NPC {
     // Cible verrouillée sur un comportement (ex: toujours au téléphone)
     if (this.lockState) { this.state = this.lockState; return }
     const r = Math.random()
+    // Immobile (un invité de la fête qui ne danse pas) : les états calmes de la règle d'en dessous, dans ses proportions
+    // (IDLE 0,18, SCRATCH 0,14, TALK 0,14, ramenés à 0,4, 0,3 et 0,3), sans la marche ni le téléphone (le seul de la
+    // salle est celui du commanditaire)
+    if (this.immobile) {
+      this.state = r < 0.4 ? STATES.IDLE : r < 0.7 ? STATES.SCRATCH : STATES.TALK
+      return
+    }
     if (this.partyMode && this.isCivilian) {
       // À la fête : on danse, on discute, on bouge peu
       if (r < 0.55)      this.state = STATES.DANCE

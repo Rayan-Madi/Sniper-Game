@@ -615,6 +615,51 @@ describe('compareMenu : le menu garde ses compteurs', () => {
     expect(r[0].detail).toBe('geometries 460 contre 409, textures 52 contre 3, appels 608 contre 540, triangles 386303 contre 10506, programmes 11 contre 5')
   })
 
+  // Les niveaux de détail des foules (lot 5, tâche N2 ; fusionnés dans la branche avant la tâche 3b.12 du lot 3) : les
+  // géométries de modèle que le renderer garde au retour au menu dépendent des vues (un niveau jamais dessiné n'est pas
+  // gardé), et la mesure les publie (geometriesModelesDessinees). Mesuré à d5138d6, avant 3b.12, et après : 442
+  // géométries au retour de campagne, dont 33 de modèles dessinés, contre 447 dans l'annexe de départ de 3b, dont ses 38
+  // géométries de modèle (avant les niveaux, toutes gardées dès le premier personnage dessiné) : 409 hors modèles des
+  // deux côtés, le même menu. Quand un des deux relevés d'un retour publie ses géométries de modèle dessinées, compareMenu
+  // compare les géométries hors modèles gardés (celles-là, sinon geometriesModeles), comme le critère « partie complète »
+  // de checkMemtest depuis N2 ; sans elles des deux côtés, à l'unité près, comme avant. Le menu de départ, qui n'a dessiné
+  // aucun personnage, est toujours comparé tel quel.
+  const depart3b = () => annexe('2026-11-24-memtest-depart-3b.json').etapes
+  const avecNiveaux = (list, patch = {}) => ['menu-campagne', 'menu-m6'].reduce((l, n) => set(l, n,
+    { geometries: 442, geometriesModeles: 100, geometriesModelesDessinees: 33, ...patch }), set(list, 'menu-final',
+    { geometries: 447, geometriesModeles: 100, geometriesModelesDessinees: 38 }))
+
+  it('avec les niveaux de détail : les géométries des retours comparées hors modèles gardés (442 dont 33, contre 447 dont 38)', () => {
+    const r = compareMenu(avecNiveaux(depart3b()), depart3b())
+    expect(failed(r)).toEqual([])
+    expect(r[1].detail).toBe('geometries 442 (409 hors modèles), textures 32, appels 540, triangles 10506')
+    expect(failed(compareMenu(depart3b(), avecNiveaux(depart3b())))).toEqual([])
+    expect(failed(compareMenu(avecNiveaux(depart3b()), avecNiveaux(depart3b())))).toEqual([])
+  })
+
+  it('témoin : avec les niveaux, une géométrie de plus hors modèles (443 dont 33) : échec de ces retours', () => {
+    const r = compareMenu(avecNiveaux(depart3b(), { geometries: 443 }), depart3b())
+    expect(failed(r)).toEqual(['menu figé (menu-campagne)', 'menu figé (menu-m6)'])
+    expect(r[1].detail).toBe('geometries hors modèles 410 contre 409 (geometries 443 contre 447, modèles gardés 33 contre 38)')
+  })
+
+  it('témoin : les géométries de modèle dessinées comptées hors modèles (447 dont 33) : échec', () => {
+    expect(failed(compareMenu(avecNiveaux(depart3b(), { geometries: 447 }), depart3b())))
+      .toEqual(['menu figé (menu-campagne)', 'menu figé (menu-m6)'])
+  })
+
+  it('le menu de départ toujours comparé tel quel, même avec ses géométries de modèle publiées', () => {
+    const menu = set(depart3b(), 'menu', { geometries: 410, geometriesModeles: 100, geometriesModelesDessinees: 0 })
+    expect(failed(compareMenu(menu, depart3b()))).toEqual(['menu figé (menu)'])
+  })
+
+  it('un retour qui publie ses géométries dessinées contre un relevé sans aucun compte de modèles : échec, jamais deviné', () => {
+    const sansModeles = depart3b().map(({ geometriesModeles, ...e }) => e)
+    const r = compareMenu(avecNiveaux(depart3b()), sansModeles)
+    expect(failed(r)).toEqual(['menu figé (menu-campagne)', 'menu figé (menu-m6)', 'menu figé (menu-final)'])
+    expect(r[1].detail).toBe('geometries hors modèles 409 contre absent (geometries 442 contre 447, modèles gardés 33 contre absent)')
+  })
+
   // Ce que checkMemtest ne voit pas : son critère « partie complète » ne compare que géométries et textures. Un menu
   // redessiné aux mêmes géométries et textures (600 appels au lieu de 540) y passe ; compareMenu le relève.
   it('témoin : un menu redessiné à 600 appels passe « partie complète » de checkMemtest, pas compareMenu', () => {

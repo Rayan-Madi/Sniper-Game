@@ -26,6 +26,7 @@ import { readSource, executer } from '../gfx/mainSource.js'
 
 const ROOT = resolve(__dirname, '../..')
 const DASH = String.fromCodePoint(0x2014)   // le tiret cadratin
+const NBSP = '\u00a0'                         // l'espace insécable
 
 // Ce que dit chaque briefing (docs/superpowers/maquettes/cinematiques/briefing-m<n>.html : NOM, RÔLE ou ACTIVITÉ,
 // GRADE, SIGNE ; M4 : les signes de ses portraits, spec §3), cible par cible, dans l'ordre de casting.cibles. Markov
@@ -44,7 +45,10 @@ const BRIEFINGS = {
   4: { ordre: true, entrees: [['VERNE', 'COMMANDANT', 'TAILLEUR BLEU NUIT · CHIGNON', 'mafia-woman-02'],
     ['HALDER', 'CAPITAINE', 'CASQUE NOIR', 'mafia-henchman'], ['ROSSI', 'LIEUTENANT', 'CHEVEUX COURTS · CHEMISE BLANCHE', 'mafia-woman-01']] },
   5: { ordre: false, entrees: [['KESSLER', 'COLONEL', 'VÉHICULE 2 · PASSAGER', null]] },
-  6: { ordre: false, entrees: [['???', 'COMMANDITAIRE', 'NE DANSE PAS · AU TÉLÉPHONE', null]] },
+  // M6 (tâche 3b.12) : ce que dit le briefing (DANSE : NON, TÉLÉPHONE : OUI, VISAGE : ????), le téléphone à l'oreille
+  // (le seul de la salle) ; plus « au téléphone », qu'on lisait assis. « À » tenu à « L'OREILLE » par une espace
+  // insécable : la colonne de la fiche coupe la ligne après « TÉLÉPHONE », jamais après « À » (vu sur les captures)
+  6: { ordre: false, entrees: [['???', 'COMMANDITAIRE', `NE DANSE PAS · TÉLÉPHONE À${NBSP}L'OREILLE · VISAGE INCONNU`, null]] },
 }
 
 // La mission numero avec la fiche que dit son briefing (BRIEFINGS) : les témoins et le DOM ne dépendent pas des données.
@@ -78,6 +82,11 @@ function defautsDeFiche(m) {
   f.entrees.forEach((e, i) => {
     for (const k of ['nom', 'role', 'signe']) if (!texte(e[k])) out.push(`entrée ${i} : ${k} vide`)
     for (const k of ['nom', 'role', 'signe']) if (texte(e[k]) && e[k].includes(DASH)) out.push(`entrée ${i} : tiret cadratin dans ${k}`)
+    // Un mot d'une lettre (« À ») suivi d'une espace sécable : la colonne étroite de la fiche peut couper la ligne juste
+    // après lui et le laisser seul en fin de ligne (tâche 3b.12) ; une espace insécable le tient au mot suivant
+    if (texte(e.signe) && e.signe.split(' · ').some(el => /(^| )[^ \u00a0] /.test(el))) {
+      out.push(`entrée ${i} : un mot d'une lettre en fin de ligne possible dans signe`)
+    }
     if (e.portrait !== null && !PORTRAITS.includes(e.portrait)) out.push(`entrée ${i} : portrait inconnu ${e.portrait}`)
   })
   return out
@@ -113,6 +122,7 @@ describe('données : une fiche par mission, une entrée par cible, retrouvée pa
     ['deux entrées pour la même cible', m => ({ ...m, fiche: { ...m.fiche, entrees: m.fiche.entrees.map(e => ({ ...e, cibleId: 0 })) } }), /^cibleId /],
     ['un signe vide', m => ({ ...m, fiche: { ...m.fiche, entrees: [{ ...m.fiche.entrees[0], signe: ' ' }, ...m.fiche.entrees.slice(1)] } }), 'entrée 0 : signe vide'],
     ['un tiret cadratin', m => ({ ...m, fiche: { ...m.fiche, entrees: [{ ...m.fiche.entrees[0], signe: `POLO ${DASH} BLANC` }, ...m.fiche.entrees.slice(1)] } }), 'entrée 0 : tiret cadratin dans signe'],
+    ['« À » suivi d\'une espace sécable (le signe de M6 sans son espace insécable)', m => ({ ...m, fiche: { ...m.fiche, entrees: [{ ...m.fiche.entrees[0], signe: 'NE DANSE PAS · TÉLÉPHONE À L\'OREILLE' }, ...m.fiche.entrees.slice(1)] } }), 'entrée 0 : un mot d\'une lettre en fin de ligne possible dans signe'],
     ['un portrait que portrait() ne connaît pas', m => ({ ...m, fiche: { ...m.fiche, entrees: [{ ...m.fiche.entrees[0], portrait: 'freres-c' }, ...m.fiche.entrees.slice(1)] } }), 'entrée 0 : portrait inconnu freres-c'],
   ])('témoin : %s : relevé', (_, fausse, attendu) => {
     const defauts = defautsDeFiche(fausse(avecFiche(2)))

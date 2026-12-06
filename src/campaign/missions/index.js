@@ -12,9 +12,9 @@
 //   zone      { minX, maxX, minZ, maxZ } (m) : le rectangle où les PNJ apparaissent et marchent
 //   route     { z, depart, sens } : une route le long de X, à z ; un véhicule y entre à x = depart, vers +X (sens 1) ou
 //             vers -X (sens -1)
-//   places    { nom: { x, z, assise, debout, cap } } : où une cible est posée ; assise : la hauteur du personnage assis
-//             (m), debout : [dx, dz], où il se tient une fois levé, depuis l'assise (m), cap : vers où il regarde (rad,
-//             comme NPC : 0 regarde +Z) ; les trois sont facultatifs
+//   places    { nom: { x, z, assise, debout, cap } } : où une cible ou un invité de la fête est posé ; assise : la hauteur
+//             du personnage assis (m), debout : [dx, dz], où il se tient une fois levé, depuis l'assise (m), cap : vers
+//             où il regarde (rad, comme NPC : 0 regarde +Z) ; les trois sont facultatifs
 //   sorties   { nom: { x, z } } et abris { nom: { x, z } } : sorties et abris nommés (spec §2 f) ; aucun aujourd'hui
 //   zones     { nom: zone } : des zones nommées (tâche 3b.4 du lot 3), où apparaissent et marchent une cible, un garde
 //             ou les civils qui en citent une, hors des obstacles de la carte (src/campaign/apparitions.js)
@@ -43,7 +43,7 @@
 //                qui ne pose plus de brume ; hors mission (menu, PvP, fin de l'enquête), le profil hors mission revient.
 //                Le soleil d'une mission se règle ici seulement : la carte ne le déplace pas (le profil, posé après
 //                elle, l'écraserait sans bruit).
-//   casting      { cibles, gardes, civils } (spec §2 d ; tâche A6 : chaque cible a son visage, sans tirage).
+//   casting      { cibles, gardes, civils, fete } (spec §2 d ; tâche A6 : chaque cible a son visage, sans tirage).
 //                cibles : une entrée par cible, { modele, femme }, posée au hasard dans la zone. modele : le modèle de
 //                son portrait, le fichier d'un modèle de src/characters.js (MODELS), cherché dans tous les pools ; une
 //                erreur au montage s'il n'existe pas. femme : le sexe du personnage de secours (modèle absent), celui du
@@ -74,6 +74,14 @@
 //                (la règle « aucun modèle partagé » vaut par mission ; la foule de M6 partage exprès celui du
 //                commanditaire) ; zone, facultative (tâche 3b.4) : une ancre de zones où ils apparaissent, hors des
 //                obstacles, et marchent
+//                fete, facultative (tâche 3b.12 ; M6) : { places, modeles, leurres }, la fête à rôles fixes
+//                (src/campaign/party.js). places : les places de la fête, des ancres de places, nommées par rôle
+//                ('danse1' à 'danse10', 'bar1'…, 'dj1', 'baie1', 'assis1'… : ROLES de party.js) ; la cible 0, sans place
+//                à elle, est posée à l'une des places qui ne dansent pas, tirée à chaque montage, et un invité à chacune
+//                des autres, au lieu des civils (civils.nombre en garde le compte : le nombre de places moins un) ;
+//                modeles : { modèle: nombre } des invités, dont la somme vaut ce compte ; leurres : 0 à 2 invités au
+//                modèle et à la teinte de la cible, pris dans modeles (le premier à côté d'elle, le second dans l'autre
+//                posture). Les danseurs dansent sans fin ; les autres restent à leur place, sans marcher
 //   allure       { cibles, gardes, imprevisibles } : le pas des PNJ (m/s), celui des cibles, que les civils suivent
 //                aussi, et celui des gardes ; imprevisibles : les cibles changent d'activité plus souvent (src/npc.js)
 //   marqueurs    le marqueur rouge au-dessus des cibles : en M1 seulement, le tutoriel (tâche A7). Sans marqueur, les
@@ -205,6 +213,7 @@ export function ancresCitees(m) {
     if (e?.zone) out.push({ champ: `casting.gardes.entrees[${i}].zone`, sorte: 'zone', groupe: 'zones', nom: e.zone })
   })
   if (m.casting.civils?.zone) out.push({ champ: 'casting.civils.zone', sorte: 'zone', groupe: 'zones', nom: m.casting.civils.zone })
+  m.casting.fete?.places.forEach((nom, i) => out.push({ champ: `casting.fete.places[${i}]`, sorte: 'place', groupe: 'places', nom }))
   m.sorties.forEach((nom, i) => out.push({ champ: `sorties[${i}]`, sorte: 'sortie', groupe: 'sorties', nom }))
   m.abris.forEach((nom, i) => out.push({ champ: `abris[${i}]`, sorte: 'abri', groupe: 'abris', nom }))
   if (m.choixMoral) out.push({ champ: 'choixMoral.cadenas', sorte: 'point', nom: m.choixMoral.cadenas })

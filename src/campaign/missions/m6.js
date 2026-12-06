@@ -29,25 +29,42 @@ export default {
   casting: {
     // Le commanditaire, à identifier : aucune photo, un homme au modèle de la foule (gangster_man_02, décision 6 de la
     // spec du lot 3), au polo sombre, et à l'ombre des civils (sans marqueur). Son comportement le trahit : pendant que
-    // tout le monde danse, il reste assis au téléphone, sur le canapé du fond (la fête à rôles fixes de 3b.12 tirera sa
-    // place parmi celles des invités qui ne dansent pas).
-    cibles: [{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, place: 'canape', routine: { type: 'telephone' }, femme: false }],
-    // Les deux gardes et les 24 invités dans la salle, hors des meubles (zone nommée de la carte) ; la fête de 3b.12
-    // retire les gardes (décision 12 de la spec : le briefing n'en a aucun)
-    gardes: { nombre: 2, entrees: [{ zone: 'salle' }, { zone: 'salle' }] },
-    civils: { nombre: 24, danse: true, zone: 'salle' },   // foule très dense : un tir sur un innocent, et la mission échoue
+    // la piste danse, il ne danse pas et il a le téléphone à l'oreille, le seul de la salle. Sa place est tirée à chaque
+    // montage parmi les 14 places des invités qui ne dansent pas (la fête à rôles fixes, src/campaign/party.js ; tâche
+    // 3b.12) : assis sur un canapé, au bar, au DJ ou côté baie.
+    cibles: [{ modele: 'gangster_man_02', teinteMaillage: { Ch01_Shirt: 0x3a3f4a }, routine: { type: 'telephone' }, femme: false }],
+    // Aucun garde : le briefing n'en a aucun (décision 12 de la spec, question 1 du plan du sous-lot 3b)
+    gardes: { nombre: 0 },
+    // Les 23 invités de la fête (le compte des civils, que lisent le contrat de la mission et l'ensemble des modèles) :
+    // foule très dense, un tir sur un innocent, et la mission échoue
+    civils: { nombre: 23 },
+    // La fête à rôles fixes : les 24 places de la carte (ancres places de src/maps/m6-fete.js : 10 danseurs, 4 au bar, 2
+    // au DJ, 2 à la baie, 6 assis), les modèles des 23 invités (la foule de la spec : décision 6), et deux leurres au
+    // modèle et au polo du commanditaire, le premier à côté de lui, le second dans l'autre posture (écart 11 de la
+    // spec, §2 « 3b » : seul son comportement le désigne, jamais sa silhouette)
+    fete: {
+      places: [
+        'danse1', 'danse2', 'danse3', 'danse4', 'danse5', 'danse6', 'danse7', 'danse8', 'danse9', 'danse10',
+        'bar1', 'bar2', 'bar3', 'bar4', 'dj1', 'dj2', 'baie1', 'baie2',
+        'assis1', 'assis2', 'assis3', 'assis4', 'assis5', 'assis6',
+      ],
+      modeles: { gangster_man_02: 8, mafia_woman_02: 8, mafia_woman_03: 7 },
+      leurres: 2,
+    },
   },
   allure: { cibles: 0.7, gardes: 0.5, imprevisibles: true },
   marqueurs: false,
   // Ce que sait Anton (briefing : DANSE : NON, TÉLÉPHONE : OUI, VISAGE : ????) : ni nom ni photo. « Assis », que disait
-  // la fiche d'avant la tâche A7, n'est pas au briefing (rapport M6 du lot 3).
+  // la fiche d'avant la tâche A7, n'est pas au briefing (rapport M6 du lot 3) ; depuis la fête à rôles fixes (tâche
+  // 3b.12), il peut être debout. « À » et « L'OREILLE » liés par une espace insécable (\u00a0) : la colonne de la
+  // fiche coupe la ligne après « TÉLÉPHONE », jamais après « À ».
   fiche: {
     ordre: false,
-    entrees: [{ cibleId: 0, nom: '???', role: 'COMMANDITAIRE', signe: 'NE DANSE PAS · AU TÉLÉPHONE', portrait: null }],
+    entrees: [{ cibleId: 0, nom: '???', role: 'COMMANDITAIRE', signe: 'NE DANSE PAS · TÉLÉPHONE À\u00a0L\'OREILLE · VISAGE INCONNU', portrait: null }],
   },
 
-  // Dans le salon, on court vers le côté le plus proche ; la porte d'entrée (ancre porte de la carte) devient la sortie
-  // de la mission en 3b.13
+  // Dans le salon, on court vers le côté le plus proche (les invités comme le commanditaire) ; la porte d'entrée (ancre
+  // porte de la carte) devient la sortie de la mission en 3b.13
   fuite: 'laterale',
   sorties: [],
   abris: [],

@@ -56,8 +56,11 @@ afterEach(() => vi.restoreAllMocks())
 
 const SHOT_FROM = new THREE.Vector3(0, 17.6, 14.2)   // l'atelier sous verrière, sur le toit d'en face (tâche 3b.11 du lot 3)
 
-// La place du commanditaire dans la carte de M6 (l'ancre que cite sa mission, src/campaign/missions/m6.js).
-const canape = () => M6.ancres.places[M6_MISSION.casting.cibles[0].place]
+// La place du commanditaire dans la carte de M6. Depuis la tâche 3b.12 du lot 3, la fête la tire parmi les places des
+// non-danseurs (src/campaign/party.js) : ici, celle du milieu du canapé du fond, assis2 (celle du canapé de 3b.11), comme
+// mountLevel la pose avec la route ?placeCible=assis2 ; une place que la mission cite (casting.fete.places).
+const CIBLE_ASSISE = { ...M6_MISSION.casting.cibles[0], place: 'assis2' }
+const canape = () => M6.ancres.places[CIBLE_ASSISE.place]
 
 // Comme mountLevel en M6 : les options de sa vraie mission sur sa vraie carte (optionsDeCible, tâche 3b.4), le modèle de
 // sa mission (un modèle de la foule, casting de la tâche A6 du lot 3) et son polo sombre, l'ombre des civils, verrouillé
@@ -65,7 +68,7 @@ const canape = () => M6.ancres.places[M6_MISSION.casting.cibles[0].place]
 function commanditaire() {
   const commun = { random: () => 0.5, obstacles: maps.getObstacles(), groundY: M6.groundY, allure: M6_MISSION.allure,
     sideFlee: M6_MISSION.fuite === 'laterale', marqueurs: M6_MISSION.marqueurs, civilColors: [0x7a6aaa] }
-  const o = APPARITIONS.optionsDeCible(M6_MISSION.casting.cibles[0], 0, resoudreAncres(M6_MISSION, M6.ancres), commun)
+  const o = APPARITIONS.optionsDeCible(CIBLE_ASSISE, 0, resoudreAncres(M6_MISSION, M6.ancres), commun)
   expect([o.lockState, o.telephone, o.assise, o.fleeSideways]).toEqual([STATES.PHONE, true, canape().assise, true])
   return new NPC(o)
 }
@@ -231,8 +234,9 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
   })
 })
 
-// Depuis la tâche A2 du lot 3, la place du commanditaire est une ancre de la carte (places.canape), que sa mission cite
-// (casting.cibles[0].place) ; avant, c'était le champ hiddenTarget de la carte. Depuis la tâche 3b.4, mountLevel crée
+// Depuis la tâche A2 du lot 3, la place du commanditaire est une ancre de la carte (places.canape, puis, depuis la fête
+// de 3b.12, une des places de la fête, tirée), que sa mission cite (casting.cibles[0].place, puis casting.fete.places) ;
+// avant, c'était le champ hiddenTarget de la carte. Depuis la tâche 3b.4, mountLevel crée
 // ses cibles par optionsDeCible (src/campaign/apparitions.js ; tests/campaign/main.apparitions.test.js) : la garde lit
 // ce que cette fonction rend pour la vraie mission de M6 sur sa vraie carte, au lieu du corps de mountLevel. Témoins :
 // sur le main.js d'avant la tâche A2 (commit 71edf6a), l'ancienne garde était rouge (aucune place prise dans les
@@ -243,7 +247,7 @@ describe('la cible posée à une place reçoit le pas de cette place (optionsDeC
     const lieux = resoudreAncres(M6_MISSION, M6.ancres)
     const commun = { random: () => 0.5, obstacles: [], groundY: M6.groundY, allure: M6_MISSION.allure, sideFlee: true,
       marqueurs: false, civilColors: [0x7a6aaa] }
-    return M6_MISSION.casting.cibles.flatMap((c, i) => [
+    return [CIBLE_ASSISE].flatMap((c, i) => [
       { attendu: c.place ? lieux.places[c.place].debout : null, recu: A.optionsDeCible(c, i, lieux, commun).standUp },
       { attendu: null, recu: A.optionsDeCible({ ...c, place: undefined, routine: undefined }, i, lieux, commun).standUp },
     ])
@@ -251,7 +255,7 @@ describe('la cible posée à une place reçoit le pas de cette place (optionsDeC
 
   it('optionsDeCible passe le pas debout de sa place (une ancre de la carte) à la cible qui en a une, à elle seule', () => {
     const vus = pas(APPARITIONS)
-    expect(M6_MISSION.casting.cibles.filter(c => c.place), 'une cible posée à une place en M6').toHaveLength(1)
+    expect(M6_MISSION.casting.fete.places, 'sa place, une place de la fête de M6').toContain(CIBLE_ASSISE.place)
     expect(canape().debout, 'le canapé a un pas debout').toBeTruthy()
     for (const v of vus) expect(v.recu).toEqual(v.attendu)
   })

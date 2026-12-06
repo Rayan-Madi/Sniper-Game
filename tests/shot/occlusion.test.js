@@ -298,7 +298,7 @@ describe('sur les cartes du jeu', () => {
   // (impactSurSegment, celui du tir de main.js), avant la cible. Témoin : la carte d'avant la tâche (aucune vitre, vu rouge).
   it('M6 fête : de l\'atelier, la cible assise sur le canapé est touchée à travers la baie, traversée relevée', () => {
     const info = withSeed(1005, maps.MAP_BUILDERS[5])
-    const { x, z, assise } = info.ancres.places.canape
+    const { x, z, assise } = info.ancres.places.assis2   // le milieu du canapé du fond (la fête de 3b.12)
     const n = cible(x, z, assise)
     const torse = n.hitZones().find(z => z.part === 'torse')
     const oeil = v(...info.ancres.oeil)

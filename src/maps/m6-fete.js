@@ -347,6 +347,26 @@ function atelier() {
   add(toile)
 }
 
+// Les places de la fête (ancres places) : { nom: { x, z, cap, assise?, debout? } }.
+function placesDeLaFete() {
+  const places = {}
+  const versLaPiste = (x, z) => Math.atan2(0 - x, -20 - z)
+  for (const [k, x] of [-4, -2, 0, 2, 4].entries()) {
+    places[`danse${k + 1}`] = { x, z: -21.3, cap: versLaPiste(x, -21.3) }
+    places[`danse${k + 6}`] = { x, z: -18.7, cap: versLaPiste(x, -18.7) }
+  }
+  for (const [k, z] of [-22.5, -21, -19.5, -18].entries()) places[`bar${k + 1}`] = { x: 11.7, z, cap: Math.PI / 2 }
+  places.dj1 = { x: 1.5, z: -22.4, cap: Math.PI / 2 }
+  places.dj2 = { x: 4.5, z: -22.4, cap: Math.PI / 2 }
+  places.baie1 = { x: 6.5, z: -17, cap: Math.PI / 2 }
+  places.baie2 = { x: 9, z: -17, cap: Math.PI / 2 }
+  for (const [k, x] of [-10.7, -9.5, -8.3].entries()) {
+    places[`assis${k + 1}`] = { x, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 }
+    places[`assis${k + 4}`] = { x, z: -17.3, assise: 0.2, debout: [0, -1.2], cap: Math.PI }
+  }
+  return places
+}
+
 export function buildMapParty() {
   clear()
   // Nuit : ambiante bleutée, lune froide ; le ciel de la couleur de la brume du profil
@@ -367,14 +387,14 @@ export function buildMapParty() {
       oeil: [0, 17.6, 14.2],                                        // 0,6 m derrière l'ouverture de l'atelier
       regard: [0, 1.65, -20],                                       // le milieu de la piste, à hauteur de tête
       zone: { minX: -14, maxX: 14, minZ: -24.5, maxZ: -16.5 },      // le salon
-      zones: {
-        salle: { minX: -14, maxX: 12, minZ: -22.4, maxZ: -16.6 },  // gardes et invités, devant le DJ et le bar
-      },
-      places: {
-        // Le canapé du fond, tourné vers la baie : assis, le personnage est posé à 0,2 m (assise : sur la banquette) ;
-        // levé pour fuir, il se tient 1,2 m devant elle (debout : pas en x et z, en m), hors de l'assise élargie
-        canape: { x: -9.5, z: -23.75, assise: 0.2, debout: [0, 1.2], cap: 0 },
-      },
+      // Les 24 places de la fête à rôles fixes (plan du sous-lot 3b, tâche 3b.12 ; src/campaign/party.js), citées par la
+      // mission : dix danseurs sur la piste, tournés vers son milieu (0 ; −20) ; quatre au bar et deux au DJ, de profil
+      // (cap π/2 : tournés vers +X, leur côté droit vers le tireur) ; deux debout côté baie, de même ; six sur les deux
+      // canapés, assis à 0,2 m (assise), et levés pour fuir 1,2 m devant la banquette (debout : pas en x et z, m), hors de
+      // l'assise élargie (celui du fond tourné vers la baie et le tireur, celui de la baie dos à elle). Le commanditaire
+      // est tiré à l'une des 14 places des non-danseurs ; un téléphone à l'oreille droite ne s'y cache jamais derrière la
+      // tête.
+      places: placesDeLaFete(),
       // La double porte du mur gauche : le point de sortie, 0,6 m au-delà du mur, au milieu de la porte (citée en 3b.13)
       sorties: { porte: { x: -15.6, z: -20.5 } },
       abris: {},

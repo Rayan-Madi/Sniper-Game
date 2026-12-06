@@ -1,0 +1,286 @@
+import { describe, it, expect, vi, afterAll } from 'vitest'
+import * as THREE from 'three'
+
+// M6, la fête à rôles fixes (spec du lot 3, §2 « 3b », Tests 3b : « M6 : exactement un téléphone à l'oreille parmi 24
+// invités, 10 danseurs fixes, place de la cible qui change selon la graine » ; écart 11 ; plan du sous-lot 3b, tâche
+// 3b.12). La vraie carte de M6, la vraie mission (missionFor(6)), les PNJ montés par mountLevel de main.js exécuté tel
+// quel (executer, tests/gfx/mainSource.js : invitesDeLaFete et optionsDInvite de src/campaign/party.js, optionsDeCible),
+// puis :
+// - le compte : 24 PNJ (la cible et 23 invités), aucun garde (question 1 du plan : le briefing n'en a aucun) ;
+// - 30 s d'images de 1/60 s : dix PNJ en DANCE à chaque image ; chacun des 24 à moins de 0,3 m de sa place (la cible
+//   comprise, gardée à sa place par lockState 'phone' depuis 3b.5) ; au bout, exactement un téléphone visible, celui de
+//   la cible, posé à l'oreille droite (son centre à 12 cm au plus de l'oreille) ;
+// - 20 graines : la place de la cible prend au moins 6 valeurs ;
+// - les modèles posés sont ceux de modelesDeLaMission(M6) (D1 du lot 5) ;
+// - la cible imposée en bar2 (placeCibleDev, la route ?placeCible= du bloc de développement) : du poste, un tir visé au
+//   milieu de son crâne la touche à la tête ;
+// - les invités assis se lèvent devant leur place, comme la cible : après 2 s, la fuite autour du milieu de la piste
+//   (fuirAutour, 20 m : la fuite latérale des civils de M6) ; au bout du fondu (0,25 s), assis5 a avancé de −1,2 m en z,
+//   assis2 de +1,2 m, à 2 cm près, les pieds sur le parquet ;
+// - les danses et les poses assises décalées (la phase d'optionsDInvite, vue sur les captures : sans elle, les dix
+//   danseurs, nés à la même image, dansent à l'unisson) : au bout de 2 s, d'un danseur à l'autre, au moins 5 % de la
+//   danse d'écart ; d'un invité assis à l'autre, au moins 2 % de la pose.
+//
+// Faux modèles au squelette Mixamo complet (tests/shot/fakeMixamo.js), le maillage nommé comme le polo de chaque vrai
+// modèle (Ch01_Shirt pour gangster_man_02 : le polo des leurres et de la cible s'y pose), un clip de course, un clip de
+// danse de 2 s.
+//
+// Témoins (rejoués plus bas) : la mission de 3b.11 (24 civils au hasard qui dansent 55 % du temps, 2 gardes, la cible
+// toujours au canapé du fond : rouge sur les trois points) ; standUp omis dans optionsDInvite (l'invité se lève dans le
+// canapé, z inchangé : le défaut du lot 2, §3.7) ; une seule phase pour tous dans optionsDInvite (la danse à l'unisson).
+vi.mock('../src/scene.js', async () => {
+  const THREE = await import('three')
+  return { scene: new THREE.Scene(), setLighting: () => {}, camera: new THREE.PerspectiveCamera(), sun: new THREE.DirectionalLight() }
+})
+vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
+  const THREE = await import('three')
+  const { fakeMixamo } = await import('./shot/fakeMixamo.js')
+  const { PREFIXES_MAILLAGES } = await import('./gfx/fakeGltf.js')
+  const prefixes = { gangster_man_01: 'mixamorig7', gangster_man_02: 'mixamorig12', mafia_boss: 'mixamorig',
+    mafia_henchman: 'mixamorig', mafia_woman_01: 'mixamorig4', mafia_woman_02: 'mixamorig8', mafia_woman_03: 'mixamorig2' }
+  return {
+    GLTFLoader: class {
+      async loadAsync(url) {
+        const key = Object.keys(prefixes).find(k => url.includes(k))
+        const g = fakeMixamo({ prefix: prefixes[key] })
+        g.scene.traverse(o => { if (o.isSkinnedMesh) o.name = `${PREFIXES_MAILLAGES[key]}_Shirt` })
+        g.animations.push(new THREE.AnimationClip('Run', 0.6, [
+          new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 0.6], [0, 0, 0, 1, 0, 0, 0, 1])]))
+        g.animations.push(new THREE.AnimationClip('Dance', 2, [
+          new THREE.QuaternionKeyframeTrack(`${g.bones.Spine.name}.quaternion`, [0, 2], [0, 0, 0, 1, 0, 0, 0, 1])]))
+        return g
+      }
+    },
+  }
+})
+
+const { scene } = await import('../src/scene.js')
+const characters = await import('../src/characters.js')
+const { NPC, STATES } = await import('../src/npc.js')
+const { MAP_BUILDERS, getObstacles, clearMap } = await import('../src/maps/index.js')
+const { withSeed } = await import('../src/gfx/memtest.js')
+const { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../src/campaign/missions/index.js')
+const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = await import('../src/campaign/apparitions.js')
+const { invitesDeLaFete, optionsDInvite } = await import('../src/campaign/party.js')
+const { creerRoutine } = await import('../src/campaign/routines.js')
+const { fuirAutour } = await import('../src/campaign/panique.js')
+const { modelesDeLaMission } = await import('../src/campaign/modeles.js')
+const hz = await import('../src/shot/hitzones.js')
+const { MAIN_SRC, executer } = await import('./gfx/mainSource.js')
+const { moduleModifie } = await import('./campaign/moduleModifie.js')
+
+const journal = vi.spyOn(console, 'log').mockImplementation(() => {})
+await characters.preloadCharacters()
+afterAll(() => journal.mockRestore())
+
+const DT = 1 / 60
+const M6 = missionFor(6)
+// La mission de la tâche 3b.11 : la cible au canapé du fond (sa place d'alors, -9,5 ; -23,75, est assis2), 2 gardes et
+// 24 civils qui dansent au hasard. Leur zone d'alors (salle, retirée de la carte avec la fête) est remplacée par celle
+// de la mission (le salon).
+const M6_3B11 = { ...M6, casting: { cibles: [{ ...M6.casting.cibles[0], place: 'assis2' }], gardes: { nombre: 2 },
+  civils: { nombre: 24, danse: true } } }
+
+// mountLevel exécuté tel quel (comme tests/m2.ruelle.test.js) ; placeCibleDev : la place que pose la route ?placeCible= ;
+// deps : les modules de la fête (les vrais, ou une copie).
+function monteur(mission, { placeCibleDev = null, deps = {} } = {}) {
+  return executer(['mountLevel'], {
+    removeMoralLock: () => {}, applyQuality: () => {},
+    currentMission: null, missionFor: () => mission,
+    MAP_BUILDERS, currentMapInfo: null,
+    applyCameraProfile: () => {}, camera: new THREE.PerspectiveCamera(), scene, sun: null,
+    mountEcho: () => {}, currentAnchors: null, resoudreAncres,
+    moralLockMesh: null, moralLockBox: null, moralLockLight: null,
+    buildMoralLock: () => ({ mesh: null, box: null, light: null }),
+    yaw: 0, pitch: 0, aimAngles: () => ({ yaw: 0, pitch: 0 }),
+    setZoom: () => {}, setZero: () => {}, recoil: { reset() {} }, recoilOffset: null,
+    mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
+    convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
+    optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles, creerRoutine,
+    invitesDeLaFete, optionsDInvite, placeCibleDev, feteMontee: null, ...deps,
+  }, MAIN_SRC)
+}
+
+// La mission montée sous la graine ; f(état du montage, place de chaque PNJ) ; puis tout est démonté. La place d'un PNJ :
+// l'ancre places de la carte la plus proche de son point d'apparition.
+function monte(mission, graine, f, opts) {
+  return withSeed(graine, () => {
+    const s = monteur(mission, opts)
+    s.fns.mountLevel(6)
+    const e = s.etat()
+    try {
+      const places = Object.entries(e.currentAnchors.places)
+      const placeDe = new Map(e.npcs.map(n => {
+        const p = n.mesh.position
+        const [nom, a] = places.reduce((m, q) => Math.hypot(q[1].x - p.x, q[1].z - p.z) < Math.hypot(m[1].x - p.x, m[1].z - p.z) ? q : m)
+        return [n, { nom, ...a, ecart0: Math.hypot(a.x - p.x, a.z - p.z) }]
+      }))
+      return f(e, placeDe)
+    } finally {
+      for (const npc of e.npcs) npc.dispose()
+      scene.clear()
+      clearMap()
+    }
+  })
+}
+
+const rouge = f => {
+  try { f() } catch (e) { if (e?.name === 'AssertionError') return true; throw e }
+  return false
+}
+const W = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()) }
+function os(npc, bare) {
+  let found = null
+  npc.character.model.traverse(o => { if (o.isBone && hz.boneKey(o.name) === bare) found = o })
+  return found
+}
+// L'oreille droite : 7,5 cm à droite et 5 cm au-dessus de l'os Head, dans le repère de la tête (tests/npc.telephone.test.js).
+const oreilleDroite = npc => {
+  const tete = os(npc, 'Head')
+  return W(tete).add(new THREE.Vector3(-0.075, 0.05, 0).applyQuaternion(tete.getWorldQuaternion(new THREE.Quaternion())))
+}
+const crane = npc => W(os(npc, 'Head')).lerp(W(os(npc, 'HeadTop_End')), 0.5)
+
+// ─── Les cas, joués sur la mission et sur ses témoins ───────────────────────
+// Le compte : 24 PNJ, la cible et 23 invités, aucun garde ; chacun né à sa place, chaque place prise une fois.
+function casCompte(mission, deps) {
+  monte(mission, 1006, ({ npcs, targets, guards, civilians }, placeDe) => {
+    expect(npcs.length, 'PNJ').toBe(24)
+    expect(guards.length, 'gardes').toBe(0)
+    expect(targets.length, 'cibles').toBe(1)
+    expect(civilians.length, 'invités').toBe(23)
+    expect(new Set(npcs.map(n => placeDe.get(n).nom)).size, 'une place chacun').toBe(24)
+    for (const n of npcs) expect(placeDe.get(n).ecart0, `${placeDe.get(n).nom} : né à sa place`).toBeLessThan(1e-9)
+  }, { deps })
+}
+
+// 30 s de fête : dix danseurs à chaque image, chacun à sa place, un seul téléphone, celui de la cible, à l'oreille.
+function casTrenteSecondes(mission, deps) {
+  monte(mission, 1006, ({ npcs, targets: [cible] }, placeDe) => {
+    const horsDix = [], loin = []
+    for (let k = 1; k * DT <= 30 + 1e-9; k++) {
+      for (const n of npcs) n.update(DT)
+      const danseurs = npcs.filter(n => n.state === STATES.DANCE)
+      if (danseurs.length !== 10 && horsDix.length < 3) horsDix.push(`${(k * DT).toFixed(2)} s : ${danseurs.length} danseurs`)
+      if (k % 30 === 0) for (const n of npcs) {
+        const p = placeDe.get(n), q = n.mesh.position
+        const d = Math.hypot(q.x - p.x, q.z - p.z)
+        if (d >= 0.3 && loin.length < 3) loin.push(`${(k * DT).toFixed(2)} s : ${p.nom} à ${d.toFixed(2)} m`)
+      }
+    }
+    expect(horsDix, 'dix danseurs à chaque image').toEqual([])
+    for (const n of npcs) expect(n.state === STATES.DANCE, `${placeDe.get(n).nom} : danse selon son rôle`).toBe(placeDe.get(n).nom.startsWith('danse'))
+    expect(loin, 'chacun à moins de 0,3 m de sa place').toEqual([])
+    const telephones = npcs.filter(n => n.telephone?.visible)
+    expect(telephones.length, 'un seul téléphone visible').toBe(1)
+    expect(telephones[0]).toBe(cible)
+    expect(hz.boneKey(cible.telephone.parent?.name), 'dans la main droite').toBe('RightHand')
+    expect(W(cible.telephone).distanceTo(oreilleDroite(cible)), 'à l\'oreille droite').toBeLessThanOrEqual(0.12)
+    expect(placeDe.get(cible).nom.startsWith('danse'), 'la cible ne danse pas').toBe(false)
+  }, { deps })
+}
+
+// 20 graines : au moins 6 places de cible ; jamais une place de danseur.
+function casVingtGraines(mission, deps) {
+  const places = new Set()
+  for (let g = 1; g <= 20; g++) {
+    monte(mission, g, ({ targets: [cible] }, placeDe) => { places.add(placeDe.get(cible).nom) }, { deps })
+  }
+  expect([...places].filter(p => p.startsWith('danse')), 'aucune cible sur la piste').toEqual([])
+  expect(places.size, `places de la cible : ${[...places].join(', ')}`).toBeGreaterThanOrEqual(6)
+}
+
+// Les invités assis se lèvent devant leur place (la cible en bar2) : assis5 de −1,2 m en z, assis2 de +1,2 m.
+function casLever(mission, deps) {
+  monte(mission, 1006, ({ npcs, targets: [cible] }, placeDe) => {
+    expect(placeDe.get(cible).nom).toBe('bar2')
+    const invite = nom => npcs.find(n => placeDe.get(n).nom === nom)
+    const a5 = invite('assis5'), a2 = invite('assis2')
+    for (let k = 0; k < 120; k++) for (const n of npcs) n.update(DT)
+    const z0 = [a5.mesh.position.z, a2.mesh.position.z]
+    expect(a5.mesh.position.y, 'assis5 assis').toBeCloseTo(0.2, 6)
+    fuirAutour(npcs, new THREE.Vector3(0, 0, -20), 20)
+    expect(a5.state).toBe(STATES.FLEE)
+    expect(a2.state).toBe(STATES.FLEE)
+    for (let k = 0; k < 16; k++) for (const n of npcs) n.update(DT)
+    const dz = [a5.mesh.position.z - z0[0], a2.mesh.position.z - z0[1]]
+    expect(Math.abs(dz[0] + 1.2), `assis5 levé devant le canapé côté baie (z a avancé de ${dz[0].toFixed(3)} m, -1,2 attendu à 2 cm près)`).toBeLessThanOrEqual(0.02)
+    expect(Math.abs(dz[1] - 1.2), `assis2 levé devant le canapé du fond (z a avancé de ${dz[1].toFixed(3)} m, 1,2 attendu à 2 cm près)`).toBeLessThanOrEqual(0.02)
+    expect(a5.mesh.position.y, 'assis5 sur le parquet').toBeCloseTo(0, 6)
+    expect(a2.mesh.position.y, 'assis2 sur le parquet').toBeCloseTo(0, 6)
+  }, { placeCibleDev: 'bar2', deps })
+}
+
+// Les danses et les poses assises décalées : 2 s de fête, puis l'écart de temps, sur le cercle de la durée du clip, d'un
+// danseur à l'autre (au moins 5 % de la danse) et d'un invité assis à l'autre (au moins 2 % de la pose ; la cible, à
+// sa place tirée, n'en est pas : sa pose est menée par le téléphone).
+function casDecalage(mission, deps) {
+  monte(mission, 1006, ({ npcs, civilians }, placeDe) => {
+    for (let k = 0; k < 120; k++) for (const n of npcs) n.update(DT)
+    const ecartMin = (pnj, clip) => {
+      const ts = pnj.map(n => { const a = n.character.actions[clip]; return (a.time % a.getClip().duration) / a.getClip().duration })
+      return Math.min(...ts.flatMap((a, i) => ts.slice(i + 1).map(b => { const d = Math.abs(a - b); return Math.min(d, 1 - d) })))
+    }
+    const danseurs = civilians.filter(n => placeDe.get(n).nom.startsWith('danse'))
+    const assis = civilians.filter(n => n.assis)
+    expect(danseurs.length, 'dix danseurs').toBe(10)
+    expect(assis.length, 'des invités assis').toBeGreaterThanOrEqual(4)
+    expect(ecartMin(danseurs, 'Dance'), 'd\'un danseur à l\'autre').toBeGreaterThanOrEqual(0.05)
+    expect(ecartMin(assis, 'Talk'), 'd\'un invité assis à l\'autre').toBeGreaterThanOrEqual(0.02)
+  }, { deps })
+}
+
+describe('M6 : la fête à rôles fixes, montée par mountLevel', () => {
+  it('24 PNJ, la cible et 23 invités, aucun garde ; chacun né à sa place', () => casCompte(M6))
+
+  it('30 s : dix danseurs à chaque image, chacun à sa place, un seul téléphone, celui de la cible, à l\'oreille', () => casTrenteSecondes(M6), 60000)
+
+  it('20 graines : la cible chez les non-danseurs, au moins 6 places', () => casVingtGraines(M6), 60000)
+
+  it('les modèles posés sont ceux de modelesDeLaMission(M6)', () => {
+    const voulus = modelesDeLaMission(M6)
+    for (const g of [1, 2, 3]) {
+      monte(M6, g, ({ npcs }) => {
+        for (const n of npcs) expect(voulus, n.character.cfg.url).toContain(n.character.cfg.url)
+      })
+    }
+  })
+
+  it('la cible imposée en bar2 : du poste, un tir au milieu de son crâne la touche à la tête', () => {
+    monte(M6, 1006, ({ npcs, targets: [cible], currentAnchors }, placeDe) => {
+      expect(placeDe.get(cible).nom).toBe('bar2')
+      expect(placeDe.get(cible).ecart0).toBeLessThan(1e-9)
+      for (let k = 0; k < 60; k++) for (const n of npcs) n.update(DT)
+      const oeil = new THREE.Vector3(...currentAnchors.oeil)
+      const vise = crane(cible)
+      const hit = hz.npcHit(new THREE.Ray(oeil, vise.clone().sub(oeil).normalize()), npcs)
+      expect(hit?.npc).toBe(cible)
+      expect(hit?.part).toBe('tete')
+    }, { placeCibleDev: 'bar2' })
+  })
+
+  it('les invités assis se lèvent devant leur place à la fuite, comme la cible', () => casLever(M6))
+
+  it('au bout de 2 s, les danses et les poses assises décalées d\'un invité à l\'autre', () => casDecalage(M6))
+})
+
+// ─── Témoins rejoués ─────────────────────────────────────────────────
+describe('témoins rejoués', () => {
+  it('la mission de 3b.11 : rouge sur le compte, la danse et la place de la cible', () => {
+    expect(rouge(() => casCompte(M6_3B11)), 'le compte').toBe(true)
+    expect(rouge(() => casTrenteSecondes(M6_3B11)), 'la danse').toBe(true)
+    expect(rouge(() => casVingtGraines(M6_3B11)), 'la place de la cible').toBe(true)
+  }, 120000)
+
+  it('standUp omis dans optionsDInvite : rouge ; la copie neutre passe', () => {
+    const copie = r => moduleModifie('src/campaign/party.js', r)
+    expect(rouge(() => casLever(M6, copie(['standUp: place.debout ?? null,', ''])))).toBe(true)
+    casLever(M6, copie(['standUp: place.debout ?? null,', 'standUp: place.debout ?? null,']))
+  }, 60000)
+
+  it('une seule phase pour tous dans optionsDInvite (la danse à l\'unisson) : rouge ; la copie neutre passe', () => {
+    const copie = r => moduleModifie('src/campaign/party.js', r)
+    expect(rouge(() => casDecalage(M6, copie(['phase: (i * PHI) % 1,', 'phase: 0.5,'])))).toBe(true)
+    casDecalage(M6, copie(['phase: (i * PHI) % 1,', 'phase: (i * PHI) % 1,']))
+  }, 60000)
+})

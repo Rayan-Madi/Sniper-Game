@@ -6,7 +6,9 @@
 // - une cible a le modèle de son portrait (casting.cibles[i].modele), sinon un modèle du pool des cibles ;
 // - les gardes, s'il y en a, ont le modèle de la mission (casting.gardes.modele), sinon un modèle du pool des gardes ;
 // - les civils, s'il y en a, et les victimes que libère le cadenas de M3 (choixMoral.victimes, des civils de la mission)
-//   ont un modèle du pool des civils, moins les sosies écartés (casting.civils.exclure ; castingDesCivils).
+//   ont un modèle du pool des civils, moins les sosies écartés (casting.civils.exclure ; castingDesCivils) ;
+// - à la fête (casting.fete, M6 ; tâche 3b.12 du lot 3, src/campaign/party.js), les invités remplacent les civils : les
+//   modèles de casting.fete.modeles, sans tirage dans le pool des civils.
 // Le casting du bar de M5 (spec du bar §3.2 : mafia_boss, gangster_man_02, mafia_woman_03) n'est pas encore dans les
 // données de M5 : l'étape 2 du bar (tâches B14 à B17) ou la tâche J4 du lot 5 l'y ajoute, et il entre ici, lu dans
 // les données comme le reste (plan du lot 5, tâche D1).
@@ -33,7 +35,9 @@ export function modelesDeLaMission(mission) {
   for (const c of cibles) c.modele !== undefined ? voulus.add(urlDe(c.modele)) : pool('target')
   if (auPlus(gardes.nombre) > 0) gardes.modele ? voulus.add(urlDe(gardes.modele)) : pool('guard')
   const victimes = mission.choixMoral ? mission.choixMoral.victimes : 0
-  if (auPlus(civils.nombre) > 0 || victimes > 0) pool('civilian', civils.exclure)
+  const fete = mission.casting.fete
+  if (fete) for (const nom of Object.keys(fete.modeles)) voulus.add(urlDe(nom))
+  if ((!fete && auPlus(civils.nombre) > 0) || victimes > 0) pool('civilian', civils.exclure)
   return TOUS_LES_MODELES.filter(u => voulus.has(u))
 }
 

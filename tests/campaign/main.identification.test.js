@@ -21,6 +21,9 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // Depuis la tâche 3b.6, creerRoutine (src/campaign/routines.js) entre aussi dans la portée, le vrai module : mountLevel
 // crée la routine de chaque cible qui en a une avant elle (le téléphone du commanditaire de M6). Témoin : la portée de
 // 3b.5 sur le main.js de 3b.6, vue rouge sur M6 (ReferenceError: creerRoutine is not defined).
+// Depuis la tâche 3b.12, M6 est une fête à rôles fixes : invitesDeLaFete et optionsDInvite (src/campaign/party.js), les
+// vrais modules, entrent dans la portée avec placeCibleDev (nulle) et feteMontee ; en M6, 23 invités à l'ombre des
+// civils, aucun garde. Témoin : le main.js et la mission de 3b.11 (24 civils, 2 gardes), vus rouges.
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -40,6 +43,7 @@ const { presetFor } = await import('../../src/gfx/quality.js')
 const { MISSIONS, missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../../src/campaign/missions/index.js')
 const APPARITIONS = await import('../../src/campaign/apparitions.js')
 const { creerRoutine } = await import('../../src/campaign/routines.js')
+const { invitesDeLaFete, optionsDInvite } = await import('../../src/campaign/party.js')
 const { moduleModifie } = await import('./moduleModifie.js')
 
 const CARTES = MAP_BUILDERS.map((build, i) => withSeed(1000 + i, build))
@@ -70,6 +74,7 @@ function monteur(source = MAIN_SRC, apparitions = APPARITIONS) {
     mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
     optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles, creerRoutine,
+    invitesDeLaFete, optionsDInvite, placeCibleDev: null, feteMontee: null,
   }, source)
 }
 
@@ -120,6 +125,7 @@ describe('au montage, en Moyen : le marqueur et l\'ombre de chaque cible', () =>
       expect(v.cibles).toHaveLength(missionFor(numero).casting.cibles.length)
       expect(v.cibles).toEqual(v.cibles.map(() => ({ marqueur: false, ombre: 'aucune' })))
       for (const c of v.civils) expect(c, 'un civil').toEqual({ marqueur: false, ombre: 'aucune' })
+      if (numero === 6) expect([v.civils.length, v.gardes.length], 'la fête : 23 invités, aucun garde').toEqual([23, 0])
     })
   }
 })

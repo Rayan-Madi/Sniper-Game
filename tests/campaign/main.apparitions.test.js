@@ -21,8 +21,15 @@ import { MAIN_SRC, analyse } from '../gfx/mainSource.js'
 // des options seules. Hors de mountLevel : __placer suspend la routine du PNJ avant de le poser (sinon elle le
 // reprendrait à l'image suivante), et la vitesse d'un PNJ que __aimAt mène (vitessePnj) est celle de sa routine quand il
 // en a une. Témoin : le main.js de 3b.5 (7837f2b), vu rouge ; plus bas, sept mutations rejouées.
+//
+// Tâche 3b.12 : la fête de M6. Les invités sont créés par new NPC(optionsDInvite(…)), une quatrième forme d'options
+// admise, importée de ./campaign/party.js (le câblage de la fête : tests/campaign/main.fete.test.js). Témoin : le
+// main.js de 3b.11 (c3e0fbb), vu rouge (aucun PNJ créé par optionsDInvite, qui n'est pas importé).
 
-const OPTIONS = ['optionsDeCible', 'optionsDeGarde', 'optionsDeCivil']
+// Tâche 3b.12 : les invités de la fête de M6, new NPC(optionsDInvite(…)), dont les options viennent de
+// src/campaign/party.js (tests/campaign/main.fete.test.js) ; les autres, d'apparitions.js.
+const OPTIONS = ['optionsDeCible', 'optionsDeGarde', 'optionsDeCivil', 'optionsDInvite']
+const MODULE_DES_OPTIONS = f => (f === 'optionsDInvite' ? './campaign/party.js' : './campaign/apparitions.js')
 // Les options qui reçoivent la routine du PNJ (tâche 3b.6), et l'allure de son rôle
 const AVEC_ROUTINE = { optionsDeCible: 'm.allure.cibles', optionsDeGarde: 'm.allure.gardes' }
 
@@ -75,7 +82,7 @@ function defauts(source) {
 
   // Les imports
   for (const f of [...OPTIONS, 'nombreDeGardes']) {
-    if (a.imports.get(f)?.from !== './campaign/apparitions.js') out.push(`${f} n'est pas importé de ./campaign/apparitions.js`)
+    if (a.imports.get(f)?.from !== MODULE_DES_OPTIONS(f)) out.push(`${f} n'est pas importé de ${MODULE_DES_OPTIONS(f)}`)
   }
   if (a.imports.get('getObstacles')?.from !== './maps/index.js') out.push('getObstacles n\'est pas importé de ./maps/index.js')
 

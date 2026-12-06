@@ -32,6 +32,12 @@ import { MAIN_SRC, executer } from '../gfx/mainSource.js'
 // de la tâche, vue rouge sur M6 (ReferenceError: creerRoutine is not defined). Un montage d'une mission à routines (M1,
 // Markov à l'appel et son garde suiveur, les ancres de 3b.8 ajoutées à sa carte) vérifie que chaque PNJ reçoit la sienne
 // (vu rouge sur le main.js de 3b.5, qui ne la crée pas).
+// Depuis la tâche 3b.12, M6 est une fête à rôles fixes (src/campaign/party.js) : mountLevel y crée la cible à la place
+// que tire invitesDeLaFete et 23 invités par optionsDInvite, au lieu des civils ; les vrais modules entrent dans la
+// portée, avec placeCibleDev (la route de développement, nulle ici) et feteMontee. Les invités sont relevés comme les
+// civils (dans le pool des civils, à l'ombre des civils) ; en plus, en M6 : aucun garde, 23 invités, et exactement deux
+// leurres en gangster_man_02 au polo sombre du commanditaire (sur son seul maillage, Ch01_Shirt). Témoin : le main.js
+// et la mission de 3b.11 (2 gardes, 24 civils, aucun leurre), vus rouges.
 
 vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
@@ -51,6 +57,7 @@ const { isShared } = await import('../../src/gfx/dispose.js')
 const { MISSIONS, missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../../src/campaign/missions/index.js')
 const APPARITIONS = await import('../../src/campaign/apparitions.js')
 const { creerRoutine, pointDuSuiveur } = await import('../../src/campaign/routines.js')
+const { invitesDeLaFete, optionsDInvite } = await import('../../src/campaign/party.js')
 const { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } = await import('../../src/campaign/panique.js')
 const { moduleModifie } = await import('./moduleModifie.js')
 
@@ -84,6 +91,7 @@ function monteur(source = MAIN_SRC, mission = null, apparitions = APPARITIONS, c
     mapGround: () => 0, NPC, STATES, npcs: [], targets: [], guards: [], civilians: [], nombreDeCivils, castingDesCivils,
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
     optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles, creerRoutine,
+    invitesDeLaFete, optionsDInvite, placeCibleDev: null, feteMontee: null,
   }, source)
 }
 
@@ -140,6 +148,15 @@ function ecarts(numero, vus) {
       if (EXCLUS[numero].includes(c.modele)) out.add(`civil en ${c.modele}, sosie écarté`)
       if (!CIVILS.includes(c.modele)) out.add(`civil en ${c.modele}, hors du pool des civils`)
       if (c.ombre !== 'civil') out.add(`civil à l'ombre ${c.ombre}`)
+    }
+    // La fête de M6 (tâche 3b.12) : 23 invités, aucun garde, deux leurres au modèle et au polo du commanditaire
+    if (numero === 6) {
+      if (v.gardes.length) out.add(`${v.gardes.length} gardes en M6`)
+      if (v.civils.length !== 23) out.add(`${v.civils.length} invités en M6`)
+      const leurres = v.civils.filter(c => JSON.stringify(c.teintes) === JSON.stringify(POLOS[6][0]))
+      if (leurres.length !== 2 || leurres.some(c => c.modele !== 'gangster_man_02')) {
+        out.add(`leurres au polo du commanditaire : ${leurres.map(c => c.modele).join(', ') || 'aucun'}`)
+      }
     }
   }
   return [...out]

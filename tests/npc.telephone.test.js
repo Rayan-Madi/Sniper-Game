@@ -329,15 +329,19 @@ describe('personnage de secours (modèles absents)', () => {
 })
 
 // ─── Le commanditaire de M6, tel que mountLevel le monte ────────────
+// Depuis la fête à rôles fixes (tâche 3b.12 du lot 3), sa place est tirée parmi celles des invités qui ne dansent pas
+// (src/campaign/party.js) : ici, assis2, le milieu du canapé du fond (la place du canapé de 3b.5), comme mountLevel la
+// pose avec la route ?placeCible=assis2.
 describe('le commanditaire de M6 (optionsDeCible sur sa vraie mission et sa vraie carte)', () => {
   const SHOT_FROM = new THREE.Vector3(0, 9, 5)
+  const CIBLE = { ...M6_MISSION.casting.cibles[0], place: 'assis2' }
   const lieux = () => resoudreAncres(M6_MISSION, M6.ancres)
-  const options = () => optionsDeCible(M6_MISSION.casting.cibles[0], 0, lieux(), {
+  const options = () => optionsDeCible(CIBLE, 0, lieux(), {
     random: () => { throw new Error('aucun tirage pour une cible à sa place') },
     obstacles: maps.getObstacles(), groundY: M6.groundY, allure: M6_MISSION.allure, sideFlee: M6_MISSION.fuite === 'laterale',
     marqueurs: M6_MISSION.marqueurs, civilColors: [0x7a6aaa],
   })
-  const place = () => lieux().places[M6_MISSION.casting.cibles[0].place]
+  const place = () => lieux().places[CIBLE.place]
   const commanditaire = (opts = options()) => {
     const r = vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const n = new NPC(opts)

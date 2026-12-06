@@ -203,21 +203,39 @@ export function compareM6(entries, reference, { tolerance = 0.03 } = {}) {
 // sous-lot 3b change exprès. Seules ces quatre étapes : une étape neuve d'un autre chantier n'est jamais comparée ici.
 // Chaque critère : { critere, ok, detail } ; une étape absente ou en erreur d'un côté ou de l'autre, ou un compteur
 // absent, est un échec, jamais un succès par défaut.
+// Les niveaux de détail des foules (lot 5, tâche N2) : au retour au menu, le renderer garde les géométries de modèle
+// déjà dessinées, qui dépendent des vues des missions. Quand un des deux relevés d'un retour publie les siennes
+// (geometriesModelesDessinees), ses géométries sont comparées hors modèles gardés : celles-là, ou, pour un relevé d'avant
+// les niveaux, toutes ses géométries de modèle (geometriesModeles : gardées dès le premier personnage dessiné), comme le
+// critère « partie complète » de checkMemtest ; un relevé sans aucun des deux comptes est un échec (tâche 3b.12 du lot 3 :
+// 442 dont 33 contre 447 dont 38, le même menu). Sans géométries dessinées des deux côtés, à l'unité près, comme avant.
 export const ETAPES_MENU = ['menu', 'menu-campagne', 'menu-m6', 'menu-final']
 const COLONNES_MENU = ['geometries', 'textures', 'appels', 'triangles']
 export function compareMenu(entries, reference) {
   const get = (list, n) => list.find(e => e.etape === n && !e.erreur)
   const lu = (e, k) => Number.isFinite(e[k]) ? e[k] : 'absent'
+  const fini = v => Number.isFinite(v)
+  const gardees = e => fini(e.geometriesModelesDessinees) ? e.geometriesModelesDessinees : fini(e.geometriesModeles) ? e.geometriesModeles : null
+  const horsModeles = e => fini(e.geometries) && gardees(e) !== null ? e.geometries - gardees(e) : null
+  const lu2 = v => v === null ? 'absent' : v
   return ETAPES_MENU.map(n => {
     const now = get(entries, n), ref = get(reference, n)
     const cols = n === 'menu' ? [...COLONNES_MENU, 'programmes'] : COLONNES_MENU
-    const ecarts = now && ref ? cols.filter(k => !Number.isFinite(now[k]) || now[k] !== ref[k]) : cols
+    const niveaux = n !== 'menu' && !!now && !!ref && (fini(now.geometriesModelesDessinees) || fini(ref.geometriesModelesDessinees))
+    const egal = k => niveaux && k === 'geometries'
+      ? horsModeles(now) !== null && horsModeles(now) === horsModeles(ref)
+      : Number.isFinite(now[k]) && now[k] === ref[k]
+    const ecarts = now && ref ? cols.filter(k => !egal(k)) : cols
+    const ecart = k => niveaux && k === 'geometries'
+      ? `geometries hors modèles ${lu2(horsModeles(now))} contre ${lu2(horsModeles(ref))} (geometries ${lu(now, k)} contre ` +
+        `${lu(ref, k)}, modèles gardés ${lu2(gardees(now))} contre ${lu2(gardees(ref))})`
+      : `${k} ${lu(now, k)} contre ${lu(ref, k)}`
+    const tenu = k => niveaux && k === 'geometries' ? `geometries ${now[k]} (${horsModeles(now)} hors modèles)` : `${k} ${now[k]}`
     return {
       critere: `menu figé (${n})`,
       ok: !!now && !!ref && ecarts.length === 0,
       detail: !now || !ref ? 'étape absente ou en erreur'
-        : ecarts.length ? ecarts.map(k => `${k} ${lu(now, k)} contre ${lu(ref, k)}`).join(', ')
-          : cols.map(k => `${k} ${now[k]}`).join(', '),
+        : ecarts.length ? ecarts.map(ecart).join(', ') : cols.map(tenu).join(', '),
     }
   })
 }

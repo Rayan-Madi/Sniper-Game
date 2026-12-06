@@ -43,6 +43,11 @@ import * as THREE from 'three'
 // assise compte par son point debout (le pas debout de sa place) : assise, elle est dans la banquette, c'est voulu.
 // Témoin : la carte et la mission d'avant la tâche (l'œil dans le volume de l'immeuble du tireur, 25,7 m pour 38, la
 // cible née dans le canapé et levée à 0,5 m, contre la table basse), vues rouges.
+// Tâche 3b.12 : la fête à rôles fixes. L'entrée M6 passe sur les 24 places de la carte (ancres places) : les lignes de
+// tir des 14 non-danseurs (lues sur la carte : debout, des hanches à la tête ; assis, de l'assise à la tête), et les
+// apparitions de la fête telle que mountLevel la monte (invitesDeLaFete, optionsDInvite, la cible par optionsDeCible à
+// sa place tirée ; un invité assis compte, comme la cible, par son point debout). Témoin : le canapé côté baie tourné
+// face à la baie (son pas debout en z = −16,1, dans l'obstacle de la baie), remis le temps d'une passe, vu rouge.
 
 // Les cartes posent leurs objets dans la scène du jeu : une vraie THREE.Scene ici, sans rendu.
 vi.mock('../src/scene.js', async () => {
@@ -56,6 +61,7 @@ const { withSeed } = await import('../src/gfx/memtest.js')
 const { missionFor, resoudreAncres, nombreDeCivils } = await import('../src/campaign/missions/index.js')
 const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = await import('../src/campaign/apparitions.js')
 const { creerRoutine, pointDuSuiveur } = await import('../src/campaign/routines.js')
+const { invitesDeLaFete, optionsDInvite, roleDePlace } = await import('../src/campaign/party.js')
 const { oeilDegage, fusionnesPres, lignesDeTir, apparitionsLibres, cheminsLibres, ecartALAnnonce, eclairement } = await import('../src/maps/controle.js')
 
 const GRAINES = 20
@@ -102,13 +108,10 @@ const POSTES = [
   },
   {
     numero: 6,
-    // Les places des 14 invités qui ne dansent pas (fête de 3b.12) : debout, des hanches à la tête ; assis, de l'assise
-    // à la tête ; et le canapé du commanditaire (3b.11), assis
-    lignes: [
-      ...PLACES_M6_DEBOUT.flatMap(([x, z]) => [1.0, 1.35, 1.7].map(y => [x, y, z])),
-      ...PLACES_M6_ASSIS.flatMap(([x, z]) => [0.8, 1.05, 1.3].map(y => [x, y, z])),
-      [-9.5, 0.8, -23.75], [-9.5, 1.05, -23.75], [-9.5, 1.3, -23.75],
-    ],
+    // Les places des 14 invités qui ne dansent pas (la fête de 3b.12), lues sur la carte : debout, des hanches à la tête ;
+    // assis, de l'assise à la tête (la cible en est une, tirée à chaque montage)
+    lignes: ancres => Object.entries(ancres.places).filter(([nom]) => roleDePlace(nom) !== 'danse')
+      .flatMap(([, p]) => (p.assise != null ? [0.8, 1.05, 1.3] : [1.0, 1.35, 1.7]).map(y => [p.x, y, p.z])),
     // Une salle de fête : ses lumières sont celles du jeu d'avant la tâche (cinq plafonniers, cinq projecteurs de
     // couleur), les néons et les deux lampadaires côté villa ; aucune lampe de mission ne vise un point, l'ambiante de la
     // carte éclaire la salle
@@ -131,8 +134,10 @@ function cartes(numero) {
 }
 
 // Un montage comme mountLevel (src/main.js) : chaque cible (sa routine créée avant elle), chaque garde, chaque civil, par
-// les options de src/campaign/apparitions.js, sur les obstacles de la carte. Rend les points d'apparition, nommés. Un
-// meneur de suiveur est relu sur les options de sa cible (sa place et son cap).
+// les options de src/campaign/apparitions.js, sur les obstacles de la carte ; la fête (tâche 3b.12) : la cible à la
+// place que tire invitesDeLaFete, chaque invité par optionsDInvite, au lieu des civils. Rend les points d'apparition,
+// nommés ; un PNJ assis (sa place a un pas debout) compte par le point où il se lève. Un meneur de suiveur est relu sur
+// les options de sa cible (sa place et son cap).
 function montage(m, lieux, obstacles, random) {
   const commun = { random, obstacles, groundY: 0, allure: m.allure, sideFlee: m.fuite === 'laterale', marqueurs: m.marqueurs, civilColors: [0x7a6aaa] }
   const points = [], cibles = []
@@ -140,7 +145,10 @@ function montage(m, lieux, obstacles, random) {
   const routineDe = (def, zone, vitesseMS) => (def ? creerRoutine(def, lieux, {
     random, meneur: def.type === 'suiveur' ? meneur(cibles[def.meneur]) : null, vitesseMS, zone: zone ? lieux.zones[zone] : null,
   }) : null)
-  m.casting.cibles.forEach((c, i) => {
+  const fete = m.casting.fete
+    ? invitesDeLaFete(lieux.places, { random, fete: m.casting.fete, cible: m.casting.cibles[0], placeImposee: null }) : null
+  m.casting.cibles.forEach((entree, i) => {
+    const c = fete && i === 0 ? { ...entree, place: fete.cible } : entree
     const o = optionsDeCible(c, i, lieux, commun, routineDe(c.routine, c.zone, m.allure.cibles))
     cibles.push(o)
     // Une cible assise (sa place a un pas debout) est dans la banquette, c'est voulu : compte le point où elle se lève
@@ -153,6 +161,14 @@ function montage(m, lieux, obstacles, random) {
     const o = optionsDeGarde(gardes, i, lieux, commun, routineDe(e?.routine, e?.zone, m.allure.gardes))
     points.push({ nom: `garde ${i}`, x: o.x, z: o.z })
   }
+  if (fete) {
+    for (const [i, invite] of fete.invites.entries()) {
+      const o = optionsDInvite(invite, lieux.places[invite.place], commun, i)
+      if (o.standUp) points.push({ nom: `invité en ${invite.place}, debout`, x: o.x + o.standUp[0], z: o.z + o.standUp[1] })
+      else points.push({ nom: `invité en ${invite.place}`, x: o.x, z: o.z })
+    }
+    return points
+  }
   const n = nombreDeCivils(m.casting.civils, random)
   for (let i = 0; i < n; i++) {
     const o = optionsDeCivil(m, i, lieux, commun)
@@ -161,10 +177,13 @@ function montage(m, lieux, obstacles, random) {
   return points
 }
 
-describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe, maxLumieres = 8 }) => {
+describe.each(POSTES)('poste de M$numero', ({ numero, lignes: lignesDuPoste, lampe, maxLumieres = 8 }) => {
   const m = missionFor(numero)
   const lesCartes = cartes(numero)
   clearMap()
+  // Les points à voir : écrits dans l'entrée, ou lus sur les ancres de la carte (M6 : ses places)
+  const lignesDe = c => (typeof lignesDuPoste === 'function' ? lignesDuPoste(c.info.ancres) : lignesDuPoste)
+  const lignes = lignesDe(lesCartes[0])
 
   it('l\'œil n\'est dans aucun solide, et aucun solide n\'est à moins de near + 0,1 m', () => {
     for (const c of lesCartes) expect(oeilDegage(c.lieux.oeil, c.solides, m.profil.near), `graine ${c.graine}`).toEqual([])
@@ -175,7 +194,7 @@ describe.each(POSTES)('poste de M$numero', ({ numero, lignes, lampe, maxLumieres
   })
 
   it(`aucun solide entre l'œil et les ${lignes.length} points que la mission laisse voir`, () => {
-    for (const c of lesCartes) expect(lignesDeTir(c.lieux.oeil, lignes, c.solides), `graine ${c.graine}`).toEqual([])
+    for (const c of lesCartes) expect(lignesDeTir(c.lieux.oeil, lignesDe(c), c.solides), `graine ${c.graine}`).toEqual([])
   })
 
   it(`aucune apparition dans un obstacle, sur ${MONTAGES} montages`, () => {
@@ -342,6 +361,31 @@ describe('M2 : le poste chiffré', () => {
     const r = info.ancres.sorties.ruelle
     expect(Math.hypot(r.x + 2, r.z + 19.5), 'du milieu de l\'encaissement').toBeCloseTo(12.02, 2)
     clearMap()
+  })
+})
+
+// La fête de M6 (tâche 3b.12) : le montage pose 24 PNJ, un par place de la carte, et les lignes de tir vont aux 14
+// places des non-danseurs. Témoin : le canapé côté baie tourné face à la baie (le pas debout de assis4 à assis6 en
+// [0 ; 1,2] : debout en z = −16,1, dans l'obstacle de la baie), remis le temps d'une passe : rouge.
+describe('M6 : la fête sur les 24 places de la carte', () => {
+  const info = withSeed(1000, MAP_BUILDERS[5])
+  const obstacles = getObstacles().slice()
+  clearMap()
+  const m = missionFor(6)
+  const passe = ancres => withSeed(2000, () => montage(m, resoudreAncres(m, ancres), obstacles, Math.random))
+
+  it('24 PNJ, un par place ; les lignes de tir des 14 non-danseurs', () => {
+    const points = passe(info.ancres)
+    expect(points).toHaveLength(24)
+    expect(apparitionsLibres(points, obstacles)).toEqual([])
+    expect(POSTES.find(p => p.numero === 6).lignes(info.ancres)).toHaveLength(14 * 3)
+  })
+
+  it('témoin : le canapé côté baie tourné face à la baie, ses invités debout dans la baie : relevé', () => {
+    const places = { ...info.ancres.places }
+    for (const nom of ['assis4', 'assis5', 'assis6']) places[nom] = { ...places[nom], debout: [0, 1.2] }
+    const defauts = apparitionsLibres(passe({ ...info.ancres, places }), obstacles)
+    expect(defauts.length, 'invités debout dans la baie').toBeGreaterThan(0)
   })
 })
 

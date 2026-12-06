@@ -19,8 +19,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 // ── Chrome sans interface et connexion DevTools ──
 // pret : l'expression qui dit la page prête, les accroches de développement par défaut ; le jeu construit (vite
-// preview, scénario demarrage) n'en a pas.
-async function openChrome(save, { pret = `typeof window.__mission === 'function'` } = {}) {
+// preview, scénario demarrage) n'en a pas. requete : une chaîne de requête facultative ('placeCible=assis2', une route
+// de développement de main.js), ajoutée à BASE aux deux chargements de la page (tâche 3b.12 du lot 3 ; 3d.11 la reprend
+// pour ?renseignements=) ; vide par défaut, la page telle qu'avant.
+async function openChrome(save, { pret = `typeof window.__mission === 'function'`, requete = '' } = {}) {
+  const url = requete ? `${BASE}?${requete.replace(/^\?/, '')}` : BASE
   const profile = mkdtempSync(join(tmpdir(), 'verif-mission-'))
   // Carte graphique par défaut : sous SwiftShader le jeu tourne à 1 image/s et les minuteurs (600 ms, 5 s) passent
   // avant que la balle n'arrive. SWIFTSHADER=1 si la carte n'est pas disponible (scénarios minutés alors faussés).
@@ -50,10 +53,10 @@ async function openChrome(save, { pret = `typeof window.__mission === 'function'
     await c.ready
     c.close = close
     // La sauvegarde est posée puis le jeu rechargé : loadProgress la lit au démarrage du module.
-    await c.send('Page.navigate', { url: BASE })
+    await c.send('Page.navigate', { url })
     await until(c, `document.readyState === 'complete' && ${pret}`)
     await js(c, `localStorage.setItem('sniper-save', ${JSON.stringify(JSON.stringify(save))}); window.__ancienne = true`)
-    await c.send('Page.navigate', { url: BASE })
+    await c.send('Page.navigate', { url })
     await until(c, `!window.__ancienne && document.readyState === 'complete' && ${pret}`)
     if (+process.env.RALENTI > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: +process.env.RALENTI })
     return c
@@ -122,9 +125,9 @@ const shown = (c, id) => js(c, `document.getElementById(${JSON.stringify(id)}).s
 const saveAt = n => ({ levels: {}, points: 0, totalScore: 0, currentLevel: n, freedVictims: false,
   briefingSeen: [true, true, true, true, true, true], prologueSeen: true, campaignDone: false })
 
-// Mission n, briefing déjà vu : COMMENCER mène droit au jeu.
-async function play(n) {
-  const c = await openChrome(saveAt(n))
+// Mission n, briefing déjà vu : COMMENCER mène droit au jeu. requete : celle d'openChrome (une route de développement).
+async function play(n, requete = '') {
+  const c = await openChrome(saveAt(n), { requete })
   try {
     await sleep(1500)   // modèles des personnages
     await click(c, 'btn-start')
@@ -490,14 +493,21 @@ const SCENARIOS = {
   // tir proche), le milieu de son crâne de 0,87 à 0,96 m au-dessus des pieds selon le modèle : debout, toute sa tête
   // dépasse 1,45 m (le bas de la zone, menton compris, de 1,51 à 1,54 m sur les sept modèles posés comme dans
   // tests/shot/glb-bones.test.js) et l'ancienne règle la voyait aussi ; accroupie, toute sa tête est sous 1,45 m, et
-  // seule la tête calée sur l'os la trouve en plongée (relecture de T8).
+  // seule la tête calée sur l'os la trouve en plongée (relecture de T8). En M6, la fête à rôles fixes (tâche 3b.12) tire
+  // la place de la cible : la page est ouverte à ?placeCible=assis2, la route de développement qui la pose assise au
+  // milieu du canapé du fond (__mission().fete le confirme).
   async tete() {
     for (const [n, pose] of [[2, 'debout'], [2, 'accroupie'], [6, 'assise']]) {
-      const quoi = n === 2 ? `mission 2, cible ${pose}` : 'mission 6'
-      // M6 : un danseur peut passer entre la fenêtre et le canapé ; la mission est rejouée (trois essais au plus)
+      const quoi = n === 2 ? `mission 2, cible ${pose}` : 'mission 6, cible assise en assis2'
+      // M6 : les invités ne quittent plus leur place, mais un danseur peut se trouver sur la ligne de tir : la mission est
+      // rejouée (trois essais au plus)
       for (let essai = 1; ; essai++) {
-        const c = await play(n)
+        const c = await play(n, n === 6 ? 'placeCible=assis2' : '')
         try {
+          if (n === 6) {
+            const fete = (await mission(c)).fete
+            check(fete?.placeCible === 'assis2' && fete.assise === true, `${quoi} : la route ?placeCible= pose la cible assise en assis2`, fete)
+          }
           if (n === 2) {
             check(await js(c, `__placer('cible', 0, 5, -5, '${pose === 'accroupie' ? 'react' : 'idle'}')`), `${quoi} : posée sur la place, à découvert`, null)
             // Le fondu des clips (0,25 s) : le crâne (__aimAt, zone 'tete') descend jusqu'à se poser, moins d'un

@@ -83,6 +83,7 @@ async function session(...ensembles) {
     scene: (await import('../../src/scene.js')).scene,
     apparitions: await import('../../src/campaign/apparitions.js'),
     routines: await import('../../src/campaign/routines.js'),
+    party: await import('../../src/campaign/party.js'),
     cartes: await import('../../src/maps/index.js'),
   }
   for (const e of ensembles) await s.characters.chargerModeles(typeof e === 'function' ? e(s) : e)
@@ -110,6 +111,7 @@ function montages(s, numero, n) {
     convoyCar: null, convoyTarget: null, makeJeep: () => new THREE.Group(),
     optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes, getObstacles: s.cartes.getObstacles,
     creerRoutine: s.routines.creerRoutine,
+    invitesDeLaFete: s.party.invitesDeLaFete, optionsDInvite: s.party.optionsDInvite, placeCibleDev: null, feteMontee: null,
   }, MAIN_SRC)
   const out = []
   for (let k = 0; k < n; k++) {
@@ -173,6 +175,19 @@ describe('modelesDeLaMission : chaque rôle du casting', () => {
     const m = mission({ casting: { cibles: [], gardes: { nombre: 0 }, civils: { nombre: 0, exclure: ['mafia_woman_03'] } },
       choixMoral: { victimes: 3 } })
     expect(noms(M.modeles.modelesDeLaMission(m))).toEqual(['gangster_man_02', 'mafia_woman_02'])
+  })
+
+  // La fête à rôles fixes (tâche 3b.12 du lot 3 : M6) : ses invités ont les modèles de casting.fete.modeles, jamais un
+  // tirage dans le pool des civils (src/campaign/party.js) ; leurs modèles, et eux seuls. Témoin : la version de D1, qui
+  // ne lit pas la fête (le pool des civils à la place : mafia_boss, invité de cette fête, manque), vue rouge.
+  it('une fête : les modèles de ses invités, sans le pool des civils', () => {
+    const m = mission({ casting: { cibles: [{ modele: 'gangster_man_02' }], gardes: { nombre: 0 }, civils: { nombre: 3 },
+      fete: { places: ['danse1', 'bar1', 'bar2', 'assis1'], modeles: { mafia_boss: 2, gangster_man_02: 1 }, leurres: 1 } } })
+    expect(noms(M.modeles.modelesDeLaMission(m))).toEqual(['mafia_boss', 'gangster_man_02'])
+    // Les victimes du cadenas restent des civils tirés dans le pool, fête ou non
+    expect(noms(M.modeles.modelesDeLaMission({ ...m, choixMoral: { victimes: 1 } }))).toEqual(['mafia_boss', ...CIVILS])
+    const inconnu = mission({ casting: { ...m.casting, fete: { ...m.casting.fete, modeles: { mafia_boss: 2, gangster_man_9: 1 } } } })
+    expect(() => M.modeles.modelesDeLaMission(inconnu)).toThrow(/M9.*gangster_man_9/)
   })
 
   it('une cible sans modèle tire dans le pool des cibles, comme spawnCharacter', () => {

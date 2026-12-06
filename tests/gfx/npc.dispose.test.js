@@ -24,6 +24,8 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
 })
 
 import { createFakeRenderer, trackDisposals } from './fakeRenderer.js'
+import { invitesDeLaFete, optionsDInvite } from '../../src/campaign/party.js'
+import M6 from '../../src/campaign/missions/m6.js'
 import { resourcesOf, countDisposals } from './fakeGltf.js'
 
 // Modules neufs à chaque test : le cache des modèles (characters.js) et l'ensemble des ressources déjà libérées
@@ -264,36 +266,38 @@ describe('corps d\'un PNJ abattu', () => {
 })
 
 describe('NPC.dispose, niveau 2 : faux renderer', () => {
-  // Montage de M6 comme mountLevel : la fête, le commanditaire au téléphone (son modèle et son polo sombre, tâche A6 du
-  // lot 3), 2 gardes, 24 civils qui dansent, soit 27 PNJ ; hasard à graine (même foule, mêmes modèles à chaque montage).
-  // Démontage comme unmountLevel : chaque PNJ libéré ; la carte, elle, est libérée par la carte suivante (src/maps/,
-  // tâche L2).
+  // Montage de M6 comme mountLevel depuis la fête à rôles fixes (tâche 3b.12 du lot 3) : le commanditaire au téléphone à
+  // la place que la fête lui tire (son modèle et son polo sombre, tâche A6 : ici sur Shirt, le nom de ce maillage dans
+  // le faux modèle), et ses 23 invités (src/campaign/party.js : 10 danseurs, 13 immobiles, dont deux leurres à son polo),
+  // soit 24 PNJ, sans garde ; hasard à graine (même fête, mêmes modèles à chaque montage). Démontage comme unmountLevel :
+  // chaque PNJ libéré ; la carte, elle, est libérée par la carte suivante (src/maps/, tâche L2).
   function mountM6() {
     return withSeed(1006, () => {
-      const info = MAP_BUILDERS[5]()
-      const b = info.ancres.zone
-      const at = () => ({ x: b.minX + Math.random() * (b.maxX - b.minX), z: b.minZ + Math.random() * (b.maxZ - b.minZ) })
-      const npcs = [new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: b, hideMarker: true, lockState: 'phone',
-        telephone: true, assise: 0.2, shadowRole: 'civil',
-        casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0x3a3f4a } } })]
-      for (let i = 0; i < 2; i++) npcs.push(new NPC({ isGuard: true, color: 0x334433, ...at(), bounds: b }))
-      for (let i = 0; i < 24; i++) npcs.push(new NPC({ isCivilian: true, color: 0x7a6aaa, ...at(), bounds: b, partyMode: true }))
+      const { places } = MAP_BUILDERS[5]().ancres
+      const polo = { Shirt: 0x3a3f4a }
+      const fete = invitesDeLaFete(places, { random: Math.random, fete: M6.casting.fete, cible: { ...M6.casting.cibles[0], teinteMaillage: polo } })
+      const p = places[fete.cible]
+      const npcs = [new NPC({ isTarget: true, color: 0xcc4422, x: p.x, z: p.z, hideMarker: true, lockState: 'phone',
+        telephone: true, assise: p.assise ?? null, standUp: p.debout ?? null, cap: p.cap, shadowRole: 'civil',
+        casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: polo } })]
+      const commun = { groundY: 0, allure: M6.allure, sideFlee: true, civilColors: [0x7a6aaa] }
+      for (const [i, invite] of fete.invites.entries()) npcs.push(new NPC(optionsDInvite(invite, places[invite.place], commun, i)))
       return npcs
     })
   }
 
-  it('10 montages de M6 (27 PNJ) : Δ = 0 entre le 1er et le 10e', () => {
+  it('10 montages de la fête de M6 (24 PNJ) : Δ = 0 entre le 1er et le 10e', () => {
     const r = createFakeRenderer()
     const counts = []
     for (let k = 0; k < 10; k++) {
       const npcs = mountM6()
-      expect(npcs).toHaveLength(27)
+      expect(npcs).toHaveLength(24)
       r.render(scene)
       counts.push(r.info())
       for (const npc of npcs) npc.dispose()
       r.render(scene)
     }
-    expect(counts[0].textures).toBeGreaterThanOrEqual(27 * 2)   // une texture d'os par maillage animé
+    expect(counts[0].textures).toBeGreaterThanOrEqual(24 * 2)   // une texture d'os par maillage animé
     for (const c of counts) expect(c).toEqual(counts[0])
   })
 })

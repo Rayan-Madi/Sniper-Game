@@ -6,6 +6,7 @@ import { getStats, state as upgradeState, UPGRADES, saveProgress, loadProgress, 
 import { MAP_BUILDERS, buildMenuDecor, updateMapAmbient, makeJeep, isMapObject, solidMeshes, vitres, setSolidTint, clearMap, getObstacles } from './maps/index.js'
 import { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } from './campaign/missions/index.js'
 import { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } from './campaign/apparitions.js'
+import { invitesDeLaFete, optionsDInvite, roleDePlace } from './campaign/party.js'
 import { creerRoutine } from './campaign/routines.js'
 import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
 import { spawnTrail, retargetTrail, spawnImpact, spawnSpray, updateEffects, clearEffects, spawnBulletHole, clearBulletHoles } from './effects.js'
@@ -60,6 +61,12 @@ let alertTimer = 0
 let currentMission = null
 let currentMapInfo = null
 let currentAnchors = null
+// La fête à rôles fixes de M6 (tâche 3b.12 du lot 3 ; src/campaign/party.js). placeCibleDev : la place imposée à sa
+// cible par la route de développement ?placeCible= (posée par le seul bloc import.meta.env.DEV ; null en production :
+// la place est tirée). feteMontee : la fête de la mission montée, { placeCible, assise } (la place de la cible, et si
+// elle y est assise), relue par __mission() ; null hors d'une mission à fête.
+let placeCibleDev = null
+let feteMontee = null
 let clock = new THREE.Clock()
 
 // Hauteur du sol de la carte en cours (dalle du port, tarmac, route du convoi) : pieds des PNJ, tirs manqués
@@ -601,6 +608,7 @@ function unmountLevel() {
   clearConvoy()
   removeMoralLock()   // sinon le cadenas du port restait sous le menu, posé dans la rue
   npcs = []; targets = []; guards = []; civilians = []
+  feteMontee = null
   alarme.vider()   // les réactions en attente tenaient des PNJ libérés
   clearBulletHoles()
   clearEffects()
@@ -717,11 +725,20 @@ function mountLevel(n) {
     civilColors: [0x7a6aaa, 0xaa7a3a, 0x3a7aaa, 0xaaaaaa, 0x6a9a6a, 0xaa5a8a, 0x5aaa8a, 0xccaa44],
   }
 
+  // La fête à rôles fixes (M6 ; tâche 3b.12 du lot 3, src/campaign/party.js) : la place de la cible, tirée parmi celles
+  // des invités qui ne dansent pas (ou imposée par la route de développement ?placeCible=), et les 23 invités, chacun à
+  // sa place, deux d'entre eux au modèle et au polo de la cible. Tirée avant tout PNJ, au hasard du jeu.
+  const fete = m.casting.fete ? invitesDeLaFete(lieux.places, {
+    random: Math.random, fete: m.casting.fete, cible: m.casting.cibles[0], placeImposee: placeCibleDev,
+  }) : null
+
   // Cibles : chacune porte son indice dans casting.cibles (cibleId : la fiche du HUD et le dernier tir mortel la
   // retrouvent par lui). Sa routine (src/campaign/routines.js, tâche 3b.6 du lot 3 : l'appel de Markov, le frère qui suit
   // l'autre) est créée avant elle : elle la pose (un suiveur auprès de son meneur, une cible d'avant) et la mène ensuite.
-  // Seule la routine d'appel tire au hasard, celui du jeu.
-  for (const [i, c] of m.casting.cibles.entries()) {
+  // Seule la routine d'appel tire au hasard, celui du jeu. À la fête, la cible 0 est posée à la place que la fête lui a
+  // tirée.
+  for (const [i, entree] of m.casting.cibles.entries()) {
+    const c = fete && i === 0 ? { ...entree, place: fete.cible } : entree
     const routine = c.routine ? creerRoutine(c.routine, lieux, {
       random: Math.random, meneur: c.routine.type === 'suiveur' ? targets[c.routine.meneur] : null,
       vitesseMS: m.allure.cibles, zone: c.zone ? lieux.zones[c.zone] : null,
@@ -744,11 +761,20 @@ function mountLevel(n) {
     npcs.push(npc); guards.push(npc)
   }
 
-  // Civils innocents : tirer dessus, c'est l'échec
-  const numCivils = nombreDeCivils(m.casting.civils)
-  for (let i = 0; i < numCivils; i++) {
-    const npc = new NPC(optionsDeCivil(m, i, lieux, commun))
-    npcs.push(npc); civilians.push(npc)
+  // Civils innocents : tirer dessus, c'est l'échec. À la fête, ce sont les invités, chacun à sa place, dans l'ordre des
+  // places (les danseurs dansent sans fin, les autres restent à leur place) ; sinon, les civils de la mission.
+  if (fete) {
+    for (const [i, invite] of fete.invites.entries()) {
+      const npc = new NPC(optionsDInvite(invite, lieux.places[invite.place], commun, i))
+      npcs.push(npc); civilians.push(npc)
+    }
+    feteMontee = { placeCible: fete.cible, assise: lieux.places[fete.cible].assise != null }
+  } else {
+    const numCivils = nombreDeCivils(m.casting.civils)
+    for (let i = 0; i < numCivils; i++) {
+      const npc = new NPC(optionsDeCivil(m, i, lieux, commun))
+      npcs.push(npc); civilians.push(npc)
+    }
   }
 
   // ── Convoi : 3 jeeps (escorte avant, cible+chauffeur, escorte arrière) ──
@@ -1912,6 +1938,14 @@ if (import.meta.env.DEV) {
   // bois orange, sol vert ; src/maps/prims.js, SOLID_TINTS), la carte affichée et toutes celles qui suivent, jeeps et
   // décor du menu compris.
   if (q.has('solides')) setSolidTint(true)
+  // ?placeCible=assis2 : la cible de la fête de M6 posée à cette place (une place de la fête où l'on ne danse pas ; tâche
+  // 3b.12 du lot 3), au lieu de la place tirée, à chaque montage : les captures et scripts/verif-mission.mjs (tete) la
+  // trouvent assise ou debout sans relancer la mission. Un nom qui n'en est pas une est ignoré, avec un avertissement.
+  if (q.has('placeCible')) {
+    const nom = q.get('placeCible'), places = missionFor(6).casting.fete?.places ?? []
+    if (places.includes(nom) && roleDePlace(nom) !== 'danse') placeCibleDev = nom
+    else console.warn(`?placeCible=${nom} ignoré : pas une place de la fête de M6 où l'on ne danse pas`)
+  }
   // Son de la mission (spec du lot 2, §3.5 ; scripts/verif-mission.mjs) : __son() dit l'écho monté (son acoustique),
   // la pluie, la nappe et l'état du contexte audio
   window.__son = () => audioState()
@@ -1923,8 +1957,9 @@ if (import.meta.env.DEV) {
   // les fenêtres ouvertes, les lignes d'Anton en attente, le calme d'une fin différée (secondes restantes, null sans
   // calme) et l'état de chaque PNJ ; routines (tâche 3b.8) : les PNJ qui ont eu une routine, dans l'ordre de npcs ({ role,
   // routine, etat : la phase de la routine, 'appel' quand Markov téléphone ; 'finie' une fois suspendue }) ; telephones :
-  // les téléphones à l'oreille (visibles, la pose du bras finie) ; mentions : celles du rapport, à cet instant
-  // (mentionsDuRapport, src/campaign/mentions.js)
+  // les téléphones à l'oreille (visibles, la pose du bras finie) ; fete (tâche 3b.12) : la fête montée, { placeCible,
+  // assise } en M6, null ailleurs ; mentions : celles du rapport, à cet instant (mentionsDuRapport,
+  // src/campaign/mentions.js)
   const resumeTir = r => r && { tTir: r.tTir, tImpact: r.tImpact, volS: +(r.tImpact - r.tTir).toFixed(5),
     distance: +r.point.distanceTo(r.origine).toFixed(2), zone: r.zone, cibleId: r.cibleId, derniere: r.derniere, fin: r.fin,
     zero: r.zero, v0: r.v0, traversees: r.traversees.length, support: r.support && r.support.type }
@@ -1938,6 +1973,7 @@ if (import.meta.env.DEV) {
     routines: npcs.filter(n => n.routineType).map(n => ({ role: n.isTarget ? 'cible' : n.isGuard ? 'garde' : 'civil',
       routine: n.routineType, etat: n.routine ? n.routine.phase : 'finie' })),
     telephones: npcs.filter(n => n.alive && n.telephone?.visible && n.poidsTelephone === 1).length,
+    fete: feteMontee,
     mentions: currentMission ? mentionsDuRapport(currentMission, bilanDeMission()) : [] })
   // Visée scriptée (scripts/verif-mission.mjs) : __aimAt('cadenas') vise le cadenas du port, __aimAt('civil', 2) le
   // troisième civil vivant ('cible', 'garde', 'civil'). Rend le point visé ([x, y, z], dans le monde), faux si rien ne
