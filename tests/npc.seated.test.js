@@ -148,7 +148,8 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
     expect(npc.mesh.position.y).toBe(M6.groundY)            // les pieds sur le parquet, plus à la hauteur du canapé
     // Debout : hanches remontées de 14 à 19 cm selon la taille tirée au hasard (civils : 1,8 m ± 6 %), au moins 10.
     expect(hipsY(npc) - seatedHips).toBeGreaterThan(0.1)
-    expect(npc.mesh.position.x).toBeLessThan(canape().x - 3)   // il court vers la sortie de gauche
+    // il court vers la sortie de gauche, à 2,5 m/s (allure.fuite de M6, tâche 3b.13 ; 5,6 m/s avant, 3 m de plus exigés)
+    expect(npc.mesh.position.x).toBeLessThan(canape().x - 2)
   })
 
   it('il se lève pendant le fondu des clips (0,25 s) : du canapé, sur le parquet de bout en bout ; d\'un siège surélevé, sans tomber d\'un coup', () => {
@@ -207,13 +208,15 @@ describe('commanditaire de M6 : assis tant qu\'il négocie, debout quand il fuit
     npc.flee(SHOT_FROM)
     run(npc, 0.25)   // levé
     const traverses = []
-    for (let i = 0; i < 36; i++) {   // 0,6 s de course à 5,6 m/s : il dépasse le canapé et le guéridon, vers la gauche
+    // 1,2 s de course à 2,5 m/s (allure.fuite de M6, tâche 3b.13 ; 0,6 s à 5,6 m/s avant) : il dépasse le canapé et le
+    // guéridon (x de −12,45 à −11,95), vers la gauche
+    for (let i = 0; i < 72; i++) {
       npc.update(1 / 60)
       const { x, z } = npc.mesh.position
       for (const m of meublesTraverses(x, z)) traverses.push(`${x.toFixed(2)}, ${z.toFixed(2)} : ${m.userData.surface}`)
     }
     expect(traverses).toEqual([])
-    expect(npc.mesh.position.x).toBeLessThan(-12)
+    expect(npc.mesh.position.x).toBeLessThan(-12.45 - JAMBES)
   })
 
   it('même chose à 144 images par seconde : le lever suit le temps, pas les images', () => {

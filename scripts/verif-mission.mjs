@@ -450,6 +450,58 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
+  // M6, la porte (tâche 3b.13 du lot 3 ; spec du lot 3, décision 15) : la cible imposée en bar1 (?placeCible=bar1, la
+  // place la plus loin de la porte), un tir au parquet à 2 m d'elle, côté piste (__aimAt d'un point : (9,7 ; 0 ; −22,5)).
+  // La balle s'arrête dans le décor, sans toucher personne ; le commanditaire se fige au son du départ, 0,5 s (encore à
+  // sa place 0,4 s après l'arrivée de la balle), puis court vers la porte à 2,5 m/s (de 2,2 à 2,8 m/s mesurés de 6 à 9,5 s
+  // d'horloge), à travers la foule : l'échec « Le commanditaire a quitté la fête. », de 10,5 à 12 s d'horloge après
+  // l'arrivée de la balle (calcul : 11,3 s). Captures (CAPTURES=1) : la lunette sur lui dans sa course, à 2, 6 et 9,5 s
+  // (verif-m6-porte-2s…), puis l'écran d'échec.
+  async 'm6-porte'() {
+    const c = await play(6, 'placeCible=bar1')
+    try {
+      const fete = (await mission(c)).fete
+      check(fete?.placeCible === 'bar1' && fete.assise === false, 'la route ?placeCible= pose la cible debout en bar1', fete)
+      const BAR1 = [11.7, -22.5], PORTE = [-15.6, -20.5]
+      const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - BAR1[0], p[2] - BAR1[1]) < 0.3)
+      check(k >= 0, 'la cible à sa place, au bar', (await mission(c)).pnj)
+      const ou = async () => (await mission(c)).pnj[k]
+      const horloge = async () => (await js(c, '__aim()')).horloge
+      const aPlace = p => Math.hypot(p[0] - BAR1[0], p[2] - BAR1[1])
+      check(await aimAndShoot(c, [9.7, 0, -22.5]), 'le parquet visé à 2 m de la cible', null)
+      const t0 = await horloge()
+      const m = await mission(c)
+      check(m.dernierImpact?.role === 'decor' && m.cibles === 1 && m.phase === 'playing', 'la balle s\'arrête dans le décor, la cible vivante',
+        { impact: m.dernierImpact, cibles: m.cibles, phase: m.phase })
+      await until(c, `__aim().horloge >= ${t0 + 0.4}`)
+      const fige = await ou()
+      check(aPlace(fige) < 0.3, 'figée à sa place 0,4 s après l\'arrivée de la balle', { position: fige, ecart: +aPlace(fige).toFixed(2) })
+      const vues = []
+      for (const [s, nom] of [[2, '2s'], [6, '6s'], [9.5, '9s']]) {
+        await until(c, `__aim().horloge >= ${t0 + s} || __mission().phase !== 'playing'`, 15000)
+        if ((await mission(c)).phase !== 'playing') break
+        vues.push({ t: await horloge(), p: await ou() })
+        await js(c, `__aimAt('cible', 0, 0, 'torse')`)
+        await frames(c, 3)
+        await capture(c, `m6-porte-${nom}`)
+      }
+      check(vues.length === 3, 'la cible en jeu à 9,5 s', vues)
+      const vers = p => Math.hypot(p[0] - PORTE[0], p[2] - PORTE[1])
+      const v = (vers(vues[1].p) - vers(vues[2].p)) / (vues[2].t - vues[1].t)
+      console.log(`    mesure : vers la porte à ${v.toFixed(2)} m/s, à ${vers(vues[2].p).toFixed(2)} m d'elle à ${(vues[2].t - t0).toFixed(2)} s`)
+      check(v >= 2.2 && v <= 2.8, 'elle court vers la porte à 2,5 m/s', +v.toFixed(2))
+      await until(c, `__mission().phase !== 'playing'`, 15000)
+      const fin = { phase: (await mission(c)).phase, horloge: await horloge(),
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      check(fin.phase === 'dead' && fin.raison === 'Le commanditaire a quitté la fête.', 'l\'échec à la porte', fin)
+      const ecart = fin.horloge - t0
+      console.log(`    mesure : ${fin.raison} ${ecart.toFixed(3)} s après l'arrivée de la balle`)
+      check(ecart >= 10.5 && ecart <= 12, 'de 10,5 à 12 s après l\'arrivée de la balle', +ecart.toFixed(3))
+      await sleep(600)
+      await capture(c, 'm6-porte-echec')
+    } finally { await c.close() }
+  },
+
   // Port : le cadenas libère les victimes et compte comme une touche (le rang FANTÔME reste possible).
   async cadenas() {
     const c = await play(3)

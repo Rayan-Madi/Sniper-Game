@@ -222,8 +222,9 @@ function addMarker(group) {
 
 export class NPC {
   // groundY : hauteur du sol de la carte (dalle du port, tarmac, route du convoi), 0 par défaut (menu, PvP).
-  // allure : celle de la mission (src/campaign/missions/), { cibles, gardes, imprevisibles } : pas des cibles, que les
-  // civils suivent aussi, et des gardes (m/s) ; cibles imprévisibles. Sans elle (PvP) : 0,5 m/s, 0,4 pour les gardes.
+  // allure : celle de la mission (src/campaign/missions/), { cibles, gardes, imprevisibles, fuite? } : pas des cibles,
+  // que les civils suivent aussi, et des gardes (m/s) ; cibles imprévisibles ; fuite, la vitesse de fuite (m/s,
+  // vitesseFuite ; sans elle, speed × 8). Sans elle (PvP) : 0,5 m/s, 0,4 pour les gardes.
   // casting : les options du modèle (spawnCharacter, src/characters.js : model, strict, teinte, teinteMaillage,
   // exclure), que donne la mission ; sans lui, un modèle tiré dans le pool du rôle, comme la foule du PvP.
   // shadowRole : le rôle que montre son ombre ('cible', 'garde' ou 'civil' ; npcCastsShadow, src/gfx/quality.js) ; sans
@@ -309,7 +310,9 @@ export class NPC {
     this.walkDir      = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()
     this.fleeDir      = new THREE.Vector3()
     this.cibleFuite   = null    // [x, z] : le point vers lequel il fuit (fuirVers : une sortie, un abri), null sinon
-    this.vitesseFuite = null    // m/s : la vitesse de sa fuite vers un point (fuirVers) ; null : speed × 8
+    // m/s : la vitesse de sa fuite, vers un point (fuirVers) comme loin d'un tir (flee) ; allure.fuite de la mission
+    // dès la construction (tâche 3b.13 : M6, 2,5 m/s dans la foule), que fuirVers(point, v) remplace ; null : speed × 8
+    this.vitesseFuite = allure?.fuite ?? null
     this._dureeReaction = REACT_S   // la durée de la réaction en cours (react), s de jeu
     this._suiteReaction = null      // ce qui suit la réaction en cours (react, option puis), appelé une fois à sa fin
     this.corpsGarde   = false   // garderCorps : abattu, son corps reste jusqu'au démontage de la mission
@@ -713,10 +716,12 @@ export class NPC {
   // calme, ou, avec puis, puis(npc) appelée une fois à la place (la seconde chance des frères de M2 : accroupis 2,5 s,
   // puis la course vers la ruelle ; tâche 3b.10 du lot 3). Une réaction à suite remplace la réaction en cours ; une
   // réaction sans suite ne remplace pas une réaction à suite : le PNJ se tourne seulement vers pos. Fuir l'emporte.
+  // Assis, il garde le cap de sa place (tâche 3b.13 : tourné vers le tireur, ses jambes entreraient dans le canapé ; il
+  // se tourne en se levant, vers sa fuite).
   react(shotPos, { dureeS = REACT_S, puis = null } = {}) {
     if (this.state === STATES.FLEE) return  // fuir > réagir
     const dir = new THREE.Vector3().subVectors(shotPos, this.mesh.position).setY(0)
-    if (dir.length() > 0.01) {
+    if (dir.length() > 0.01 && !this.assis) {
       this.mesh.rotation.y = Math.atan2(dir.x, dir.z)
     }
     if (!puis && this.state === STATES.REACT && this._suiteReaction) return
@@ -830,8 +835,9 @@ export class NPC {
         this.mesh.rotation.y = Math.atan2(this.fleeDir.x, this.fleeDir.z)
         return
       }
-      // Vitesse de fuite très élevée : sort du champ de vision rapidement
-      const spd = this.speed * 8.0 * dt
+      // Vitesse de fuite très élevée : sort du champ de vision rapidement (celle de la mission, allure.fuite, s'il y
+      // en a une : vitesseFuite)
+      const spd = (this.vitesseFuite ?? this.speed * 8.0) * dt
       // Contourne les bâtiments : si le chemin est bloqué, dévie à 90°
       const wasInside = blocked(pos.x, pos.z)
       if (!wasInside && blocked(pos.x + this.fleeDir.x * spd * 4, pos.z + this.fleeDir.z * spd * 4)) {

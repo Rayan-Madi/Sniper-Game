@@ -19,7 +19,15 @@ import * as THREE from 'three'
 //   assis2 de +1,2 m, à 2 cm près, les pieds sur le parquet ;
 // - les danses et les poses assises décalées (la phase d'optionsDInvite, vue sur les captures : sans elle, les dix
 //   danseurs, nés à la même image, dansent à l'unisson) : au bout de 2 s, d'un danseur à l'autre, au moins 5 % de la
-//   danse d'écart ; d'un invité assis à l'autre, au moins 2 % de la pose.
+//   danse d'écart ; d'un invité assis à l'autre, au moins 2 % de la pose ;
+// - la fuite par la porte (tâche 3b.13) : un tir manqué au parquet à 2 m de la cible, les règles de main.js en harnais
+//   (tests/campaign/reglesHarnais.js) : depuis bar1, la cible reste à sa place jusqu'à son instant de réaction plus 0,5 s
+//   de stupeur, puis court vers la porte à 2,5 m/s, l'échec « Le commanditaire a quitté la fête. » en moins de 12 s ;
+//   assise en assis2, sa stupeur ne la tourne pas, elle se lève devant le canapé au bout du fondu, le téléphone lâché, et
+//   passe la porte en moins de 4 s. Témoins : la mission de 3b.12 (fuite latérale, jamais à la porte) et la copie de
+//   panique.js qui n'écarte les cibles que sur apresTirManque (la cible part dès l'impact), rejoués plus bas ; vus rouges
+//   par mutation de src/npc.js (rapport de la tâche) : fuirVers sans _commencerFuite (elle glisse assise, sans se lever
+//   devant le canapé) ; react qui tourne une cible assise vers le tireur.
 //
 // Faux modèles au squelette Mixamo complet (tests/shot/fakeMixamo.js), le maillage nommé comme le polo de chaque vrai
 // modèle (Ch01_Shirt pour gangster_man_02 : le polo des leurres et de la cible s'y pose), un clip de course, un clip de
@@ -57,17 +65,19 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
 const { scene } = await import('../src/scene.js')
 const characters = await import('../src/characters.js')
 const { NPC, STATES } = await import('../src/npc.js')
-const { MAP_BUILDERS, getObstacles, clearMap } = await import('../src/maps/index.js')
+const { MAP_BUILDERS, getObstacles, clearMap, solidMeshes } = await import('../src/maps/index.js')
 const { withSeed } = await import('../src/gfx/memtest.js')
 const { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../src/campaign/missions/index.js')
 const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = await import('../src/campaign/apparitions.js')
 const { invitesDeLaFete, optionsDInvite } = await import('../src/campaign/party.js')
 const { creerRoutine } = await import('../src/campaign/routines.js')
-const { fuirAutour } = await import('../src/campaign/panique.js')
+const { fuirAutour, reactionsAuTirManque } = await import('../src/campaign/panique.js')
+const { fuiteParSorties } = await import('../src/campaign/escape.js')
 const { modelesDeLaMission } = await import('../src/campaign/modeles.js')
 const hz = await import('../src/shot/hitzones.js')
 const { MAIN_SRC, executer } = await import('./gfx/mainSource.js')
 const { moduleModifie } = await import('./campaign/moduleModifie.js')
+const { harnais } = await import('./campaign/reglesHarnais.js')
 
 const journal = vi.spyOn(console, 'log').mockImplementation(() => {})
 await characters.preloadCharacters()
@@ -283,5 +293,138 @@ describe('témoins rejoués', () => {
     const copie = r => moduleModifie('src/campaign/party.js', r)
     expect(rouge(() => casDecalage(M6, copie(['phase: (i * PHI) % 1,', 'phase: 0.5,'])))).toBe(true)
     casDecalage(M6, copie(['phase: (i * PHI) % 1,', 'phase: (i * PHI) % 1,']))
+  }, 60000)
+})
+
+// ─── La fuite par la porte (tâche 3b.13) ───────────────────────────────
+// La mission de la tâche 3b.12 : aucune sortie, ni réaction ni message, la fuite à speed × 8 (la foule et la cible fuient
+// vers les côtés, à l'opposé du coup, dès l'impact).
+const M6_3B12 = { ...M6, sorties: [], reaction: null, fuiteMessages: undefined, allure: { cibles: 0.7, gardes: 0.5, imprevisibles: true } }
+const MESSAGE_PORTE = 'Le commanditaire a quitté la fête.'
+
+// La caméra au poste de M6, le regard sur le milieu de la piste.
+function cameraM6(lieux) {
+  const c = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 200)
+  c.position.set(...lieux.oeil)
+  c.lookAt(...lieux.regard)
+  c.updateMatrixWorld()
+  return c
+}
+// La mission montée (graine 1006), la cible imposée à placeCible (la route ?placeCible=) ; les règles de main.js en
+// harnais (tests/campaign/reglesHarnais.js), image par image dans l'ordre de la boucle. Le coup entendu à 0 s, sans
+// silencieux (coupEntendu : la réaction d'A8 planifiée au son du départ) ; la balle au parquet en impact [x, y, z],
+// arrivée à 0,06 s : la branche du tir manqué de resolveBullet (reactionsAuTirManque, de panique.js ou d'une copie, puis
+// checkGuardAlert). 13 s d'images au plus. → { images (la cible après chaque image : t, x, y, z, cap, etat, telephone),
+// echecs, t (l'horloge à l'échec), son (l'instant de réaction de la cible, sa distance à l'œil / 343), place, porte }
+function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuTirManque } } = {}) {
+  return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
+    const [cible] = targets
+    const h = harnais({ mission, lieux: currentAnchors, cibles: targets, gardes: guards, autres: civilians,
+      camera: cameraM6(currentAnchors), objets: solidMeshes() })
+    h.s.poser({ statShots: 1 })
+    h.s.fns.coupEntendu({ silenced: false })
+    const son = cible.mesh.position.distanceTo(h.s.etat().camera.position) / 343
+    const point = new THREE.Vector3(...impact)
+    const images = []
+    let t = null, impacte = false
+    for (let k = 1; k <= 13 * 60 && h.s.etat().gamePhase === 'playing'; k++) {
+      if (!impacte && h.s.etat().missionClock + DT >= 0.06) {
+        impacte = true
+        panique.reactionsAuTirManque(h.s.etat().npcs, point, mission)
+        h.s.fns.checkGuardAlert(point, { silenced: false })
+      }
+      h.image()
+      if (h.s.etat().gamePhase !== 'playing') { t = h.s.etat().missionClock; break }
+      const p = cible.mesh.position
+      images.push({ t: h.s.etat().missionClock, x: p.x, y: p.y, z: p.z, cap: cible.mesh.rotation.y, etat: cible.state,
+        telephone: !!cible.telephone?.visible })
+    }
+    return { images, echecs: h.journal.echecs, t, son, place: placeDe.get(cible), porte: currentAnchors.sorties.porte }
+  }, { placeCibleDev: placeCible })
+}
+const ecartDAngle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+const fmt = i => `${i.t.toFixed(3)} s : (${i.x.toFixed(2)} ; ${i.z.toFixed(2)}), ${i.etat}`
+
+// Depuis bar1, la place la plus loin de la porte : la cible reste à sa place (0,3 m près) jusqu'à son instant de réaction
+// plus 0,5 s de stupeur ; elle part alors (à deux images près), le cap vers l'ancre porte à 5° près dès sa première image
+// de course, à 2,5 m/s ; l'échec « Le commanditaire a quitté la fête. » en moins de 12 s (calcul : 27,37 m jusqu'à
+// l'ancre, 26,87 jusqu'à son rayon d'atteinte, 10,75 s à 2,5 m/s, plus le son et la stupeur : 11,37 s).
+function casFuiteDuBar(r) {
+  expect(r.place.nom).toBe('bar1')
+  const depart = r.son + 0.5
+  expect(r.images.filter(i => i.t < depart - 1e-9 && Math.hypot(i.x - r.place.x, i.z - r.place.z) > 0.3).slice(0, 3).map(fmt),
+    `à sa place jusqu'à sa réaction (${r.son.toFixed(3)} s) plus 0,5 s de stupeur`).toEqual([])
+  const k = r.images.findIndex(i => i.etat === STATES.FLEE)
+  expect(k, 'en fuite').toBeGreaterThan(0)
+  const f = r.images[k]
+  expect(f.t, 'la fuite au bout de la stupeur').toBeGreaterThanOrEqual(depart - DT)
+  expect(f.t).toBeLessThanOrEqual(depart + 2 * DT)
+  const c = r.images[k + 1]
+  const versLaPorte = Math.atan2(r.porte.x - f.x, r.porte.z - f.z)
+  expect(ecartDAngle(c.cap, versLaPorte) * 180 / Math.PI, 'le cap vers la porte dès la première image de course').toBeLessThanOrEqual(5)
+  const d = r.images[k + 61]
+  expect(Math.hypot(d.x - f.x, d.z - f.z) / (d.t - f.t), 'à 2,5 m/s').toBeCloseTo(2.5, 1)
+  expect(r.echecs).toEqual([MESSAGE_PORTE])
+  expect(r.t, `l'échec à ${r.t?.toFixed(3)} s`).toBeLessThan(12)
+}
+
+// Assise en assis2, téléphone à l'oreille, le même tir à 2 m : sa stupeur passée, elle se lève par fuirVers (comme
+// toute fuite : _commencerFuite) ; au bout du fondu (0,25 s, 16 images), sur le parquet, sa position moins les pas de
+// course (2,5 × dt par image vers la porte, depuis la position d'avant l'image) a avancé de son standUp [0 ; 1,2] à 2 cm
+// près, le téléphone lâché ; elle franchit la porte en moins de 4 s après le coup (calcul : 3,2 s, son et stupeur
+// compris). Assise, la stupeur ne la tourne pas vers le tireur : son cap reste celui de sa place jusqu'à son lever
+// (écart de la tâche : tournée, ses jambes entreraient dans le canapé).
+function casFuiteAssise(r) {
+  expect(r.place.nom).toBe('assis2')
+  const k = r.images.findIndex(i => i.etat === STATES.FLEE)
+  expect(k, 'en fuite').toBeGreaterThan(0)
+  const depart = r.images[k]
+  const course = new THREE.Vector3()
+  for (let j = k + 1; j <= k + 16; j++) {
+    const a = r.images[j - 1]
+    course.add(new THREE.Vector3(r.porte.x - a.x, 0, r.porte.z - a.z).normalize().multiplyScalar(2.5 * DT))
+  }
+  const leve = r.images[k + 16]
+  const pas = [leve.x - depart.x - course.x, leve.z - depart.z - course.z]
+  expect(leve.y, 'sur le parquet').toBeCloseTo(0, 6)
+  expect(Math.hypot(pas[0], pas[1] - 1.2), `levée devant le canapé : (${pas.map(v => v.toFixed(3)).join(' ; ')}), standUp [0 ; 1,2] à 2 cm près`).toBeLessThanOrEqual(0.02)
+  expect(leve.telephone, 'le téléphone lâché').toBe(false)
+  expect(r.echecs).toEqual([MESSAGE_PORTE])
+  expect(r.t, `l'échec à ${r.t?.toFixed(3)} s`).toBeLessThan(4)
+}
+function casStupeurAssise(r) {
+  const stupeur = r.images.filter(i => i.etat === STATES.REACT)
+  expect(stupeur.length, 'une stupeur').toBeGreaterThan(20)
+  expect(stupeur.filter(i => ecartDAngle(i.cap, r.place.cap) > 1e-9).slice(0, 3).map(i => `${fmt(i)}, cap ${i.cap.toFixed(3)}`),
+    `assise, le cap de sa place (${r.place.cap})`).toEqual([])
+}
+
+const BAR1 = [9.7, 0, -22.5], ASSIS2 = [-9.5, 0, -22.05]
+// La copie de panique.js de la révision précédente du plan : seule la seconde chance (apresTirManque) écarte les cibles
+const paniqueSurApresTirManque = () => moduleModifie('src/campaign/panique.js',
+  ['const ecarteSesCibles = m => fuiteParSorties(m) || !!m.apresTirManque', 'const ecarteSesCibles = m => !!m.apresTirManque'], { fuiteParSorties })
+
+describe('M6 : un tir manqué, le commanditaire fuit par la porte à travers la foule (tâche 3b.13)', () => {
+  it('depuis bar1 : à sa place jusqu\'à sa réaction et 0,5 s de stupeur, puis vers la porte à 2,5 m/s ; l\'échec en moins de 12 s', () => {
+    casFuiteDuBar(fuiteDansLaFete(M6, 'bar1', BAR1))
+  }, 60000)
+
+  it('assise en assis2 : levée devant le canapé au bout du fondu, le téléphone lâché ; la porte en moins de 4 s', () => {
+    const r = fuiteDansLaFete(M6, 'assis2', ASSIS2)
+    casStupeurAssise(r)
+    casFuiteAssise(r)
+  }, 60000)
+
+  it('témoin : la mission de 3b.12 (fuite latérale, aucune sortie) : jamais à la porte ; rouge', () => {
+    const r = fuiteDansLaFete(M6_3B12, 'bar1', BAR1)
+    expect(r.echecs.includes(MESSAGE_PORTE)).toBe(false)
+    expect(rouge(() => casFuiteDuBar(r))).toBe(true)
+  }, 60000)
+
+  it('témoin : les cibles écartées sur apresTirManque seul : la cible part dès l\'impact ; rouge sur « à sa place »', () => {
+    const r = fuiteDansLaFete(M6, 'bar1', BAR1, { panique: paniqueSurApresTirManque() })
+    const partie = r.images.find(i => i.t < r.son + 0.5 - 1e-9 && Math.hypot(i.x - r.place.x, i.z - r.place.z) > 0.3)
+    expect(partie, 'partie avant sa réaction').toBeTruthy()
+    expect(rouge(() => casFuiteDuBar(r))).toBe(true)
   }, 60000)
 })

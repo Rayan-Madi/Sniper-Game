@@ -389,6 +389,38 @@ describe('M6 : la fête sur les 24 places de la carte', () => {
     const defauts = apparitionsLibres(passe({ ...info.ancres, places }), obstacles)
     expect(defauts.length, 'invités debout dans la baie').toBeGreaterThan(0)
   })
+
+  // Le chemin droit vers la porte (tâche 3b.13) : de chacune des 14 places des non-danseurs (le point où il se lève pour
+  // un invité assis), le segment jusqu'à l'ancre porte est libre des obstacles élargis de 0,35 m (cheminsLibres), sans
+  // aucune exception, le passage dans la double porte compris : la fuite d'une cible vers la sortie (A8, fuirVers) va en
+  // ligne droite, sans détour, et le départ de 3b.14 aussi. Témoins : la porte du premier jet du plan (1,6 m, centrée en
+  // z = −22,6, ancre en (−15,6 ; −22,6)), qui coupe les chemins du canapé côté baie ; une table basse devant le canapé du
+  // fond, qui coupe ceux de ses trois invités.
+  const cheminsVersLaPorte = (ancres, obs) => cheminsLibres(Object.entries(ancres.places)
+    .filter(([nom]) => roleDePlace(nom) !== 'danse')
+    .map(([nom, p]) => ({ nom, de: [p.x + (p.debout?.[0] ?? 0), p.z + (p.debout?.[1] ?? 0)], vers: [ancres.sorties.porte.x, ancres.sorties.porte.z] })), obs)
+  const coupes = defauts => defauts.map(d => d.match(/« (\w+) »/)[1])
+
+  it('le chemin droit de chacune des 14 places des non-danseurs à la porte : libre, sans exception', () => {
+    expect(Object.keys(info.ancres.places).filter(nom => roleDePlace(nom) !== 'danse')).toHaveLength(14)
+    expect(info.ancres.sorties.porte).toEqual({ x: -15.6, z: -20.5 })
+    expect(cheminsVersLaPorte(info.ancres, obstacles)).toEqual([])
+  })
+
+  it('témoin : la porte du premier jet (1,6 m, centrée en z = −22,6) : les chemins du canapé côté baie coupés par le montant', () => {
+    // Le mur gauche (x de −15,15 à −14,85) et ce qui le borde côté salon remplacés par le mur du premier jet
+    const duMur = o => o.minX >= -15.2 && o.maxX <= -14.7
+    expect(obstacles.filter(duMur).length, 'le mur gauche de la carte').toBeGreaterThan(0)
+    const premierJet = [...obstacles.filter(o => !duMur(o)),
+      { minX: -15.15, maxX: -14.85, minZ: -25, maxZ: -23.4 }, { minX: -15.15, maxX: -14.85, minZ: -21.8, maxZ: -16 }]
+    const ancres = { ...info.ancres, sorties: { porte: { x: -15.6, z: -22.6 } } }
+    expect(coupes(cheminsVersLaPorte(ancres, premierJet))).toEqual(expect.arrayContaining(['assis4', 'assis5', 'assis6']))
+  })
+
+  it('témoin : une table basse devant le canapé du fond : les chemins de ses trois invités coupés', () => {
+    const table = { minX: -11, maxX: -8, minZ: -22.3, maxZ: -21.7 }
+    expect(coupes(cheminsVersLaPorte(info.ancres, [...obstacles, table]))).toEqual(expect.arrayContaining(['assis1', 'assis2', 'assis3']))
+  })
 })
 
 // Le poste de M6, chiffré : l'œil à 37,74 m du regard (34,2 m à l'horizontale, 38 annoncés : −0,7 %), une plongée de

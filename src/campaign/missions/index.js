@@ -82,8 +82,11 @@
 //                modeles : { modèle: nombre } des invités, dont la somme vaut ce compte ; leurres : 0 à 2 invités au
 //                modèle et à la teinte de la cible, pris dans modeles (le premier à côté d'elle, le second dans l'autre
 //                posture). Les danseurs dansent sans fin ; les autres restent à leur place, sans marcher
-//   allure       { cibles, gardes, imprevisibles } : le pas des PNJ (m/s), celui des cibles, que les civils suivent
-//                aussi, et celui des gardes ; imprevisibles : les cibles changent d'activité plus souvent (src/npc.js)
+//   allure       { cibles, gardes, imprevisibles, fuite? } : le pas des PNJ (m/s), celui des cibles, que les civils
+//                suivent aussi, et celui des gardes ; imprevisibles : les cibles changent d'activité plus souvent
+//                (src/npc.js) ; fuite, facultative (tâche 3b.13), un nombre positif : la vitesse de fuite des PNJ de la
+//                mission (m/s, NPC.vitesseFuite), vers une issue comme autour d'un impact ; sans elle, speed × 8 (M6 :
+//                2,5 m/s dans la foule)
 //   marqueurs    le marqueur rouge au-dessus des cibles : en M1 seulement, le tutoriel (tâche A7). Sans marqueur, les
 //                cibles ont l'ombre des civils (mountLevel) : une ombre que les civils n'ont pas les désignerait
 //   fiche        { ordre, entrees } : la fiche des cibles dans le HUD (#target-dossier, src/campaign/fiche.js ; tâche

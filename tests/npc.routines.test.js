@@ -502,6 +502,41 @@ describe('fuirVers([x, z], vitesseMS) : vers le point, à sa vitesse, en ligne d
   })
 })
 
+// allure.fuite (tâche 3b.13 du lot 3) : la vitesse de fuite des PNJ de la mission, en m/s (M6 : 2,5 m/s dans la foule,
+// au lieu de speed × 8 = 5,6 m/s à l'allure de 0,7). vitesseFuite la vaut dès la construction (null sans elle) ; elle
+// vaut pour la fuite vers un point (fuirVers sans vitesse : la sortie d'A8) comme pour la fuite qui s'éloigne du tir
+// (flee : les invités de la fête, fuite latérale), comme la visée qui mène un fuyard (vitessePnj, main.js) le lit déjà.
+// Témoin : allure.fuite ignorée (5,6 m/s, le constructeur d'avant).
+describe('allure.fuite : la vitesse de fuite de la mission', () => {
+  afterEach(() => clearMap())
+  const enUneSeconde = (allure, fuir) => {
+    const npc = pnj({ allure })
+    const p0 = npc.mesh.position.clone()
+    fuir(npc)
+    run(npc, 1)
+    return { v: +npc.mesh.position.distanceTo(p0).toFixed(3), vitesseFuite: npc.vitesseFuite }
+  }
+  const versLaPorte = npc => npc.fuirVers([20, 0])
+  const loinDuTir = npc => npc.flee(new THREE.Vector3(-5, 0, 0))
+
+  it.each([['vers un point (fuirVers)', versLaPorte], ['loin du tir (flee)', loinDuTir]])(
+    '%s : 2,5 m/s avec fuite: 2.5 ; 5,6 m/s (0,7 × 8) sans elle', (_, fuir) => {
+      const avec = enUneSeconde({ cibles: 0.7, gardes: 0.5, fuite: 2.5 }, fuir)
+      const sans = enUneSeconde({ cibles: 0.7, gardes: 0.5 }, fuir)
+      expect(Math.abs(avec.v - 2.5), `avec allure.fuite : ${avec.v} m en 1 s`).toBeLessThanOrEqual(0.05)
+      expect(avec.vitesseFuite).toBe(2.5)
+      expect(Math.abs(sans.v - 5.6), `sans allure.fuite : ${sans.v} m en 1 s`).toBeLessThanOrEqual(0.05)
+      expect(sans.vitesseFuite).toBe(null)
+    })
+
+  it('vitesseFuite vaut allure.fuite dès la construction ; fuirVers(point, v) la remplace par v', () => {
+    const npc = pnj({ allure: { cibles: 0.7, gardes: 0.5, fuite: 2.5 } })
+    expect(npc.vitesseFuite).toBe(2.5)
+    npc.fuirVers([20, 0], 4.8)
+    expect(npc.vitesseFuite).toBe(4.8)
+  })
+})
+
 describe('react(pos, { dureeS, puis }) : la réaction à suite', () => {
   const P = new THREE.Vector3(0, 0, 5), Q = new THREE.Vector3(5, 0, 0)
   // Les images jusqu'à secondes, avant(t) au début de chacune ; → les instants des appels de puis, et à 1 s l'état et le

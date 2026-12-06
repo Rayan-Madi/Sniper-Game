@@ -221,7 +221,9 @@ function defautsDeForme(m) {
       c0.place === undefined, 'casting.fete')
   }
   const a = m.allure || {}
-  exige(fini(a.cibles) && fini(a.gardes) && typeof a.imprevisibles === 'boolean', 'allure')
+  // fuite, facultative (tâche 3b.13) : la vitesse de fuite de la mission, un nombre positif (m/s)
+  exige(fini(a.cibles) && fini(a.gardes) && typeof a.imprevisibles === 'boolean' &&
+    (a.fuite === undefined || (fini(a.fuite) && a.fuite > 0)), 'allure')
   exige(typeof m.marqueurs === 'boolean', 'marqueurs')
   // Fiche du HUD (tâche A7) : un ordre de tir ou non, une entrée par cible ; le détail est dans tests/campaign/fiche.test.js.
   // Tâche 3b.10 : commun, facultatif, le texte d'une ligne commune aux cibles, sous leurs entrées (M2 : les frères)
@@ -292,6 +294,17 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
     expect(defautsDeForme({ ...MISSIONS[2], zoom: { depart: 0.5, min: 0.5, max: 6 } })).toEqual(['zoom'])
     expect(defautsDeForme({ ...MISSIONS[5], casting: { ...MISSIONS[5].casting, cibles: [{ ...MISSIONS[5].casting.cibles[0], routine: 'danse' }] } }))
       .toEqual(['casting.cibles'])
+  })
+
+  // allure.fuite (tâche 3b.13) : facultative ; la vitesse de fuite des PNJ de la mission (m/s), un nombre positif et fini
+  // (M6 : 2,5 m/s dans la foule) ; sans elle, speed × 8 (src/npc.js). Chaque valeur hors de sa forme est relevée, seule.
+  it.each([['négative', -1], ['nulle', 0], ['en chaîne', '2.5'], ['infinie', Infinity], ['nulle par null', null]])(
+    'témoin de l\'allure : une fuite %s : relevée', (_, fuite) => {
+      expect(defautsDeForme({ ...MISSIONS[0], allure: { ...MISSIONS[0].allure, fuite } })).toEqual(['allure'])
+    })
+  it('allure.fuite facultative : sans elle (M1) ou à 2,5 m/s, la mission est acceptée', () => {
+    expect(MISSIONS[0].allure.fuite).toBeUndefined()
+    expect(defautsDeForme({ ...MISSIONS[0], allure: { ...MISSIONS[0].allure, fuite: 2.5 } })).toEqual([])
   })
 
   // Témoins des routines (tâche 3b.6) : chaque routine hors de sa forme est relevée, seule, sous son champ. Markov (M1)
@@ -855,9 +868,15 @@ describe('valeurs du sous-lot 3b', () => {
     expect([m.zero, m.marqueurs]).toEqual([38, false])
     expect(cartes[5].fond?.getHex(), 'le ciel de la carte de M6').toBe(0x0a0a14)
     expect(cartes[5].info.acoustics, 'le tireur est dans l\'atelier vitré').toBe('interieur')
-    // ni sortie (la porte, ancre de la carte, est citée en 3b.13), ni fenêtre, ni radio : fin immédiate
-    expect([m.sorties, m.abris, m.fenetres, m.radio, m.reaction, m.perteDeVueS, m.fin])
-      .toEqual([[], [], [], [], null, null, { calmeS: 0 }])
+    // la porte, sortie de la mission (tâche 3b.13), son message, la stupeur de 0,5 s ; ni fenêtre ni radio (3b.14) : fin
+    // immédiate
+    expect([m.sorties, m.abris, m.fenetres, m.radio, m.perteDeVueS, m.fin]).toEqual([['porte'], [], [], [], null, { calmeS: 0 }])
+    expect(m.reaction).toEqual({ stupeurS: 0.5, rayonChuteM: 15 })
+    expect(m.fuiteMessages).toEqual({ porte: 'Le commanditaire a quitté la fête.' })
+    expect(m.apresTirManque, 'aucune seconde chance : la cible fuit par la porte').toBeUndefined()
+    // la fuite à 2,5 m/s dans la foule (question 4 du plan) ; la foule fuit vers les côtés (fuite latérale des civils)
+    expect(m.allure).toEqual({ cibles: 0.7, gardes: 0.5, imprevisibles: true, fuite: 2.5 })
+    expect(m.fuite).toBe('laterale')
   })
 
   // La fête à rôles fixes (tâche 3b.12) : le commanditaire (son visage et son polo sombre d'A6), au téléphone, sans place

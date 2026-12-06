@@ -34,9 +34,10 @@ function casQuiMarche({ creerFuite }) {
 }
 
 describe('fuiteParSorties : une mission à sorties ou abris', () => {
-  // Les sous-lots y basculent leurs missions une à une : M2 depuis la tâche 3b.10 (la ruelle)
-  it('M2 a la ruelle ; les autres missions n\'en ont pas encore : le cône décide', () => {
-    for (const m of MISSIONS) expect(fuiteParSorties(m), `M${m.numero}`).toBe(m.numero === 2)
+  // Les sous-lots y basculent leurs missions une à une : M2 depuis la tâche 3b.10 (la ruelle), M6 depuis la tâche 3b.13
+  // (la porte)
+  it('M2 a la ruelle, M6 la porte ; les autres missions n\'en ont pas encore : le cône décide', () => {
+    for (const m of MISSIONS) expect(fuiteParSorties(m), `M${m.numero}`).toBe(m.numero === 2 || m.numero === 6)
   })
   it('une sortie ou un abri suffit', () => {
     expect(fuiteParSorties(mission({ sorties: ['ruelle'] }))).toBe(true)

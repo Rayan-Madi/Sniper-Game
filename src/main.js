@@ -1986,6 +1986,8 @@ if (import.meta.env.DEV) {
   // zone : 'torse' (défaut), 'tete' ou 'membre' : vise le milieu de la première zone touchée de cette partie (pour la
   // tête, le crâne), sur la pose du moment (NPC.hitZones, src/shot/hitzones.js) ; le milieu de sa boîte grossière s'il
   // n'en a pas.
+  // __aimAt([x, y, z]) vise ce point de la carte (tâche 3b.13 du lot 3 : le tir au parquet à 2 m du commanditaire,
+  // scénario m6-porte) ; avance et zone n'y comptent pas.
   const vitessePnj = npc => {
     if (npc.state === STATES.FLEE) {
       const v = npc.vitesseFuite ?? npc.speed * 8
@@ -1997,6 +1999,7 @@ if (import.meta.env.DEV) {
   }
   const role = npc => npc.isTarget ? 'cible' : npc.isCivilian ? 'civil' : 'garde'
   window.__aimAt = (what, n = 0, avance = 0, zone = 'torse') => {
+    if (Array.isArray(what)) { ({ yaw, pitch } = aimAngles(camera.position.toArray(), what)); return what }
     const npc = what === 'cadenas' ? null : npcs.filter(x => x.alive && role(x) === what)[n]
     const z = npc && npc.hitZones().find(x => x.part === zone)
     const p = what === 'cadenas' ? moralLockBox && moralLockBox.getCenter(new THREE.Vector3())

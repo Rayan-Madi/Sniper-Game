@@ -52,7 +52,10 @@ export default {
       leurres: 2,
     },
   },
-  allure: { cibles: 0.7, gardes: 0.5, imprevisibles: true },
+  // fuite : 2,5 m/s dans la foule (tâche 3b.13, question 4 du plan ; décision 15 de la spec), pour le commanditaire
+  // comme pour ses invités, au lieu de speed × 8 = 5,6 m/s : de 2,6 à 3,5 s d'un canapé à la porte, stupeur comprise,
+  // 11,5 s du bar. À juger en jouant
+  allure: { cibles: 0.7, gardes: 0.5, imprevisibles: true, fuite: 2.5 },
   marqueurs: false,
   // Ce que sait Anton (briefing : DANSE : NON, TÉLÉPHONE : OUI, VISAGE : ????) : ni nom ni photo. « Assis », que disait
   // la fiche d'avant la tâche A7, n'est pas au briefing (rapport M6 du lot 3) ; depuis la fête à rôles fixes (tâche
@@ -63,12 +66,15 @@ export default {
     entrees: [{ cibleId: 0, nom: '???', role: 'COMMANDITAIRE', signe: 'NE DANSE PAS · TÉLÉPHONE À\u00a0L\'OREILLE · VISAGE INCONNU', portrait: null }],
   },
 
-  // Dans le salon, on court vers le côté le plus proche (les invités comme le commanditaire) ; la porte d'entrée (ancre
-  // porte de la carte) devient la sortie de la mission en 3b.13
+  // Autour d'un impact, les invités courent vers le côté le plus proche (fuite latérale) ; le commanditaire, lui, n'en
+  // fuit pas sur-le-champ (ciblesExclues, src/campaign/panique.js) : au son du départ (d / 343 s), il se fige 0,5 s,
+  // puis il fuit en ligne droite vers la porte d'entrée (ancre porte de la carte : la sortie de la mission depuis la
+  // tâche 3b.13), à travers la foule, et l'atteindre fait échouer la mission
   fuite: 'laterale',
-  sorties: [],
+  sorties: ['porte'],
   abris: [],
-  reaction: null,
+  fuiteMessages: { porte: 'Le commanditaire a quitté la fête.' },
+  reaction: { stupeurS: 0.5, rayonChuteM: 15 },
   perteDeVueS: null,
   fenetres: [],
   radio: [],
