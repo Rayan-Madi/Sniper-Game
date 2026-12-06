@@ -7,7 +7,9 @@ import { MAIN_SRC as SRC, analyse, callsInNode } from './mainSource.js'
 //   (comme ?memtest=1). Sinon, une adresse ?sonde=1 démonterait le menu du jeu livré.
 // - Elle arrête la boucle du jeu (setCampaignPaused(true)) : sinon la caméra du menu, qui dérive à chaque image,
 //   bougerait après la mesure et l'image capturée ne serait plus celle qui a été mesurée.
-// - Elle attend les modèles (charactersLoading) avant de poser les personnages : sans eux, aucun modèle à poser.
+// - Elle attend les modèles avant de poser les personnages : sans eux, aucun modèle à poser. Depuis la tâche D2 du lot 5
+//   (chargement à la demande), elle demande et attend les sept (chargerModeles(TOUS_LES_MODELES)) : le jeu n'en charge
+//   plus aucun au chargement du module (charactersLoading n'existe plus).
 //
 // Témoin : avant la tâche S0 (commit 267ca90), la route n'existe pas (garde rouge : « route ?sonde=1 »). Plus bas,
 // chaque défaut est reproduit sur le source et doit faire rougir la garde.
@@ -39,7 +41,7 @@ function faults(source) {
     const appels = callsInNode(a, r.consequent)
     const pause = appels.find(c => c.callee === 'setCampaignPaused')
     if (!pause || !/^setCampaignPaused\(\s*true\s*\)$/.test(source.slice(pause.start, pause.end))) out.push('boucle du jeu arrêtée (setCampaignPaused(true))')
-    if (!/await\s+charactersLoading\b/.test(source.slice(r.consequent.start, r.consequent.end))) out.push('modèles attendus (await charactersLoading)')
+    if (!/await\s+chargerModeles\(\s*TOUS_LES_MODELES\s*\)/.test(source.slice(r.consequent.start, r.consequent.end))) out.push('modèles attendus (await chargerModeles(TOUS_LES_MODELES))')
   }
   return out
 }
@@ -74,8 +76,8 @@ describe('témoins de la garde', () => {
 
   it('sans l\'attente des modèles, la garde rougit', () => {
     const route = bloc()
-    const sans = SRC.replace(route, route.replace(/await\s+charactersLoading\b/, 'charactersLoading'))
+    const sans = SRC.replace(route, route.replace(/await\s+chargerModeles\(\s*TOUS_LES_MODELES\s*\)/, 'chargerModeles(TOUS_LES_MODELES)'))
     expect(sans).not.toBe(SRC)
-    expect(faults(sans)).toEqual(['modèles attendus (await charactersLoading)'])
+    expect(faults(sans)).toEqual(['modèles attendus (await chargerModeles(TOUS_LES_MODELES))'])
   })
 })

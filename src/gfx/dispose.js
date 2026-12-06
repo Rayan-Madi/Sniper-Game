@@ -56,6 +56,8 @@ export function isShared(resource) {
 // Géométries et textures distinctes marquées partagées dans des arbres (modèles GLB du cache) : ce que le renderer garde
 // pour la session une fois qu'ils ont été dessinés. Relevé par la route ?memtest=1 pour le critère « partie complète »
 // (spec du lot 1, §6 reformulé le 9 octobre 2026, §8). Ce qui n'est pas marqué repart avec l'instance qui le possède.
+// octets : ceux des tableaux distincts de ces géométries (attributs, tampons entrelacés, index), ce que le renderer
+// envoie à la carte ; champ octetsModeles du memtest (spec du lot 5 §5, plan du lot 5, tâche G3).
 export function sharedResources(roots) {
   const geometries = new Set(), textures = new Set()
   for (const root of roots) {
@@ -64,7 +66,13 @@ export function sharedResources(roots) {
       for (const m of materialsOf(o)) for (const t of texturesOf(m)) if (isShared(t)) textures.add(t)
     })
   }
-  return { geometries: geometries.size, textures: textures.size }
+  const tableaux = new Set()
+  for (const g of geometries) {
+    const attributs = [...Object.values(g.attributes), ...Object.values(g.morphAttributes).flat(), g.index].filter(Boolean)
+    for (const a of attributs) tableaux.add(a.isInterleavedBufferAttribute ? a.data.array : a.array)
+  }
+  const octets = [...tableaux].reduce((s, t) => s + t.byteLength, 0)
+  return { geometries: geometries.size, textures: textures.size, octets }
 }
 
 // Ressources déjà libérées : une ressource commune à deux objets (lampadaire cloné, matériau réutilisé) ou un

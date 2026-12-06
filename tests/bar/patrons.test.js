@@ -25,17 +25,20 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async importOriginal => {
   const { fakeCharacter } = await import('../gfx/fakeGltf.js')
   const { readFileSync: lire } = await import('node:fs')
   const { resolve: chemin } = await import('node:path')
-  const parse = nom => {
+  const parse = (nom, decodeur) => {
     if (!gltf.buffers.has(nom)) gltf.buffers.set(nom, lire(chemin(__dirname, '../../public/models', nom + '.glb')))
     const buf = gltf.buffers.get(nom)
-    return new Promise((ok, ko) => new orig.GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', ok, ko))
+    const loader = new orig.GLTFLoader()
+    if (decodeur) loader.setMeshoptDecoder(decodeur)   // les modèles du dépôt sont compressés (lot 5, EXT_meshopt_compression)
+    return new Promise((ok, ko) => loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', ok, ko))
   }
   return {
     GLTFLoader: class {
       async loadAsync(url) {
         if ([...gltf.echec].some(k => url.includes(k))) throw new Error(`échec simulé : ${url}`)
-        const reel = gltf.reels.find(k => url.endsWith(`/${k}.glb`))
-        const g = reel ? await parse(reel) : fakeCharacter()
+        // les clips communs (lot 5) toujours lus dans leur fichier, avec le décodeur que src/gfx/gltf.js pose sur le chargeur
+        const reel = url.endsWith('/animations/clips_mixamo.glb') ? 'animations/clips_mixamo' : gltf.reels.find(k => url.endsWith(`/${k}.glb`))
+        const g = reel ? await parse(reel, this.meshoptDecoder) : fakeCharacter()
         gltf.charges.push({ url, ...g })
         return g
       }
@@ -48,12 +51,19 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async importOriginal => {
 // branche (qui n'a que `match`, et à qui l'on passe aussi `model` : le test tient encore une fois main fusionnée). Ses
 // tirages ne sont pas ceux de main (main ne tire pas le modèle imposé) : les tailles de main sont couvertes à part, aux
 // deux bouts de heightVar (« portés par leur siège quelle que soit leur taille »).
-const casting3 = vi.hoisted(() => ({ lot3: false }))
+// origine : le characters.js d'origine du moment. vi.resetModules() ne remet pas à neuf un module simulé (vitest 5 saute
+// les modules « mock: »), et le characters.js du lot 5 garde ses modèles pour la session (chargerModeles ne redemande
+// jamais un fichier chargé) : le module simulé délègue donc chacune de ses fonctions à origine, que charger() relit à
+// neuf (vi.importActual) après chaque vi.resetModules().
+const casting3 = vi.hoisted(() => ({ lot3: false, origine: null }))
 vi.mock('../../src/characters.js', async importOriginal => {
-  const orig = await importOriginal()
+  casting3.origine = await importOriginal()
+  const delegues = {}
+  for (const [k, v] of Object.entries(casting3.origine)) delegues[k] = typeof v === 'function' ? (...a) => casting3.origine[k](...a) : v
   return {
-    ...orig,
+    ...delegues,
     spawnCharacter(type, opts = {}) {
+      const orig = casting3.origine
       if (!casting3.lot3) return orig.spawnCharacter(type, opts)
       const fichier = opts.model === undefined ? null : String(opts.model).split('/').pop().replace(/\.glb$/i, '')
       return orig.spawnCharacter(type, fichier ? { match: `/${fichier}.glb`, model: opts.model } : {})
@@ -85,6 +95,7 @@ async function charger({ echec = [], reels = REELS } = {}) {
   gltf.charges = []
   vi.stubGlobal('self', globalThis)   // GLTFLoader lit URL sur self, que Node n'a pas
   const muets = ['log', 'warn', 'error'].map(k => vi.spyOn(console, k).mockImplementation(() => {}))
+  casting3.origine = await vi.importActual('../../src/characters.js')   // à neuf : voir casting3
   const characters = await import('../../src/characters.js')
   await characters.preloadCharacters()
   muets.forEach(s => s.mockRestore())

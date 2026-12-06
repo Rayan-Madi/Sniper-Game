@@ -410,7 +410,7 @@ Retouches après le second tour (2 novembre 2026) : fumée refaite sur un build 
 
 **Profil obligatoire, vérifié sur le vrai Electron 42.5.0** (relecture de E1, même jour) : `electron . --fumee` sans `--profil` sort en 1 au bout de 1,8 s, avec « profil jetable manquant ». Avec `--profil=profil-relatif`, il sort en 1 avec « profil jetable refusé par Electron : profil-relatif (Path must be absolute) ». Dans les deux cas : aucun dossier `sniper-fumee-*` dans `%TEMP%`, aucun dossier `sniper-game` dans `%APPDATA%`, rien dans le dossier de travail, aucun processus Electron restant. La fumée complète, refaite ensuite, reste verte (4,1 s, mêmes chiffres que ci-dessus). Depuis la relecture finale, `electron/main.js` lit le dossier avant de le confier à Electron : un chemin qui n'existe pas sort sur « profil jetable introuvable » (c'est le cas d'un `profil-relatif` absent du dossier de travail), un dossier non vide sur « profil jetable non vide ». Ces deux refus ne sont vérifiés qu'au faux module : sur la machine partagée, le vrai Electron ne se lance que par `node scripts/fumee.mjs`, qui crée toujours un dossier vide.
 
-La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2.
+La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2 (section « Lot 5 : paquet Electron (tâche E2) », plus bas).
 
 ## Cinématiques v2 : coût de rendu (`scripts/cine-perf.mjs`, `2026-10-28-cine-*.json`)
 
@@ -746,6 +746,155 @@ Mesure de la limite relevée à la relecture de A7 : `#target-dossier` (`index.h
 - **En 16:9, « aucune » ne vaut que dans la série** (de 400 à 1 600 px de haut). Par le calcul : à 176 px de large, le bord droit de la fiche est à 200 px du bord gauche (24 + 176), et elle couvre la hauteur du centre de l'écran ; le bord de la lentille est à W / 2 - 0,3876 × H, soit 0,501 × H en 16:9. À 711 × 400, il reste 0,46 px de marge ; sous 400 px de haut (709 × 399 : -0,15 px), la fiche toucherait aussi en 16:9.
 - **Lignes coupées** : à 176 px de large (fenêtres de moins de 1 100 px) et jusqu'à 200 px environ, des lignes passent sur deux, dans tous les formats : les signes de M4 (« TAILLEUR BLEU NUIT », « CHEMISE BLANCHE ») jusqu'à 1 248 px de large, les noms des frères de M2 (« LUC SANCTECHAIR », « MARC SANCTECHAIR ») jusqu'à 1 216 px, « CHEVEUX PLAQUÉS » de M3 jusqu'à 1 120 px. Dès 1 280 px de large (205 px de fiche), aucune.
 - Non bloquant (les fenêtres de jeu courantes, 1 280 × 720 et au-delà, n'ont ni contact ni ligne coupée) ; reste connu de `docs/superpowers/REPRISE.md`.
+
+## Lot 5 : paquet Electron (tâche E2)
+
+Le jeu n'avait jamais été empaqueté (spec du lot 5, §0.4). Réglages de `package.json`, gardés par `tests/paquet.test.js` :
+
+- **`three` en `devDependencies`** : Vite l'embarque dans `dist/` ; en `dependencies`, electron-builder le copiait en plus dans `app.asar` (`node_modules/three`). Seule dépendance de production permise : `ws` (relais du lot 6, tâche R2), permise sans être exigée. Comptent comme dépendances de production `dependencies` et `optionalDependencies` (electron-builder copie les deux), `peerDependencies` (npm les installe pour la racine) et `bundleDependencies`. `package-lock.json` suit (`three` marqué `dev`), mis à jour par `npm install --package-lock-only --offline` (aucun accès réseau) ;
+- **`build.files`** : chaque motif nomme son dossier de tête (`dist/`, `electron/`, demain `server/` au lot 6), jamais `node_modules` ni `modeles` (sources des GLB de la tâche G1), jamais un joker de tête ni la racine (`.`, `..`), en `/` comme en `\` ; même règle pour `extraResources` et `extraFiles` (copiés à côté d'`app.asar` ou de `Sniper.exe`, hors de `build.files`) et pour `files`, `extraResources` et `extraFiles` repris sous `build.win`, aucun n'étant utilisé aujourd'hui ; `asar` actif, `asarUnpack` vide, sous `build` comme sous `build.win` ;
+- **`build.win.target`** : `nsis` et `zip` (décision 5 de la spec, T5 de `decisions-rayan.md` : l'installeur pour jouer, le dossier portable zippé pour tester et prêter), sans signature (payante) : `Sniper.exe` et l'installeur sont « NotSigned » (`Get-AuthenticodeSignature`), SmartScreen avertira au premier lancement ;
+- **`build.electronDist`** : `node_modules/electron/dist`. L'Electron du paquet est celui de `node_modules` (42.5.0, celui de la fumée E1, contrôlé à son installation par les sommes du paquet npm `electron`). Sans ce réglage, electron-builder 26.15.3 passe par `@electron/get`, qui retélécharge `SHASUMS256.txt` à chaque construction pour contrôler le zip d'Electron, même quand ce zip est déjà dans son cache : un téléchargement hors de la liste acceptée par Rayan le 28 octobre. Prérequis : le binaire installé (`node node_modules/electron/install.js`, comme pour la fumée) ; sinon electron-builder s'arrête sur « The specified electronDist does not exist ». Effet de bord : electron-builder ne retire `resources/default_app.asar` (111 073 o) et le fichier `version` (6 o) que du zip qu'il dépaquette lui-même ; ils restent ici, sans effet sur le jeu (Electron charge `resources/app.asar` avant `default_app.asar`).
+
+**7-Zip** : electron-builder 26.15.3 télécharge son propre 7-Zip (`7zip-win-x64.tar.gz`, version `7zip@1.0.0` de `electron-userland/electron-builder-binaries`) pour décompresser NSIS et construire le zip et l'archive de l'installeur ; ce téléchargement n'est pas dans la liste acceptée par Rayan. La variable `ELECTRON_BUILDER_7ZIP_PATH`, lue par electron-builder, désigne à la place le 7-Zip 24.09 déjà installé avec Chocolatey sur son PC (`C:\ProgramData\chocolatey\tools\7z.exe`). Elle se pose dans la commande, pas dans `package.json` (chemin propre à ce PC). **Sans elle, `npm run dist` est refusé** : `scripts/garde-7zip.mjs`, première étape de `dist` et d'`electron:build` (avant `vite build`, rien n'est construit pour rien), sort en erreur (code 1) quand la variable n'est pas posée ou ne contient que des espaces (electron-builder la tient alors pour absente et téléchargerait), et renvoie ici ; `tests/paquet.test.js` lance ces gardes pour chaque commande npm qui lance electron-builder. Seul un `npx electron-builder` tapé à la main y échappe. Un chemin faux arrête electron-builder (« ELECTRON_BUILDER_7ZIP_PATH path does not exist »), sans repli sur le téléchargement.
+
+Commandes exactes sur la machine partagée (construction par le verrou des tests, fumée par le verrou Chrome) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> paquet" -- env ELECTRON_BUILDER_7ZIP_PATH='C:\ProgramData\chocolatey\tools\7z.exe' npm run dist
+node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> fumée" -- node scripts/fumee.mjs --exe=release/win-unpacked/Sniper.exe
+```
+
+`@electron/asar` 3.4.1 vient avec electron-builder : rien à installer. Ne jamais lancer `asar extract-file` à la racine du dépôt : il écrit le fichier extrait dans le dossier courant (le 2 novembre 2026, le `package.json` du paquet, 79 o, a ainsi remplacé celui du dépôt ; remis aussitôt, paquet reconstruit). L'installeur construit n'est **jamais lancé** sur le PC de Rayan (il installerait le jeu) : seul `release/win-unpacked/Sniper.exe` l'est, en fumée cachée.
+
+### Résultat du 2 novembre 2026
+
+Electron 42.5.0, electron-builder 26.15.3, build de `6caa4c8` plus cette tâche ; `npm run dist` en 2 min environ.
+
+| Critère 13 de la spec | Mesure |
+|---|---|
+| Téléchargements | `nsis-3.0.4.1.7z` (1 287 512 o) et `nsis-resources-3.4.1.7z` (730 800 o), une fois, rangés dans `%LOCALAPPDATA%\electron-builder\Cache` ; ni winCodeSign (electron-builder 26 modifie lui-même les ressources de l'exécutable et ne signe rien sans certificat, malgré ses lignes « signing with signtool.exe »), ni Electron, ni 7-Zip. La seconde construction n'a rien téléchargé |
+| Liens symboliques | aucun refus : winCodeSign, la seule archive qui en contient, n'a pas été téléchargé ; `signAndEditExecutable` laissé par défaut |
+| `app.asar` | 27 199 490 o, 41 entrées : `dist/` (38), `electron/main.js`, `package.json` (79 o : nom, version, `main`) ; aucun `node_modules`, ni `three`, ni `modeles` |
+| dont modèles | 24 865 329 o (`dist/models`, les 7 GLB d'avant le lot 5) : le plafond de 12 Mo (spec §5) se joue à Z1, après G1 à G3 |
+| `release/win-unpacked` | 398 612 596 o, dont `Sniper.exe` 232 351 744 o |
+| Installeur `Sniper Setup 1.0.0.exe` | 115 682 503 o (NSIS en un clic, par utilisateur) ; jamais lancé |
+| Dossier zippé `Sniper-1.0.0-win.zip` | 159 838 404 o, 78 entrées (76 fichiers, 2 dossiers), 398 505 076 o décompressés : `win-unpacked` sans `resources/elevate.exe` (107 520 o, absent du zip, ajouté à `win-unpacked` par la cible NSIS une fois le zip fait) ; posés à la racine de l'archive : l'extraire dans un dossier |
+
+Fumée sur le jeu empaqueté, verte : « build vérifié : release/win-unpacked/resources/app.asar du 02/11/2026 20:02:23 ; commit 6caa4c8, 3 lignes dans git status --porcelain » (les trois fichiers de cette tâche, pas encore commités). Mêmes chiffres que sur `dist/` en E1 : origine `file://` (l'asar ne la change pas), 0 échec, 0 requête bloquée, 7 modèles chargés et 0 en échec, 4 images sur 4 décodées, HUD `Niveau 3 : Port  ·  3/6`, sauvegarde relue après rechargement ; scénario en 3,6 s (4 s avec le lancement). Fumée sur `dist/` refaite ensuite, sur un `npx vite build` frais : verte, mêmes chiffres, scénario en 3,7 s. Après chacune : aucun processus `Sniper.exe` ni Electron, aucun profil `sniper-fumee-*` dans `%TEMP%`, aucun dossier `Sniper` ni `sniper-game` dans `%APPDATA%`.
+
+Garde : `tests/paquet.test.js`, 5 tests, 3 rouges sur le `package.json` d'avant (`three` en `dependencies`, cible `nsis` seule, `electronDist` absent), les 2 autres vus rouges par mutation ; 11 mutations, toutes rouges ; la forme attendue du lot 6 (`ws` en `dependencies`, `server/*.cjs` dans `build.files`) reste verte.
+
+**Revérifié le 24 novembre 2026** (reprise de E2 sur `c5e112a`, paquet non reconstruit) : témoins refaits par mutation de `package.json`, octets et date restaurés à l'identique ; le `package.json` de `6caa4c8` rend les mêmes 3 rouges sur 5 ; chacune des 11 mutations rend rouge le seul test qu'elle vise ; la forme du lot 6 reste verte. `asar list` : 41 entrées, aucun `node_modules`, ni `three`, ni `modeles` ; `electron/main.js` du paquet identique à celui du dépôt ; tailles inchangées. Suite complète verte (80 fichiers, 1 401 tests), `npx vite build` sans erreur, fumée verte sur `win-unpacked` (« commit c5e112a, 0 ligne dans git status --porcelain », scénario en 4,0 s) puis sur `dist/` (4,9 s). Installeur jamais lancé : ni `%LOCALAPPDATA%\Programs\Sniper`, ni raccourci `Sniper.lnk` (menu Démarrer, bureau), ni clé de désinstallation « Sniper » (HKCU, HKLM). Cache d'electron-builder : toujours les deux seules archives NSIS.
+
+**Retouches de la relecture, 24 novembre 2026** (sur `dbeefaa`), deux remarques mineures :
+
+- *`npm run dist` lancé seul téléchargeait le 7-Zip d'electron-builder* (`app-builder-lib/out/toolsets/7zip.js` : sans `ELECTRON_BUILDER_7ZIP_PATH`, `downloadBuilderToolset` ; `builder-util/out/envUtil.js` : une valeur vide ou faite d'espaces vaut absence). Garde `scripts/garde-7zip.mjs` en tête de `dist` et d'`electron:build` (paragraphe « 7-Zip » plus haut). Témoin rouge : sur le `package.json` de `dbeefaa`, les 3 nouveaux tests de la garde sont rouges (« expected [ 'electron:build', 'dist' ] to deeply equal [] »). Vérification réelle, par le verrou des tests : `env -u ELECTRON_BUILDER_7ZIP_PATH ELECTRON_BUILDER_BINARIES_MIRROR=http://127.0.0.1:9/ npm run dist` (le miroir injoignable aurait fait échouer tout téléchargement si la garde avait laissé passer) est refusé, code 1, message de la garde, `dist/index.html` et `app.asar` restés à leur date ; puis paquet reconstruit avec la variable (garde passée, « resolved ELECTRON_BUILDER_7ZIP_PATH from environment variable ») : cache d'electron-builder identique (371 fichiers, mêmes sommes SHA-256 avant et après), mêmes tailles qu'au 2 novembre (`app.asar` 27 199 490 o, 41 entrées sans `node_modules`, `three` ni `modeles` ; installeur 115 682 503 o, jamais lancé ; zip 159 838 404 o ; `win-unpacked` 398 612 596 o) ;
+- *la garde du paquet ne lisait que `dependencies` et `build.files`* : la mutation de la relecture (`three` en `optionalDependencies`, `extraResources: ['modeles/**/*']`) laissait les 5 tests d'avant verts, alors que electron-builder copie les `optionalDependencies` dans `app.asar` (`node-module-collector`, `isProdDependency`) et `extraResources` à côté. Comptent désormais `optionalDependencies`, `peerDependencies` et `bundleDependencies` ; `extraResources`, `extraFiles` et `build.win` (`files`, `extraResources`, `extraFiles`, `asar`, `asarUnpack`) suivent la règle de `build.files`, qui refuse aussi la racine (`.`, `..`) et lit `\` comme `/`. La mutation de la relecture rend maintenant 2 rouges.
+
+`tests/paquet.test.js` : 9 tests. Témoins par mutation de `package.json` et de la garde, fichiers remis à l'octet (SHA-256) : 20 mutations, chacune rouge sur les seuls tests qu'elle vise (`three` en `optionalDependencies`, en `peerDependencies`, en `bundleDependencies` ; `extraResources` `modeles/**/*` ; `extraFiles` depuis `node_modules/three` ; `build.win.files` `node_modules/three/**/*` ; `build.win.extraResources` depuis `.` ; `build.win.extraFiles` `**/*.glb` ; `build.win.asarUnpack` ; `build.win.asar: false` ; `modeles\sources\**` et `.` dans `build.files` ; `dist` sans garde ; `electron:build` sans garde ; garde après `vite build` ; garde sans `trim` ; garde qui sort en 0 ; garde qui refuse toujours ; garde sans renvoi au README ; et la mutation double de la relecture) ; la forme du lot 6 (`ws` en `dependencies`, `server/*.cjs` dans `build.files`) reste verte. Suite complète verte (80 fichiers, 1 405 tests), `npx vite build` sans erreur, fumée verte sur `win-unpacked` (« app.asar du 24/11/2026 13:27:41 ; commit dbeefaa, 5 lignes dans git status --porcelain », les fichiers de ces retouches pas encore commités ; 0 échec, 0 requête bloquée, 7 modèles, 4 images, sauvegarde relue, scénario en 4,0 s) puis sur `dist/` (4,6 s). Ni profil `sniper-fumee-*` laissé, ni trace d'installation.
+
+Remarques :
+
+- l'installeur n'est vérifié que par sa construction : NSIS empaquette le `win-unpacked` que vérifie la fumée ;
+- ressources de `Sniper.exe` : `ProductName` et `FileDescription` « Sniper », version 1.0.0, mais `CompanyName` « GitHub, Inc. » (celui d'Electron) : `package.json` n'a pas de champ `author` (electron-builder le signale, comme l'absence de `description`). Hors de cette tâche, à régler avant une version publiée ;
+- **reste** : le plein écran du jeu empaqueté, à essayer à la main par Rayan (REPRISE.md, « Plein écran jamais essayé sous Electron ») ; pas fait ici, jamais de fenêtre visible pendant les chantiers.
+
+## Lot 5 : poids du livrable (tâche E0, `scripts/poids.mjs`, `2026-10-28-poids-avant.json`)
+
+`scripts/poids.mjs` (créé par la tâche C0 des cinématiques v2, étendu par la tâche E0 du lot 5 : spec du lot 5, §3.1 et §5) mesure le livrable sur un build de Vite fait **en mémoire** (configuration du projet, `write: false`, moins d'une seconde) : rien n'est écrit, aucun `npx vite build` préalable, un `dist/` périmé ne compte plus. Toujours un build de production, même lancé sous vitest (qui pose `NODE_ENV=test`, d'où sinon un build de développement, routes de `import.meta.env.DEV` comprises). Il relève :
+
+- le **JS de démarrage** : l'entrée et la fermeture de ses imports statiques (un morceau que l'entrée importe statiquement part avec elle, avant tout clic), et chaque module de ces morceaux par son chemin depuis la racine mesurée (`src/pvp.js`, `node_modules/three/examples/jsm/loaders/GLTFLoader.js`, `src/briefing/kit.css?raw`) ;
+- chaque **morceau à la demande**, rangé en scène (`src/briefing/scenes/`), enquête (`src/prologue/investigation.js`), bar (`src/bar/`) ou autre ;
+- les **modèles** (`public/models/**`), les **fichiers audio** livrés (aucun : les bips restent) et le **poids des cinématiques** de C0 (images de `public/briefing/img` et morceaux des scènes, l'enquête avec `--avec-enquete`) : options `--check` et `--avec-enquete`, seuil de 1 500 000 o et ligne de résumé inchangés, morceaux pris désormais dans le build en mémoire.
+
+Les budgets (`scripts/budgets.mjs`, en `.mjs` et non `budgets.js` comme le dit la spec, voir plus bas) ont deux niveaux : la **cible** de fin de lot (`BUDGETS` et `INTERDITS_VISES` : spec §5 et §3.1, plus `src/killcam/` du §3.6), dont `--rapport` imprime l'écart ligne par ligne sans rien bloquer ; ce qui est **déjà tenu** (`PLAFONDS_TENUS`, aujourd'hui le seuil des cinématiques de C0, et `INTERDITS_AU_DEMARRAGE`, vide au départ du lot), bloquant pour `--check` et pour `tests/scripts/poids.test.js`, qui lance le vrai script sur le dépôt. Chaque tâche qui sort un module du démarrage ou tient un plafond y fait passer son nom ; le plafond de 700 000 o du démarrage y entre à Z1. Un nom qui n'est pas une cible est refusé : une faute de frappe ne tiendrait rien.
+
+Commande (le build en mémoire passe par le verrou des tests) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> poids" -- node scripts/poids.mjs --check --avec-enquete --rapport
+```
+
+Sortie : le rapport en JSON (`mesure` : date, racine, commit ; `demarrage`, `morceaux`, `modeles`, `audio` ; `cinematiques`, le rapport de C0 avec les mêmes champs ; `check` et `cible`, chacun `{ ok, depassements: [{ critere, valeur, plafond, detail }] }`), un résumé sur la sortie d'erreur, puis l'écart à la cible (`--rapport`) et les dépassements bloquants (`--check`). Codes : 0 ; 1 (budget tenu dépassé avec `--check`, ou build en échec) ; 2 (argument refusé, racine sans `index.html`, annexe déjà écrite : une référence ne s'écrase pas, la supprimer à la main pour la refaire). `--annexe=<nom>.json` écrit le même JSON dans ce dossier ; `--racine=<dossier>` mesure un autre arbre, dont le commit n'est relevé que s'il est la racine d'un dépôt (sinon `null`, pour ne pas prendre celui de la copie qui le contient). Les budgets sont en `.mjs` : un `.js` en syntaxe des modules ES, sans `type` dans `package.json` (qu'on ne peut pas ajouter : `electron/main.js` est en CommonJS), faisait imprimer à Node 22 l'avertissement `MODULE_TYPELESS_PACKAGE_JSON` à chaque lancement ; renommé à la relecture de E0, avant que G2, J1 à J4 et Z1 n'éditent ce fichier. Avec `--rapport`, l'en-tête de l'écart compte les écarts (« 22 écarts » sur le dépôt au moment de la relecture, « 1 écart », « aucun »).
+
+### Référence d'avant le lot 5 (`2026-10-28-poids-avant.json`)
+
+Mesurée le 24 novembre 2026 sur `3cd328d`, le `main` d'où part le lot 5, sans changer de branche ni créer de copie git : arbre extrait par `git archive` dans un dossier jetable de la copie (ses `node_modules` sont ceux de la copie : mêmes three 0.185 et Vite 8.1), mesuré, puis supprimé. D'où `"racine": ".mesure-3cd328d"` et `"commit": null` dans l'annexe.
+
+```bash
+mkdir .mesure-3cd328d && git archive --format=tar 3cd328d | tar -x -C .mesure-3cd328d
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> poids" -- node scripts/poids.mjs --racine=.mesure-3cd328d --avec-enquete --rapport --annexe=2026-10-28-poids-avant.json
+rm -rf .mesure-3cd328d
+```
+
+| Poste | `3cd328d` (annexe) | `028792f` (départ de E0 : socle des cinématiques v2, E1, G1, E2) | Cible de fin de lot |
+|---|---|---|---|
+| JS de démarrage | **816 532 o**, un seul morceau (`index-BeKb6yH0.js`) | **821 482 o**, un seul morceau (`index-3S0pJe2j.js`) | ≤ 700 000 o |
+| Modules interdits au démarrage | 12 : `src/pvp.js`, `src/pvpMap.js`, `src/pvpIntro.js`, `src/pvpMath.js` ; `src/briefing/index.js`, `kit.js`, `sound.js`, `kit.css?raw` (pris aussi par `?raw`) ; `src/prologue/ambience.js` ; `GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils` | les mêmes | aucun |
+| Morceaux à la demande | enquête 104 876 o ; scènes de 7 943 (m1) à 72 525 o (épilogue) | enquête 104 876 o ; scènes de 7 943 à 74 063 o (épilogue) | scène ≤ 100 000, enquête ≤ 110 000 |
+| `public/models/**` | **24 865 329 o** : 7 GLB pour 24 862 676 o (de 2 970 860 à 3 860 812 o chacun), `README.txt` 2 653 o | identique | ≤ 6,5 Mo, chaque GLB ≤ 1,1 Mo |
+| Cinématiques, enquête comprise (C0) | 1 463 601 o (images 998 210, scènes 360 515, enquête 104 876) | 598 120 o (images 125 835 en WebP, scènes 367 409, enquête 104 876) | ≤ 1 500 000 o |
+| Fichiers audio | aucun | aucun | aucun |
+
+Les 816 532 o et les 24 862 676 o des 7 GLB sont les chiffres de la spec (§0.4, lecteur 2) ; `public/models/**` compte aussi `README.txt`. `--check --avec-enquete` est vert sur les deux (liste tenue vide, cinématiques sous 1,5 Mo).
+
+**Build en mémoire contre build écrit** : sur `028792f`, après un `npx vite build`, les 11 morceaux de `dist/assets` ont les mêmes noms et les mêmes octets que ceux du build en mémoire ; sur `3cd328d`, les 11 noms (empreintes comprises) sont ceux que C0 avait relevés dans un vrai build de ce commit (`tests/scripts/poids.test.js`). Une mesure ne touche pas `dist/` (date de `dist/index.html` inchangée) et `git status` ne montre que les fichiers de la tâche.
+
+Garde : `tests/scripts/poids.test.js`, 46 tests (8 de C0, inchangés, et 38 de E0, dont 2 de la relecture de E0 ; environnement node, le projet factice de `construireEnMemoire` est un vrai build de Vite dans `%TEMP%`, supprimé après). Témoins rouges sur le `poids.mjs` de C0 : `fichiersCinematiques` lit un `dist/assets` périmé (8 o par morceau au lieu des tailles du build) ; `node scripts/poids.mjs --check --avec-enquete --rapport` sort en 2, « option inconnue : --rapport ». Puis 32 mutations, chacune rouge sur les tests qu'elle vise, fichiers remis à l'octet (SHA-256) : démarrage réduit à l'entrée, sans mémoire des morceaux vus (cycle), qui suit les imports dynamiques, qui prend la première de deux entrées ou ignore un import introuvable ; modules interdits cherchés dans tous les morceaux ; plafond strict ; morceaux du démarrage comptés comme à la demande ; `parModele` sur tout `public/models` ; audio jamais vérifié ; `NODE_ENV` non forcé (le module réservé au développement entre dans le build) ou non rendu ; octets comptés en caractères ; build écrit sur le disque ; nom inconnu accepté dans les listes tenues (motif, plafond) ; annexe hors du dossier ou écrasée ; racine sans `index.html` ; commit de la copie pris pour une extraction ; `--check` sans effet ou contre la cible ; `--rapport` muet ; cinématiques relues dans `dist/` ; motifs `src/pvp*` qui passe les « / », `src/maps/m[1-6]` élargi à `src/maps/m` (prend `menu.js`), `?raw` élargi à `raw`, `GLTFLoader` ancré à `node_modules/` (manque l'extraction) ; `INTERDITS_AU_DEMARRAGE` ou `PLAFONDS_TENUS` durcis trop tôt (`src/pvp*`, démarrage : le test du dépôt réel rougit) ; seuil des cinématiques changé ; catégorie de l'enquête perdue. Relecture de E0 : `node scripts/poids.mjs --inconnue` imprimait après l'usage l'avertissement `MODULE_TYPELESS_PACKAGE_JSON` de `scripts/budgets.js` (vert une fois renommé en `.mjs`) ; l'en-tête de `--rapport` finissait par « : » et une espace (vert en comptant les écarts).
+
+**Pour les tâches suivantes** (noms à recopier tels quels depuis `INTERDITS_VISES`) :
+
+- G2 : `three/examples/jsm/loaders/GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils` et `meshopt_decoder` dans `INTERDITS_AU_DEMARRAGE` ;
+- J1 : `?raw` ;
+- J2 : `src/briefing/` et `src/prologue/` ; `src/gfx/stats.js` (partie panneau) n'est pas dans `INTERDITS_VISES` : J2 l'ajoute aux deux listes une fois le panneau seul dans son module ;
+- J3 : `src/pvp*` et `src/pvp/` prennent tout module de `src/pvp/`, le petit menu statique compris : resserrer le motif (par exemple sans `src/pvp/menu.js`) dans le même commit ;
+- J4 : `src/maps/m[1-6]`, `src/campaign/missions/m[1-6]`, `src/bar/`, `src/killcam/`. Un morceau de données de mission (`src/campaign/missions/m1.js`) s'appellera `m1-<empreinte>.js`, comme la scène m1 : `choisirMorceaux` (C0) le refusera « en double ». Choisir alors les morceaux des scènes par leur module (`src/briefing/scenes/<id>.js`, champ `modules` du build en mémoire) plutôt que par leur nom ;
+- Z1 : `demarrage` dans `PLAFONDS_TENUS` (puis les autres plafonds tenus : `morceaux`, `audio`, modèles selon G3 et N1).
+
+## Lot 5 : chargement à la demande (tâche D2)
+
+Depuis D2, le jeu ne charge plus aucun modèle (`.glb`) au chargement de la page (spec du lot 5, §3.5, décision 1, b : T4 de Rayan). Au **repos du menu** (première image peinte, une seconde de repos, puis le premier moment libre, une seconde au plus), l'ensemble de la mission que propose le bouton principal (COMMENCER : M1 ; REPRENDRE : MISSION n ; VOIR LA FIN : aucun), lu dans ses données (`modelesDeLaMission`, tâche D1) ; **au clic d'une mission**, son ensemble, qu'elle attend seul (un autre ensemble encore en route ne la retient pas) ; **au clic MULTIJOUEUR**, le pool du PvP, que la manche attend seul. Ce qui change pour les outils :
+
+- route `?memtest=1` et route `?sonde=1` : les sept modèles demandés et attendus d'abord (`chargerModeles(TOUS_LES_MODELES)`), comme avant : relevés comparables entre eux ;
+- `scripts/capture-mission.mjs` : la sonde attend toujours ses sept messages « [characters] chargé » ; une mission n'attend plus rien avant le clic, puis exige, une fois la mission partie, son ensemble publié sans échec (`data-modeles`, `data-modeles-echecs` sur `<html>`), sinon la capture échoue (« mission partie sans tous ses modèles ») ; le menu n'attend rien (ses images sont pilotées : son repos ne tombe pas avant le clic) ;
+- `scripts/verif-mission.mjs` : le scénario `briefing-montage` attend l'ensemble de M6 publié au repos du menu (`data-modeles`) au lieu de 1,5 s ; scénario neuf `demarrage`, sur le jeu construit (plus bas).
+
+### Captures : nouvelles références (`shots/d2/apres/`)
+
+Le 26 novembre 2026, Vite de la copie (5178), `QUALITE=moyen`, SwiftShader ; avant : `275aa50` (`shots/d2/avant/`), après : la tâche (`shots/d2/apres/`), dossiers locaux. **Menu identique à l'octet** (`8002ed31843e8eba`). **M1 à M6 différentes** : M1 `32c20e41522b1821` → `7824beba6658d410`, M2 `b0615e4f4745fc06` → `6ba32d03331a2290`, M3 `37e1c11d3badb2c5` → `24fa73f359b2be23`, M4 `8ceb320caa7d25ed` → `62cdb6084cb92cd9`, M5 `6b55ead52830345c` → `9a787dd1f45f3379`, M6 `ea15fa5f5b3ca2eb` → `a02f9e150ee48050`. Avant le clic, le jeu ne charge plus les sept modèles mais l'ensemble de la mission : moins d'objets three créés, donc moins d'identifiants tirés par `generateUUID` dans le hasard à graine, qui place ensuite foule, arbres et fenêtres allumées autrement (comme aux tâches L3 du lot 1 et G2 du lot 5). Chaque image d'après reprise deux fois : mêmes octets. Regardées (M1, M5, M6) : personnages présents et texturés, décor et ombres intacts. **Contre-épreuve** (copie du script hors dépôt, qui charge les sept modèles par l'instance de `src/characters.js` du jeu avant le clic, comme avant D2) : M1 à M6 **identiques à l'octet** à celles d'avant (`shots/d2/contre/`). D2 ne change donc que les tirages. Attention, pour une contre-épreuve de ce genre : le Vite de développement sert `src/characters.js` sous `?t=<horodatage>` une fois le module modifié pendant sa vie ; un `import('/src/characters.js')` tapé dans la page en charge une seconde instance (relire l'adresse dans `src/main.js` servi).
+
+### Scénario `demarrage` (`scripts/verif-mission.mjs`)
+
+Sur le jeu construit (vite preview de la copie, port 5198), cache du navigateur coupé, sauvegarde en M3 (briefing vu : REPRENDRE : MISSION 3) ; relevés posés avant tout script de la page (première image du menu, tâches longues par `PerformanceObserver`, publication de `data-modeles`) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> build" -- npx vite build
+npx vite preview --port 5198 --strictPort          # à arrêter ensuite
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> demarrage" -- env BASE_URL=http://localhost:5198/ node scripts/verif-mission.mjs demarrage
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> demarrage" -- env BASE_URL=http://localhost:5198/ RALENTI=4 node scripts/verif-mission.mjs demarrage
+```
+
+Contrôles : aucun `.glb` demandé dans la première seconde du menu ; à 5 s, des modèles demandés au repos ; ensemble publié sans échec ; au plus 50 ms de tâche longue par modèle pendant le chargement (leur somme divisée par le nombre de modèles de l'ensemble, spec §5, « Décodage ») ; au clic REPRENDRE, aucun `.glb` de plus, et la mission publie autant de modèles que le repos en a demandé : l'ensemble chargé au repos est exactement celui que la mission attend (aucune liste écrite dans le script). Un menu qui fait déjà des tâches longues avant le chargement (machine chargée) rend le scénario non concluant. **Témoin rouge** : sur le build de `275aa50`, les sept modèles et le fichier des clips communs demandés 20 ms après la première image du menu (« aucun modèle (.glb) demandé dans la première seconde du menu »).
+
+Mesures du 26 novembre 2026, machine partagée (i7-10700K, RTX 3080, processeur souvent à 100 % par les autres chantiers ; Chrome sans interface sur la carte graphique) : ce ne sont pas des mesures de référence.
+
+| | sans ralenti | `RALENTI=4` |
+|---|---|---|
+| Ensemble de M3 au repos | 4 modèles et les clips communs, 3 627 252 o | idem |
+| Demandé (depuis la première image du menu) | 1 030 à 1 066 ms | 2 139 à 2 306 ms |
+| Publié | 1 159 à 1 394 ms | 2 599 à 2 684 ms |
+| Tâches longues pendant le chargement | aucune, ou une de 61 ms (15 ms par modèle) | aucune, ou une à deux de 51 à 53 ms (au plus 26 ms par modèle) ; non concluant sur un menu déjà lent (machine chargée) |
+| REPRENDRE vers mission jouable (HUD, deux images) | 2 159 à 2 742 ms, 3 880 ms sous forte charge (2 390 ms sur `275aa50`) | 2 810 à 3 311 ms (4 441 ms sur `275aa50`) |
+
+Le temps de REPRENDRE est celui du montage de la mission et de la compilation de ses shaders à la première image (briefing vu : rien de précompilé, tâche longue de 1,8 à 2,4 s au clic), pas celui des modèles, déjà là : l'écran PRÉPARATION DU DOSSIER ne s'est jamais affiché. Le seuil de 1,5 s du critère 11 (spec §8) n'est donc pas tenu, ni avant ni après D2 : décision 9 du §11 de la spec, proposée à Rayan, renvoyée à Z1. Profil processeur du repos sous `RALENTI=4` (outil hors dépôt) : le décodeur meshopt prend 14,8 ms pour les cinq fichiers ; les tâches de plus de 50 ms viennent de l'évaluation du morceau GLTFLoader et de la lecture des modèles (objets three, clips, niveaux), pas du décodage : `useWorkers` (spec §3.5) n'y changerait rien.
+
+### Fumée, memtest, PvP
+
+- Fumée E1 sur ce build : verte (Electron 42.5.0, `file://`, 0 échec, 0 requête bloquée, mission 3, sauvegarde relue) ; elle compte maintenant les modèles de l'ensemble proposé au repos du menu, 4 pour M3, et non plus les sept.
+- `memtest --check` en Moyen et en Bas : vert, compteurs de N2 inchangés (M6 212 405 et 198 531 triangles, M6 ×4 982 484 en Moyen, arène 433 837 et 418 305).
+- PvP à deux onglets d'un seul Chrome sans interface, sur le relais du dépôt (`server/index.js` copié à l'octet hors du dépôt avec le paquet `ws` déjà présent sur la machine, aucun téléchargement ; port 8798), Vite de la copie : onglet A, MULTIJOUEUR tout de suite, seul le pool du PvP demandé (3 modèles et les clips, 32 ms après le clic, aucun ensemble de mission) ; onglet B, 3 s au menu (l'ensemble de M1 au repos), puis seul le modèle du pool qui manquait (`mafia_woman_02`, 1 ms après le clic) ; manche montée des deux côtés, **mêmes foules** (54 PNJ : modèle, place de départ, échelle, teinte), aucun personnage de secours.
 
 ## Lot 3 : sous-lot 3b, mesure de départ (tâche 3b.1)
 

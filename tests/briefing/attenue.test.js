@@ -323,7 +323,7 @@ function animationsCalculees(el) {
 // Une lecture complète d'un cas : pour chaque règle, chaque élément qu'elle désigne, relevé à sa première apparition
 // (pas de 250 ms : chaque état observé tient bien plus longtemps), avec les animations répétées que toutes les règles
 // observées lui destinent à cet instant (une règle plus précise peut l'emporter : .rain.r2 sur .rain).
-// Sous Vitest, l'import `kit.css?raw` de src/briefing/index.js rend une feuille vide (le CSS n'est pas traité) : la
+// Sous Vitest, l'import `kit.css?inline` de src/briefing/index.js rend une feuille vide (le CSS n'est pas traité) : la
 // feuille du kit du jeu est posée à sa place, sous le même id, avant le montage (playCinematic la garde alors).
 async function lecture(id, params, reducedMotion, regles) {
   vi.useFakeTimers(FAKE)

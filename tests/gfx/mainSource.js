@@ -69,6 +69,22 @@ export function executer(noms, portee, source = MAIN_SRC) {
   return new Function('portee', corps)(portee)
 }
 
+// Imports à la demande (« import('./briefing/index.js') »), dans l'ordre du source : le module demandé (null s'il
+// n'est pas écrit en clair) et la fonction de premier niveau qui le demande ('(module)' hors de toute fonction).
+export function dynamicImports(a) {
+  const out = []
+  const walk = (node, fn) => {
+    if (Array.isArray(node)) return node.forEach(n => walk(n, fn))
+    if (!node || typeof node !== 'object') return
+    if (node.type === 'ImportExpression') {
+      out.push({ from: node.source.type === 'Literal' ? node.source.value : null, fn, start: node.start, end: node.end })
+    }
+    for (const k in node) if (k !== 'parent') walk(node[k], fn)
+  }
+  for (const n of a.program.body) walk(n, n.type === 'FunctionDeclaration' ? n.id.name : '(module)')
+  return out.sort((x, y) => x.start - y.start)
+}
+
 // Appels faits au chargement du module : instructions de premier niveau qui sont un appel direct (« initScene() »),
 // dans l'ordre du source.
 export function topLevelCalls(a) {

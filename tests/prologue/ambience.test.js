@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createAmbience, BUZZ } from '../../src/prologue/ambience.js'
 import { estimate } from '../../src/briefing/kit.js'
 import { createSound } from '../../src/briefing/sound.js'
@@ -96,6 +98,34 @@ describe('le son de l\'enquête', () => {
     expect(g.cancelScheduledValues).not.toHaveBeenCalled()           // il remettrait le gain à sa valeur intrinsèque
     expect(g.setTargetAtTime).toHaveBeenCalledWith(0.0001, 0.7, expect.any(Number))
     expect(g.cancelAndHoldAtTime.mock.invocationCallOrder[0]).toBeLessThan(g.setTargetAtTime.mock.invocationCallOrder[0])
+  })
+
+  // Tâche J1 du lot 5 : la pluie passe dans src/sons/pluie.js, même graine, même bruit. Empreinte relevée dans Chrome
+  // avant le déplacement (48 kHz : 288 000 échantillons, FNV-1a des bits du canal), la même qu'au port
+  // (tests/audio.test.js) ; non-régression, verte avant comme après, vue rouge par mutation de la graine.
+  it("même graine, même bruit : à 48 kHz, 6 s d'échantillons dont l'empreinte est celle relevée dans Chrome avant J1", () => {
+    const audio = fakeAudio()
+    audio.ctx.sampleRate = 48000
+    audio.ctx.createBuffer = vi.fn((ch, length) => { const d = new Float32Array(length); return { length, getChannelData: () => d } })
+    const a = createAmbience(audio); a.start()
+    const [rain] = audio.ctx.createBufferSource.mock.results.map(r => r.value)
+      .filter(s => s.loop && s.start.mock.calls.length && !s.stop.mock.calls.length)
+    const bruit = rain.buffer.getChannelData(0)
+    expect(bruit.length).toBe(288000)
+    expect(Array.from(bruit.slice(0, 4))).toEqual([0.5157279968261719, -0.1628197878599167, -0.24342080950737, 0.4465349316596985])
+    const mots = new Uint32Array(bruit.slice().buffer)
+    let h = 0x811c9dc5
+    for (let i = 0; i < mots.length; i++) h = Math.imul(h ^ mots[i], 0x01000193)
+    expect((h >>> 0).toString(16)).toBe('faa8ad3d')
+    a.stop()
+  })
+
+  // Tâche J1 du lot 5 : une seule pluie dans le jeu, celle de src/sons/pluie.js, que la mission du port reprend
+  // (src/audio.js) ; l'ambiance de l'enquête l'importe au lieu d'en garder une copie (lecture des sources).
+  it("la pluie de l'enquête est celle du port : createRain importée de src/sons/pluie.js, pas définie ici", () => {
+    const source = readFileSync(resolve(__dirname, '../../src/prologue/ambience.js'), 'utf8')
+    expect(source).toMatch(/^import \{[^}]*\bcreateRain\b[^}]*\} from '\.\.\/sons\/pluie\.js'/m)
+    expect(source).not.toMatch(/function createRain\b/)
   })
 
   it('le cœur bat plus vite près du salon', async () => {

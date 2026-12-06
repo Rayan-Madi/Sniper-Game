@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { modelesDuPvp, modelesDeLaMission } from '../../src/campaign/modeles.js'
+import { missionFor } from '../../src/campaign/missions/index.js'
+import { MAIN_SRC, analyse, executer } from '../gfx/mainSource.js'
 
 // Départ d'une manche PvP pendant le chargement des modèles (spec du lot 1 §4.4 et §6) : la manche attend les modèles
 // derrière l'écran PRÉPARATION DU DOSSIER, sinon la foule et l'avatar seraient procéduraux (et l'avatar du
@@ -25,13 +28,16 @@ vi.mock('../../src/pvp/pvpIntro.js', () => ({
   isPvpIntroActive: () => intro.active,
   stopPvpIntro() { intro.active = false; intro.onDone = null },
 }))
-// Chargement des modèles piloté : en cours tant que load.settled est faux, fini quand load.finish() est appelé.
-const load = vi.hoisted(() => ({ settled: true, progress: 1, promise: Promise.resolve(), finish: () => {} }))
+// Chargement des modèles piloté : en cours tant que load.settled est faux, fini quand load.finish() est appelé. Un
+// ensemble passé aux adaptateurs (urls : la manche attend le pool du PvP, tâche D2 du lot 5) suit le même état, sauf
+// quand load.prets le pilote à part : ses fichiers prêts, quand le reste de ce qui a été demandé est encore en route.
+const load = vi.hoisted(() => ({ settled: true, progress: 1, promise: Promise.resolve(), finish: () => {}, prets: null }))
+const pretsSeuls = urls => !!(urls && load.prets && urls.every(u => load.prets.has(u)))
 vi.mock('../../src/characters.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  charactersSettled: () => load.settled,
-  charactersReady: () => load.promise,
-  charactersProgress: () => load.progress,
+  charactersSettled: urls => (pretsSeuls(urls) ? true : load.settled),
+  charactersReady: urls => (pretsSeuls(urls) ? Promise.resolve() : load.promise),
+  charactersProgress: urls => (pretsSeuls(urls) ? 1 : load.progress),
 }))
 
 class FakeWebSocket {
@@ -78,6 +84,7 @@ beforeAll(async () => {
 // Modèles en cours de chargement jusqu'à load.finish().
 beforeEach(() => {
   intro.active = false; intro.onDone = null; intro.role = null; intro.plays = 0
+  load.prets = null
   load.settled = false
   load.progress = 0.4
   load.promise = new Promise(r => { load.finish = () => { load.settled = true; load.progress = 1; r() } })
@@ -188,6 +195,17 @@ describe('départ de manche pendant le chargement des modèles', () => {
     expect(added(before)).toBeGreaterThan(54)
     expect(intro.active).toBe(true)
   })
+
+  // Tâche D2 du lot 5 : le pool du PvP est chargé au clic MULTIJOUEUR ; l'ensemble de la mission proposée au repos du
+  // menu peut être encore en route. La manche n'attend que son pool (témoin rouge : le départ d'avant D2, qui attendait
+  // tout ce qui avait été demandé).
+  it('pool du PvP prêt, l\'ensemble d\'une mission encore en route : départ immédiat, dans le même message', () => {
+    load.prets = new Set(modelesDuPvp())
+    const before = snap()
+    startMatch('sniper')
+    expect(added(before)).toBeGreaterThan(54)
+    expect(intro.active).toBe(true)
+  })
 })
 
 // Messages de manche reçus pendant l'attente des modèles (relecture de L5). Le relais envoie le départ aux deux joueurs
@@ -263,5 +281,51 @@ describe('messages de manche reçus pendant l\'attente des modèles', () => {
     $('mp-killfeed').textContent = ''
     for (const kind of ['phone', 'alarm', 'cling']) ws.receive({ t: 'ability', kind })
     expect($('mp-killfeed').textContent).toBe('')
+  })
+})
+
+// Menu MULTIJOUEUR ouvert puis RETOUR pendant le repos du menu (plan du lot 5, relecture de D2). RETOUR rend le menu
+// sans passer par showMenu (src/pvp/salon.js) ; le repos de main.js (chargerAuRepos, exécuté tel quel) renonce tant que
+// le menu est caché, et main.js le reprogramme au RETOUR. Vrais boutons du salon (index.html, initMultiplayerMenu) ; les
+// écoutes de main.js sur RETOUR (instructions de premier niveau qui citent btn-mp-back) posées pour ce test, puis retirées.
+describe('repos du menu et menu MULTIJOUEUR', () => {
+  it('MULTIJOUEUR ouvert pendant le repos, puis RETOUR : l\'ensemble de la mission proposée demandé au repos suivant', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const retirer = []
+    try {
+      const demandes = []
+      const m = executer(['chargerAuRepos'], {
+        afterPaint: fn => setTimeout(fn, 16),
+        requestIdleCallback: fn => setTimeout(fn, 0),
+        gamePhase: 'menu', campaignPaused: false, menuEl: $('menu'),
+        upgradeState: { currentLevel: 3, campaignDone: false },
+        chargerModeles: urls => demandes.push([...urls]),
+        modelesDeLaMission, missionFor,
+      })
+      const ecoutes = analyse(MAIN_SRC).program.body
+        .filter(n => n.type === 'ExpressionStatement' && MAIN_SRC.slice(n.start, n.end).includes("'btn-mp-back'"))
+      const doc = { getElementById: id => ({ addEventListener: (type, fn) => {
+        $(id).addEventListener(type, fn)
+        retirer.push(() => $(id).removeEventListener(type, fn))
+      } }) }
+      for (const n of ecoutes) new Function('document', 'chargerAuRepos', MAIN_SRC.slice(n.start, n.end))(doc, m.fns.chargerAuRepos)
+
+      $('menu').style.display = 'flex'
+      m.fns.chargerAuRepos()         // première image du menu
+      vi.advanceTimersByTime(300)
+      $('btn-multiplayer').click()   // le salon cache le menu
+      vi.advanceTimersByTime(2200)   // le repos est passé sur un menu caché : il a renoncé
+      expect($('menu').style.display).toBe('none')
+      expect(demandes, 'menu MULTIJOUEUR ouvert').toEqual([])
+      $('btn-mp-back').click()       // le salon rend le menu
+      expect($('menu').style.display).toBe('flex')
+      vi.advanceTimersByTime(16 + 999)
+      expect(demandes, 'première seconde après RETOUR').toEqual([])
+      vi.advanceTimersByTime(5000)
+      expect(demandes, 'après RETOUR, au repos du menu').toEqual([modelesDeLaMission(missionFor(3))])
+    } finally {
+      for (const r of retirer) r()
+      vi.useRealTimers()
+    }
   })
 })
