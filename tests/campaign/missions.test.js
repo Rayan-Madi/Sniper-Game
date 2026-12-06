@@ -688,12 +688,13 @@ describe('valeurs du jeu d\'aujourd\'hui (missions que leur sous-lot n\'a pas en
 // lecture), la ligne commune « DEVANT LA BOUCHERIE · TOUJOURS ENSEMBLE ». Témoin : le m2.js de 3b.9 (chacun de son côté,
 // ni sortie ni réaction, la fiche d'A7), vu rouge.
 // M6 (tâche 3b.11) : la villa Moreau, de nuit (23 h), vue de l'atelier sous verrière d'en face. Le poste regarde le
-// milieu de la piste à hauteur de tête ; la lunette part à ×3 (« vue sur toute la salle » : le champ de 23,8 m à 38 m
-// couvre la salle ; spec §3, M6), de ×3 à ×6, réglée à 38 m ; la brume de nuit d'avant (de 60 à 130 m, de la couleur du
-// ciel de la carte) ; la lune entre par la baie, au-dessus de l'immeuble du tireur (34,5° de haut : son ombre s'arrête
-// dans la rue). Le commanditaire assis sur le canapé du fond, au téléphone ; les deux gardes et les 24 invités dans la
-// salle, hors des meubles (la fête à rôles fixes et la porte arrivent en 3b.12 et 3b.13). Témoin : le m6.js d'avant la
-// tâche (départ à ×4, le soleil d'initScene, gardes et civils dans la zone de toute la salle), vu rouge.
+// milieu de la piste à hauteur de tête ; la lunette part à ×3 (le zoom de départ de la spec, §3, M6 : sa lentille
+// couvre une dizaine de mètres à 38 m, la piste et ses bords ; toute la salle se voit sans la lunette), de ×3 à ×6,
+// réglée à 38 m ; la brume de nuit d'avant (de 60 à 130 m, de la couleur du ciel de la carte) ; la lune entre par la
+// baie, au-dessus de l'immeuble du tireur (34,5° de haut : son ombre s'arrête dans la rue). Le commanditaire assis sur
+// le canapé du fond, au téléphone ; les deux gardes et les 24 invités dans la salle, hors des meubles (la fête à rôles
+// fixes et la porte arrivent en 3b.12 et 3b.13). Témoin : le m6.js d'avant la tâche (départ à ×4, le soleil
+// d'initScene, gardes et civils dans la zone de toute la salle), vu rouge.
 describe('valeurs du sous-lot 3b', () => {
   it('M1 : poste, profil de nuit, zoom, réglage, marqueur, et le ciel de la carte à la couleur de la brume', () => {
     const m = missionFor(1)

@@ -10,7 +10,10 @@ export default {
   // L'ouverture de l'atelier sous verrière, sur le toit de l'immeuble d'en face, qui regarde le milieu de la piste
   poste: { oeil: 'oeil', regard: 'regard' },
   zone: 'zone',
-  // La lunette part à ×3 : « vue sur toute la salle » (à 38 m, le champ fait 23,8 m de large ; spec §3, M6)
+  // La lunette part à ×3, le zoom de départ de la spec (§3, M6). Sa lentille (d'un rayon de 0,38 fois la hauteur de
+  // l'écran, src/scope.js ; le reste est noir) couvre une dizaine de mètres à 38 m : la piste et ses bords. Toute la
+  // salle, celle de la réplique d'Anton (« Vue sur toute la salle. », maquette cinematiques/briefing-m6.html), se voit
+  // sans la lunette.
   zoom: { depart: 3, min: 3, max: 6 },
   zero: 38,   // réglage de la lunette (m) : la distance qu'annonce Anton au briefing
   // 23 h, nuit : la brume d'avant, de la couleur du ciel de la carte ; la lune derrière le tireur, haute (34,5°), visée
