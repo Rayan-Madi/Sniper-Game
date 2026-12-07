@@ -1959,12 +1959,14 @@ if (import.meta.env.DEV) {
   // routine, etat : la phase de la routine, 'appel' quand Markov téléphone ; 'finie' une fois suspendue }) ; telephones :
   // les téléphones à l'oreille (visibles, la pose du bras finie) ; fete (tâche 3b.12) : la fête montée, { placeCible,
   // assise } en M6, null ailleurs ; mentions : celles du rapport, à cet instant (mentionsDuRapport,
-  // src/campaign/mentions.js)
+  // src/campaign/mentions.js) ; corps (seconde relecture de 3b.13) : les hanches de chaque PNJ au sol, [x, z] dans l'ordre
+  // de pnj (NPC.corps : le clip de danse les porte jusqu'à un mètre de l'ancre, que pnj donne)
   const resumeTir = r => r && { tTir: r.tTir, tImpact: r.tImpact, volS: +(r.tImpact - r.tTir).toFixed(5),
     distance: +r.point.distanceTo(r.origine).toFixed(2), zone: r.zone, cibleId: r.cibleId, derniere: r.derniere, fin: r.fin,
     zero: r.zero, v0: r.v0, traversees: r.traversees.length, support: r.support && r.support.type }
   window.__mission = () => ({ ...missionPhase(), cibles: targets.filter(t => t.alive).length,
     pnj: npcs.map(n => n.mesh.position.toArray().map(v => +v.toFixed(3))),
+    corps: npcs.map(n => n.corps().map(v => +v.toFixed(3))),
     chronoMs: Math.round(performance.now() - statStart), tirs: statShots, touches: statHits, alertes: statAlerts, score,
     balle: !!balle, sol: mapGround(), souffle: holdBreathKey, dernierImpact: lastImpact, tirMortel: resumeTir(dernierTirMortel),
     jeeps: convoyCar ? convoyCar.vehicles.map(v => v.mesh.position.toArray().map(c => +c.toFixed(3))) : null,

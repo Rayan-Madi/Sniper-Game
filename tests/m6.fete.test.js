@@ -26,12 +26,16 @@ import * as THREE from 'three'
 //   assise en assis2, sa stupeur ne la tourne pas, elle se lève devant le canapé au bout du fondu, le téléphone lâché, et
 //   passe la porte en moins de 4 s. Témoins : la mission de 3b.12 (fuite latérale, jamais à la porte) et la copie de
 //   panique.js qui n'écarte les cibles que sur apresTirManque (la cible part dès l'impact), rejoués plus bas ;
-// - le passage du commanditaire (relecture de 3b.13) : de chacune des 14 places hors de la piste, tir à 2 m d'elle, aucun
+// - le passage du commanditaire (relectures de 3b.13) : de chacune des 14 places hors de la piste, tir à 2 m d'elle, aucun
 //   invité à moins de 0,5 m d'elle au sol jusqu'à la porte (les fuyards s'écartent de sa course, NPC._cederLePassage),
-//   aucun n'entre dans un meuble ni dans un mur, l'échec à la porte. Témoins, des copies de src/npc.js montées à la place
-//   du NPC (moduleModifie, rejouées plus bas) : fuirVers sans _commencerFuite (elle glisse assise, sans se lever devant le
-//   canapé) ; react qui tourne une cible assise vers le tireur ; aucun écart (les invités la traversent, jusqu'à 0,03 m) ;
-//   le quart de tour d'avant, sans chercher de cap libre (des invités entrent dans les meubles).
+//   aucun n'entre dans un meuble ni dans un mur, aucun n'hésite entre deux caps, l'échec à la porte ; puis la balle perdue
+//   (seconde relecture : personne ne fuit, la cible court seule au son du coup) : le même écart, les invités calmes font
+//   un pas de côté et reviennent à leur place (NPC._laisserPasser), les dix danseurs dansent toujours. Témoins, des
+//   copies de src/npc.js montées à la place du NPC (moduleModifie, rejouées plus bas) : fuirVers sans _commencerFuite
+//   (elle glisse assise, sans se lever devant le canapé) ; react qui tourne une cible assise vers le tireur ; aucun écart
+//   (les invités la traversent, jusqu'à 0,03 m) ; le quart de tour d'avant, sans chercher de cap libre (des invités
+//   entrent dans les meubles) ; aucun pas de côté (la balle perdue : sept places sous 0,5 m, jusqu'à 0,02 m) ; la course
+//   qui part de l'assise pendant le lever (assis2 à 0,49 m d'assis3) ; sans le cap gardé (des invités hésitent).
 //
 // Faux modèles au squelette Mixamo complet (tests/shot/fakeMixamo.js), le maillage nommé comme le polo de chaque vrai
 // modèle (Ch01_Shirt pour gangster_man_02 : le polo des leurres et de la cible s'y pose), un clip de course, un clip de
@@ -322,11 +326,16 @@ function cameraM6(lieux) {
 // harnais (tests/campaign/reglesHarnais.js), image par image dans l'ordre de la boucle. Le coup entendu à 0 s, sans
 // silencieux (coupEntendu : la réaction d'A8 planifiée au son du départ) ; la balle au parquet en impact [x, y, z],
 // arrivée à 0,06 s : la branche du tir manqué de resolveBullet (reactionsAuTirManque, de panique.js ou d'une copie, puis
-// checkGuardAlert). 13 s d'images au plus. deps : des modules à la place des vrais dans mountLevel (monteur ; une copie
-// de src/npc.js pour les témoins). → { images (la cible après chaque image : t, x, y, z, cap, etat, telephone, et proche :
-// { d, nom }, le PNJ vivant le plus près d'elle, distance au sol), echecs, t (l'horloge à l'échec), son (l'instant de réaction
-// de la cible, sa distance à l'œil / 343), place, porte, entrees (les invités passés du dehors au dedans d'un meuble
-// ou d'un mur élargi de 0,3 m, en clair : sa place, l'instant, la position) }
+// checkGuardAlert) ; impact null : la balle perdue (rien rencontré : ni fuite ni réaction de la foule, resolveBullet ne
+// passe pas par cette branche), la cible fuit seule, au son. 13 s d'images au plus, puis 3 s pour les PNJ seuls, la
+// mission finie. deps : des modules à la place des vrais dans mountLevel (monteur ; une copie de src/npc.js pour les
+// témoins). → { images (la cible après chaque image : t, x, y, z, cap, etat, telephone, danseurs (les invités en DANCE),
+// et proche : { d, nom }, le PNJ vivant le plus près d'elle, distance au sol), echecs, t (l'horloge à l'échec), son
+// (l'instant de réaction de la cible, sa distance à l'œil / 343), place, porte, entrees (les invités passés du dehors au
+// dedans d'un meuble ou d'un mur élargi de 0,3 m, en clair : sa place, l'instant, la position), hesitations (les invités
+// qui ont viré plus de trois fois en une demi-seconde, en clair), fuyards (le plus d'invités en fuite à la fois), loin (le plus loin
+// qu'un invité a été de sa place, m), pasRevenus (les invités qui ne fuient pas et ne sont pas à leur place 3 s après
+// la fin, en clair) }
 function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuTirManque }, deps } = {}) {
   return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
     const [cible] = targets
@@ -335,12 +344,15 @@ function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuT
     h.s.poser({ statShots: 1 })
     h.s.fns.coupEntendu({ silenced: false })
     const son = cible.mesh.position.distanceTo(h.s.etat().camera.position) / 343
-    const point = new THREE.Vector3(...impact)
-    const images = [], entrees = []
-    const dedans = new Map(h.s.etat().npcs.map(n => [n, dansUnObstacle(n.mesh.position)]))
-    let t = null, impacte = false
+    const point = impact && new THREE.Vector3(...impact)
+    const images = [], entrees = [], hesitations = []
+    const invites = h.s.etat().npcs.filter(n => n !== cible)
+    const dedans = new Map(invites.map(n => [n, dansUnObstacle(n.mesh.position)]))
+    const caps = new Map(invites.map(n => [n, { cap: n.mesh.rotation.y, virages: [] }]))
+    const ecartASaPlace = n => Math.hypot(n.mesh.position.x - placeDe.get(n).x, n.mesh.position.z - placeDe.get(n).z)
+    let t = null, impacte = false, fuyards = 0, loin = 0
     for (let k = 1; k <= 13 * 60 && h.s.etat().gamePhase === 'playing'; k++) {
-      if (!impacte && h.s.etat().missionClock + DT >= 0.06) {
+      if (point && !impacte && h.s.etat().missionClock + DT >= 0.06) {
         impacte = true
         panique.reactionsAuTirManque(h.s.etat().npcs, point, mission)
         h.s.fns.checkGuardAlert(point, { silenced: false })
@@ -349,24 +361,46 @@ function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuT
       if (h.s.etat().gamePhase !== 'playing') { t = h.s.etat().missionClock; break }
       const p = cible.mesh.position
       let proche = null
-      for (const n of h.s.etat().npcs) {
-        if (n === cible || !n.alive) continue
+      for (const n of invites) {
+        if (!n.alive) continue
         const q = n.mesh.position, d = Math.hypot(q.x - p.x, q.z - p.z)
         if (!proche || d < proche.d) proche = { d, nom: placeDe.get(n).nom }
         const dans = dansUnObstacle(q)
         if (dans && !dedans.get(n)) entrees.push(`${placeDe.get(n).nom} à ${h.s.etat().missionClock.toFixed(2)} s, (${q.x.toFixed(2)} ; ${q.z.toFixed(2)})`)
         dedans.set(n, dans)
+        const c = caps.get(n), maintenant = h.s.etat().missionClock
+        if (ecartDAngle(n.mesh.rotation.y, c.cap) > VIRAGE.angle) {
+          c.virages.push(maintenant)
+          const recents = c.virages.filter(v => v > maintenant - VIRAGE.fenetreS - 1e-9).length
+          if (recents > VIRAGE.auPlus && !c.hesite) {
+            c.hesite = true
+            hesitations.push(`${placeDe.get(n).nom} : ${recents} virages en ${VIRAGE.fenetreS} s, à ${maintenant.toFixed(2)} s`)
+          }
+        }
+        c.cap = n.mesh.rotation.y
+        loin = Math.max(loin, ecartASaPlace(n))
       }
+      fuyards = Math.max(fuyards, invites.filter(n => n.state === STATES.FLEE).length)
       images.push({ t: h.s.etat().missionClock, x: p.x, y: p.y, z: p.z, cap: cible.mesh.rotation.y, etat: cible.state,
-        telephone: !!cible.telephone?.visible, proche })
+        telephone: !!cible.telephone?.visible, proche, danseurs: invites.filter(n => n.state === STATES.DANCE).length })
     }
-    return { images, entrees, echecs: h.journal.echecs, t, son, place: placeDe.get(cible), porte: currentAnchors.sorties.porte }
+    // La mission finie (la cible à la porte), 3 s de plus pour les PNJ : ceux qui s'étaient écartés sans fuir reviennent
+    for (let k = 0; k < 3 * 60; k++) for (const n of h.s.etat().npcs) n.update(DT)
+    const pasRevenus = invites.filter(n => n.state !== STATES.FLEE && ecartASaPlace(n) > 1e-6)
+      .map(n => `${placeDe.get(n).nom} à ${ecartASaPlace(n).toFixed(3)} m de sa place`)
+    return { images, entrees, hesitations, fuyards, loin, pasRevenus, echecs: h.journal.echecs, t, son, place: placeDe.get(cible),
+      porte: currentAnchors.sorties.porte }
   }, { placeCibleDev: placeCible, deps })
 }
 // Dans un obstacle de la carte élargi de 0,3 m (blocked de src/npc.js élargit de 0,35 m : un PNJ qui longe un mur s'arrête
 // à 0,35 m moins un pas de sa boîte)
 const dansUnObstacle = ({ x, z }, r = 0.3) => getObstacles().some(o => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r)
 const ecartDAngle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+// Un virage : le cap d'un invité qui change de plus de 45° d'une image à la suivante. Au plus trois en une demi-seconde
+// (un coin de murs : deux quarts de tour, puis un écart) ; au-delà, il hésite entre deux caps (le cap gardé de
+// NPC._cederLePassage l'évite : sans lui, mesuré, quatre virages en 0,5 s, l'invité de baie1 quand la cible part de
+// baie2, celui d'assis4 quand elle part d'assis6 ; témoin rejoué plus bas)
+const VIRAGE = { angle: Math.PI / 4, auPlus: 3, fenetreS: 0.5 }
 const fmt = i => `${i.t.toFixed(3)} s : (${i.x.toFixed(2)} ; ${i.z.toFixed(2)}), ${i.etat}`
 
 // Depuis bar1, la place la plus loin de la porte : la cible reste à sa place (0,3 m près) jusqu'à son instant de réaction
@@ -466,27 +500,39 @@ function impactPres(place) {
 // Au sol, jamais moins de cet écart entre la cible qui court et un invité (m) : deux corps côte à côte, épaule contre
 // épaule, en sont à 0,45 m environ
 const ECART_MIN_M = 0.5
-// Depuis chacune des 14 places, un tir manqué à 2 m : de sa première image de fuite à la porte, la cible ne passe jamais à
-// moins d'ECART_MIN_M d'un invité vivant, et aucun invité n'entre dans un meuble ou un mur (élargi de 0,3 m) ; elle
-// passe toujours la porte. → les défauts, place par place
-function casPassage(deps) {
+// Depuis chacune des 14 places, un tir manqué à 2 m (ou, perdue, la balle perdue : personne d'autre ne fuit) : de sa
+// première image de fuite à la porte, la cible ne passe jamais à moins d'ECART_MIN_M d'un invité vivant ; aucun invité
+// n'entre dans un meuble ou un mur (élargi de 0,3 m), aucun n'hésite (plus de trois virages en 0,5 s) ; ceux qui ne fuient pas sont
+// revenus à leur place 3 s après la fin ; elle passe toujours la porte. La balle perdue : aucun invité ne fuit, les dix
+// danseurs dansent à chaque image, aucun ne s'éloigne de plus d'un mètre de sa place. → les défauts, place par place
+function casPassage(deps, { perdue = false } = {}) {
   const places = monte(M6, 1006, e => e.currentAnchors.places, { deps })
   const defauts = []
   for (const nom of NON_DANSEURS) {
-    const r = fuiteDansLaFete(M6, nom, impactPres(places[nom]), { deps })
+    const r = fuiteDansLaFete(M6, nom, perdue ? null : impactPres(places[nom]), { deps })
     expect(r.echecs, `${nom} : la porte`).toEqual([MESSAGE_PORTE])
     const course = r.images.slice(r.images.findIndex(i => i.etat === STATES.FLEE))
     const pire = course.reduce((m, i) => i.proche.d < m.proche.d ? i : m)
     const sous = course.filter(i => i.proche.d < ECART_MIN_M).length
     if (sous) defauts.push(`${nom} : ${pire.proche.d.toFixed(2)} m de l'invité de ${pire.proche.nom} à ${pire.t.toFixed(2)} s, ${sous} images sous ${ECART_MIN_M} m`)
     for (const e of r.entrees) defauts.push(`${nom} : l'invité de ${e} dans un meuble ou un mur`)
+    for (const v of r.hesitations) defauts.push(`${nom} : l'invité de ${v}`)
+    for (const v of r.pasRevenus) defauts.push(`${nom} : l'invité de ${v}, 3 s après la fin`)
+    if (!perdue) continue
+    if (r.fuyards) defauts.push(`${nom} : ${r.fuyards} invités en fuite`)
+    if (r.images.some(i => i.danseurs !== 10)) defauts.push(`${nom} : les dix danseurs ne dansent pas à chaque image`)
+    if (r.loin >= 1) defauts.push(`${nom} : un invité à ${r.loin.toFixed(2)} m de sa place`)
   }
   return defauts
 }
 
-describe('M6 : la course du commanditaire vers la porte, à travers la foule qui s\'écarte (relecture de 3b.13)', () => {
+describe('M6 : la course du commanditaire vers la porte, à travers la foule qui s\'écarte (relectures de 3b.13)', () => {
   it(`depuis les 14 places, un tir manqué à 2 m : jamais à moins de ${ECART_MIN_M} m d'un invité, aucun invité dans un meuble`, () => {
     expect(casPassage(), `écart au sol de la cible à l'invité le plus proche`).toEqual([])
+  }, 120000)
+
+  it(`depuis les 14 places, la balle perdue (la foule ne fuit pas) : jamais à moins de ${ECART_MIN_M} m d'un invité, qui s'écarte d'un pas et revient`, () => {
+    expect(casPassage(undefined, { perdue: true }), `écart au sol de la cible à l'invité le plus proche`).toEqual([])
   }, 120000)
 })
 
@@ -505,14 +551,37 @@ function npcModifie(remplacement) {
 }
 const MENER_LE_PASSAGE = '      const pas = this._cederLePassage(spd, wasInside)'
 const CAP_LIBRE = '        const [x, z] = caps.find(([cx, cz]) => !devant(cx, cz)) ?? caps[0]'
+// Le pas de côté des invités calmes (seconde relecture de 3b.13) : son appel dans NPC.update
+const PAS_DE_COTE = '    if (this._pasDeCote || COUREURS.size) this._laisserPasser(dt)\n'
+// Le cap gardé de NPC._cederLePassage (relecture de 3b.13)
+const CAP_GARDE = '    if (this._ecarte === c && e >= Math.max(0, -l) - 1e-9 && libre(d.x, d.z)) return spd\n'
 
 describe('témoins de src/npc.js rejoués (une copie modifiée, montée à la place du NPC)', () => {
-  it('la copie neutre passe : la stupeur et le lever d\'assis2, le passage depuis les 14 places', () => {
+  it('la copie neutre passe : la stupeur et le lever d\'assis2, le passage depuis les 14 places, tir à 2 m et balle perdue', () => {
     const deps = npcModifie([MENER_LE_PASSAGE, MENER_LE_PASSAGE])
     const r = fuiteDansLaFete(M6, 'assis2', ASSIS2, { deps })
     casStupeurAssise(r)
     casFuiteAssise(r)
     expect(casPassage(deps)).toEqual([])
+    expect(casPassage(deps, { perdue: true })).toEqual([])
+  }, 120000)
+
+  it('sans le pas de côté (le code de la première relecture) : la balle perdue, la cible passe à travers des danseurs ; rouge', () => {
+    // Vu rouge sur le src/npc.js de 5df82ef lui-même, les mêmes sept places : bar1 (0,05 m de danse1), bar2, bar4 (0,02 m
+    // de danse10), dj1, dj2 (0,28 m de dj1), baie1 (0,04 m de danse6), baie2 (0,13 m de danse7)
+    const defauts = casPassage(npcModifie([PAS_DE_COTE, '']), { perdue: true })
+    expect(defauts.filter(d => d.includes(' images sous ')).length, defauts.join('\n')).toBeGreaterThanOrEqual(7)
+  }, 120000)
+
+  it('la course qui part de l\'assise pendant le lever, au lieu du point debout : la cible frôle un invité ; rouge', () => {
+    const defauts = casPassage(npcModifie(['return { x: p.x + (s ? s[0] * (1 - r.k) : 0), z: p.z + (s ? s[1] * (1 - r.k) : 0), ux',
+      'return { x: p.x, z: p.z, ux']))
+    expect(defauts.filter(d => d.includes(' images sous ')).length, defauts.join('\n')).toBeGreaterThan(0)
+  }, 120000)
+
+  it('sans le cap gardé de _cederLePassage : des invités hésitent entre deux caps ; rouge', () => {
+    const defauts = casPassage(npcModifie([CAP_GARDE, '']))
+    expect(defauts.filter(d => d.includes(' virages en ')).length, defauts.join('\n')).toBeGreaterThan(0)
   }, 120000)
 
   it('fuirVers sans _commencerFuite (l\'état FLEE posé seul) : elle glisse assise, sans pas debout ; rouge', () => {

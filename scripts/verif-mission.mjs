@@ -502,6 +502,63 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
+  // M6, la balle perdue (seconde relecture de 3b.13) : le tir part au ciel, au-dessus de la villa ; la balle ne rencontre
+  // rien (ni fuite ni réaction de la foule), et le commanditaire, posé en bar4 (?placeCible=bar4 : sa course passait sur
+  // danse10, à 0,02 m, avant la relecture), part au son du coup vers la porte, à travers la piste où l'on danse toujours ;
+  // les invités sur sa ligne font un pas de côté. À chaque image de sa course, mesuré dans la page : l'écart au sol de ses
+  // hanches à celles de chaque autre invité (__mission().corps : le clip de danse porte le corps jusqu'à un mètre de
+  // l'ancre), 0,5 m au moins ; aucun invité en fuite, dix danseurs ; puis l'échec à la porte. PLACE : une autre des 14
+  // places de la cible hors de la piste (bar1 à bar4, dj1, dj2, baie1, baie2, assis1 à assis6 ; src/maps/m6-fete.js),
+  // bar4 sans elle.
+  async 'm6-perdue'() {
+    const PLACES = { bar1: [11.7, -22.5], bar2: [11.7, -21], bar3: [11.7, -19.5], bar4: [11.7, -18], dj1: [1.5, -22.4],
+      dj2: [4.5, -22.4], baie1: [6.5, -17], baie2: [9, -17], assis1: [-10.7, -24.05, true], assis2: [-9.5, -24.05, true],
+      assis3: [-8.3, -24.05, true], assis4: [-10.7, -17, true], assis5: [-9.5, -17, true], assis6: [-8.3, -17, true] }
+    const place = process.env.PLACE || 'bar4', PLACE = PLACES[place], assise = PLACE?.[2] === true
+    if (!PLACE) throw new Error(`PLACE=${place} : une place hors de la piste, parmi ${Object.keys(PLACES).join(', ')}`)
+    const c = await play(6, `placeCible=${place}`)
+    try {
+      const fete = (await mission(c)).fete
+      check(fete?.placeCible === place && fete.assise === assise, `la route ?placeCible= pose la cible en ${place}`, fete)
+      const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - PLACE[0], p[2] - PLACE[1]) < 0.3)
+      check(k >= 0, `la cible à sa place, en ${place}`, (await mission(c)).pnj)
+      check(await aimAndShoot(c, [0, 60, -60]), 'le ciel visé au-dessus de la villa', null)
+      const t0 = (await js(c, '__aim()')).horloge
+      const m = await mission(c)
+      check(m.dernierImpact?.role === 'rien' && m.cibles === 1 && m.phase === 'playing', 'la balle perdue, la cible vivante',
+        { impact: m.dernierImpact, cibles: m.cibles, phase: m.phase })
+      // Dans la page, à chaque image jusqu'à la fin de la mission : l'invité au plus près des hanches de la cible en
+      // course, le plus d'invités en fuite, le moins de danseurs
+      const r = await js(c, `new Promise(r => {
+        let pire = null, fuyards = 0, danseurs = 99, images = 0
+        const f = () => {
+          const m = __mission(), e = m.regles.etats
+          if (m.phase !== 'playing') return r({ pire, fuyards, danseurs, images })
+          if (e[${k}] === 'flee') {
+            images++
+            const p = m.corps[${k}]
+            m.corps.forEach((q, i) => {
+              const d = Math.hypot(q[0] - p[0], q[1] - p[1])
+              if (i !== ${k} && (!pire || d < pire.d)) pire = { d: +d.toFixed(3), i, etat: e[i], t: +__aim().horloge.toFixed(2) }
+            })
+            fuyards = Math.max(fuyards, e.filter((s, i) => i !== ${k} && s === 'flee').length)
+            danseurs = Math.min(danseurs, e.filter(s => s === 'dance').length)
+          }
+          requestAnimationFrame(f)
+        }
+        f()
+      })`)
+      console.log(`    mesure : ${r.images} images de course ; au plus près, ${r.pire?.d} m (hanches) de l'invité ${r.pire?.i} (${r.pire?.etat}), à ${(r.pire?.t - t0).toFixed(2)} s de la balle perdue`)
+      check(r.images > 60, 'la cible a couru', r.images)
+      check(r.pire && r.pire.d >= 0.5, 'jamais à moins de 0,5 m d\'un invité, hanches contre hanches', r.pire)
+      check(r.fuyards === 0 && r.danseurs === 10, 'personne d\'autre ne fuit, dix danseurs à chaque image', { fuyards: r.fuyards, danseurs: r.danseurs })
+      const fin = { phase: (await mission(c)).phase, horloge: await js(c, '__aim().horloge'),
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      check(fin.phase === 'dead' && fin.raison === 'Le commanditaire a quitté la fête.', 'l\'échec à la porte', fin)
+      console.log(`    mesure : ${fin.raison} ${(fin.horloge - t0).toFixed(3)} s après la balle perdue`)
+    } finally { await c.close() }
+  },
+
   // Port : le cadenas libère les victimes et compte comme une touche (le rang FANTÔME reste possible).
   async cadenas() {
     const c = await play(3)

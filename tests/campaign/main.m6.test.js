@@ -110,3 +110,15 @@ describe('__aimAt d\'un point [x, y, z] : la lunette pointée sur le décor', ()
     expect(angles()).toEqual({ yaw: 0.25, pitch: -0.5 })
   })
 })
+
+// Le corps de chaque PNJ (scripts/verif-mission.mjs, scénario m6-perdue ; seconde relecture de 3b.13) : __mission().corps
+// donne, dans l'ordre de npcs, ses hanches au sol ([x, z] de NPC.corps, au millimètre), que le clip de danse porte jusqu'à
+// un mètre de l'ancre (pnj) : l'écart entre deux invités se mesure sur elles. Lu dans le source du bloc de développement ;
+// témoin : le main.js d'avant (aucun champ corps).
+describe('__mission().corps : les hanches de chaque PNJ', () => {
+  it('le champ corps lit NPC.corps() de chaque PNJ, au millimètre', () => {
+    const mission = /window\.__mission = [\s\S]*?\n {2}\/\//.exec(MAIN_SRC)?.[0] ?? ''
+    expect(mission, '__mission introuvable dans main.js').not.toBe('')
+    expect(mission).toMatch(/\bcorps: npcs\.map\(n => n\.corps\(\)\.map\(v => \+v\.toFixed\(3\)\)\)/)
+  })
+})

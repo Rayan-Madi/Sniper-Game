@@ -50,11 +50,29 @@ export const ACCESSOIRES = {
       new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.7 })) },
 }
 
-// Les PNJ qui courent vers un point (fuirVers : une cible vers une issue), dont les autres fuyards laissent passer la
-// course (_cederLePassage ; relecture de la tâche 3b.13 du lot 3). Un PNJ en sort dès qu'il ne court plus vers un point
-// (mort, fuite loin d'un tir) ou qu'il a quitté la scène, et à sa libération (dispose) : rien n'y reste d'une mission
-// démontée (unmountLevel, main.js, les libère tous).
+// Les PNJ qui courent droit vers un point (fuirVers : une cible vers une issue), dont les autres laissent passer la
+// course (relectures de la tâche 3b.13 du lot 3) : les fuyards n'y entrent pas (_cederLePassage), les PNJ calmes font un
+// pas de côté (_laisserPasser). Un PNJ en sort dès que sa course est finie (_course rend null : mort, repassé par une
+// fuite loin d'un tir, ou sorti de la scène sans être libéré), à son arrivée (_move) et à sa libération (dispose) : rien
+// n'y reste d'une mission démontée (unmountLevel, main.js, les libère tous).
 const COUREURS = new Set()
+// La première course en cours dans la scène de sauf (le PNJ qui demande), hors celles de sauf et d'ignoree, dont le
+// couloir (PASSAGE, src/shot/tuning.js) contient le point (x ; z), ou null : { c (le coureur), a (m le long de la course,
+// devant lui si positif), lat (m en travers, du côté de la normale (-uz ; ux) si positif), x, z (d'où part la course),
+// ux, uz }.
+function couloirAutour(x, z, sauf, ignoree = null) {
+  for (const c of COUREURS) {
+    const l = c._course()
+    if (!l) { COUREURS.delete(c); continue }
+    if (c === sauf || c === ignoree || c.mesh.parent !== sauf.mesh.parent) continue
+    const px = x - l.x, pz = z - l.z
+    const a = px * l.ux + pz * l.uz, lat = pz * l.ux - px * l.uz
+    if (a >= -PASSAGE.derriereM && a <= PASSAGE.devantM && Math.abs(lat) < PASSAGE.demiLargeurM) {
+      return { c, a, lat, x: l.x, z: l.z, ux: l.ux, uz: l.uz }
+    }
+  }
+  return null
+}
 // Les caps de qui s'écarte d'une course (_cederLePassage), dans l'ordre : [le long de la course, en s'éloignant du coureur ;
 // en travers, du côté où il est] : à angle droit, de biais en s'éloignant du coureur, de biais vers lui, le long
 const ECARTS = [[0, 1], [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2], [1, 0]]
@@ -319,7 +337,8 @@ export class NPC {
     this.walkDir      = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()
     this.fleeDir      = new THREE.Vector3()
     this.cibleFuite   = null    // [x, z] : le point vers lequel il fuit (fuirVers : une sortie, un abri), null sinon
-    this._ecarte      = null    // le coureur dont il s'écarte (_cederLePassage), null sinon
+    this._ecarte      = null    // le coureur dont il s'écarte dans sa fuite (_cederLePassage), null sinon
+    this._pasDeCote   = null    // { x, z, vx, vz, cote, d } : son pas de côté (_laisserPasser), null à sa place
     // m/s : la vitesse de sa fuite, vers un point (fuirVers) comme loin d'un tir (flee) ; allure.fuite de la mission
     // dès la construction (tâche 3b.13 : M6, 2,5 m/s dans la foule), que fuirVers(point, v) remplace ; null : speed × 8
     this.vitesseFuite = allure?.fuite ?? null
@@ -416,6 +435,7 @@ export class NPC {
     this._animerSelonEtat(dt)
     if (this._rising) this._rise(dt)
     this._move(dt)
+    if (this._pasDeCote || COUREURS.size) this._laisserPasser(dt)
   }
 
   // L'animation de l'état du moment, avec ou sans routine : le poids de la pose du téléphone mené vers 0 ou 1
@@ -706,12 +726,96 @@ export class NPC {
     this.state      = STATES.FLEE
     this.stateTimer = 0
     this._suiteReaction = null   // la réaction en cours ne finira pas : sa suite n'a plus lieu
+    this._pasDeCote = null       // écarté d'une course, il fuit d'où il est
     this.suspendreRoutine()
     this._lacherTelephone()
     if (this.assis) {
       this.assis = false
       this._rising = { fromY: this.mesh.position.y, t: 0, k: 0 }
     }
+  }
+
+  // Sa course, s'il court droit vers un point sans contourner personne (fuirVers : la fuite d'une cible vers une issue ;
+  // 3b.14 y ajoute le départ en marchant, partirVers) : { x, z (d'où elle part : où il se tient ; s'il se lève d'un
+  // canapé, le point où il sera debout, _rise : il y glisse en CLIP_FADE, plus vite qu'on ne s'écarte), ux, uz (son
+  // cap) } ; null dès qu'elle est finie (abattu, repassé par une fuite loin d'un tir, flee, ou hors de la scène : une
+  // scène vidée sans libérer ses PNJ).
+  _course() {
+    const but = this.state === STATES.FLEE ? this.cibleFuite : null
+    if (!this.alive || !but || !this.mesh.parent) return null
+    const p = this.mesh.position, r = this._rising, s = r && this.standUp
+    return { x: p.x + (s ? s[0] * (1 - r.k) : 0), z: p.z + (s ? s[1] * (1 - r.k) : 0), ux: this.fleeDir.x, uz: this.fleeDir.z }
+  }
+
+  // Le corps du PNJ au sol, [x, z] dans le monde : ses hanches (l'os Hips du modèle), sinon son ancre (mesh.position).
+  // Les deux diffèrent : mesuré sur les modèles de la fête de M6, le clip de danse avance les hanches de 1 m en 5 s, les
+  // garde jusqu'à 1,1 m devant l'ancre, puis les y ramène d'un coup à chaque boucle (21,4 s) ; les clips de repos, de
+  // marche et de course, de 4 cm au plus.
+  corps() {
+    if (this._hanches === undefined) {
+      this._hanches = null
+      if (this.character) this.character.model.traverse(o => { if (!this._hanches && o.isBone && boneKey(o.name) === 'Hips') this._hanches = o })
+    }
+    if (!this._hanches) return [this.mesh.position.x, this.mesh.position.z]
+    this._hanches.updateWorldMatrix(true, false)
+    const m = this._hanches.matrixWorld.elements
+    return [m[12], m[14]]
+  }
+
+  // Le pas de côté (seconde relecture de la tâche 3b.13 du lot 3) : un PNJ calme (ni en fuite, ni cible, ni assis, ni
+  // mené par une routine) laisse passer qui court droit vers un point (COUREURS), quand le coup ne l'a pas fait fuir (la
+  // balle perdue : la cible de M6 court alors à travers une foule qui danse toujours). Son empreinte va de son ancre à
+  // son corps (corps : ses hanches), tels qu'ils seraient à sa place : la danse porte le corps jusqu'à 1,1 m de l'ancre,
+  // puis l'y ramène d'un coup en bouclant. Si l'un ou l'autre est dans le couloir d'une course (PASSAGE, src/shot/
+  // tuning.js), il glisse à angle droit de la course jusqu'à ce que toute l'empreinte en soit sortie, du côté du milieu
+  // de l'empreinte (le pas le plus court), sinon de l'autre (un mur ou une autre course de ce côté : il traverse devant le
+  // coureur encore loin) ; ni l'un ni l'autre, il reste où il est. Le coureur passé (ou abattu, arrivé, libéré), il
+  // revient à sa place. Il ne se tourne pas et ne change ni d'état ni de clip : un danseur s'écarte en dansant, un PNJ
+  // accroupi par un impact, accroupi ; un PNJ qui marche dévie, puis reprend sa ligne. Le pas est amorti (accéléré puis
+  // freiné, PASSAGE.pasS) ; tant qu'il est dans le couloir, il garde son côté (sur la ligne même, il changerait d'une
+  // image à l'autre) et son pas ne raccourcit pas (le corps ramené à l'ancre par la boucle, la danse l'en reportera
+  // aussi loin). Aucun tirage.
+  _laisserPasser(dt) {
+    let e = this._pasDeCote
+    if (this.state === STATES.FLEE || this.isTarget || this.assis || this.routine) { this._pasDeCote = null; return }
+    const pos = this.mesh.position
+    // Son ancre et son corps tels qu'ils seraient à sa place : ceux du moment, moins le pas déjà fait
+    const ex = e ? e.x : 0, ez = e ? e.z : 0
+    const ax = pos.x - ex, az = pos.z - ez
+    const [bx, bz] = this.corps()
+    const hx = bx - ex, hz = bz - ez
+    const m = couloirAutour(hx, hz, this) || couloirAutour(ax, az, this)
+    let cx = 0, cz = 0   // le pas voulu, depuis sa place
+    if (m) {
+      if (!e) e = this._pasDeCote = { x: 0, z: 0, vx: 0, vz: 0, cote: 0, d: 0 }
+      // Son empreinte en travers de la course, de l'ancre au corps (la danse porte l'un loin de l'autre, puis l'y ramène)
+      const la = (az - m.z) * m.ux - (ax - m.x) * m.uz, lh = (hz - m.z) * m.ux - (hx - m.x) * m.uz
+      const bas = Math.min(la, lh), haut = Math.max(la, lh)
+      const cote = e.cote || (bas + haut >= 0 ? 1 : -1)
+      cx = e.x; cz = e.z
+      for (const s of [cote, -cote]) {
+        // Le long de la normale (-uz ; ux), jusqu'à ce que toute l'empreinte soit hors du couloir, de ce côté ; jamais
+        // moins que le pas déjà voulu de ce côté (le corps ramené à l'ancre, la danse l'en reportera aussi loin)
+        let d = s > 0 ? PASSAGE.demiLargeurM - bas : -PASSAGE.demiLargeurM - haut
+        if (s === e.cote) d = s * Math.max(s * d, s * e.d)
+        const x = -m.uz * d, z = m.ux * d
+        if (blocked(ax + x, az + z) || blocked(hx + x, hz + z) || couloirAutour(ax + x, az + z, this, m.c) ||
+          couloirAutour(hx + x, hz + z, this, m.c)) continue
+        e.cote = s; e.d = d; cx = x; cz = z
+        break
+      }
+    } else if (!e) return
+    else { e.cote = 0; e.d = 0 }
+    // Amorti critique vers le pas voulu (un ressort sans rebond, stable à toute cadence)
+    const w = 2 / PASSAGE.pasS, k = w * dt, f = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k)
+    const dx = e.x - cx, dz = e.z - cz
+    const tx = (e.vx + w * dx) * dt, tz = (e.vz + w * dz) * dt
+    e.vx = (e.vx - w * tx) * f; e.vz = (e.vz - w * tz) * f
+    let nx = cx + (dx + tx) * f, nz = cz + (dz + tz) * f
+    // Revenu : à sa place au millimètre, presque arrêté, il y est posé
+    if (!m && Math.hypot(nx, nz) < 1e-3 && Math.hypot(e.vx, e.vz) < 1e-2) { nx = 0; nz = 0; this._pasDeCote = null }
+    pos.x += nx - e.x; pos.z += nz - e.z
+    e.x = nx; e.z = nz
   }
 
   // Le passage (relecture de la tâche 3b.13 du lot 3) : un PNJ qui fuit loin d'un tir (flee) ne coupe pas la course d'un
@@ -727,33 +831,23 @@ export class NPC {
   _cederLePassage(spd, dedans) {
     const pos = this.mesh.position, d = this.fleeDir
     const libre = (x, z) => dedans || !blocked(pos.x + x * spd * 4, pos.z + z * spd * 4)
-    for (const c of COUREURS) {
-      if (c.disposed || !c.alive || c.state !== STATES.FLEE || !c.cibleFuite || !c.mesh.parent) { COUREURS.delete(c); continue }
-      if (c === this || c.mesh.parent !== this.mesh.parent) continue   // seul compte qui court dans la même scène
-      // La course part d'où le coureur se tient : debout, sa place ; s'il se lève d'un canapé, le point où il sera debout
-      // (_rise : il y glisse en CLIP_FADE, plus vite qu'on ne s'écarte)
-      const u = c.fleeDir, r = c._rising, s = r && c.standUp
-      const tx = c.mesh.position.x + (s ? s[0] * (1 - r.k) : 0), tz = c.mesh.position.z + (s ? s[1] * (1 - r.k) : 0)
-      // Son prochain pas dans le repère de la course : a le long de la ligne (devant le coureur si positif), en travers ensuite
-      const px = pos.x + d.x * spd - tx, pz = pos.z + d.z * spd - tz
-      const a = px * u.x + pz * u.z
-      if (a < -PASSAGE.derriereM || a > PASSAGE.devantM || Math.abs(pz * u.x - px * u.z) >= PASSAGE.demiLargeurM) continue
-      // Le côté : celui où il est, vu du coureur tel qu'il est (encore assis, il arrive de son canapé)
-      const t = c.mesh.position
-      const cote = (pos.z - t.z) * u.x - (pos.x - t.x) * u.z >= 0 ? 1 : -1
-      const sens = a >= 0 ? 1 : -1
-      // Son cap dans le même repère : le long (en s'éloignant du coureur si positif), en travers (vers son côté si positif)
-      const l = (d.x * u.x + d.z * u.z) * sens, e = (d.z * u.x - d.x * u.z) * cote
-      if (this._ecarte === c && e >= Math.max(0, -l) - 1e-9 && libre(d.x, d.z)) return spd
-      this._ecarte = c
-      for (const [el, ee] of ECARTS) {
-        const x = el * sens * u.x - ee * cote * u.z, z = el * sens * u.z + ee * cote * u.x
-        if (libre(x, z)) { d.set(x, 0, z); return spd }
-      }
-      return 0
+    // Son prochain pas : s'il entre dans le couloir d'une course, a le long de la ligne (devant le coureur si positif)
+    const m = couloirAutour(pos.x + d.x * spd, pos.z + d.z * spd, this)
+    if (!m) { this._ecarte = null; return spd }
+    const c = m.c, ux = m.ux, uz = m.uz
+    // Le côté : celui où il est, vu du coureur tel qu'il est (encore assis, il arrive de son canapé)
+    const t = c.mesh.position
+    const cote = (pos.z - t.z) * ux - (pos.x - t.x) * uz >= 0 ? 1 : -1
+    const sens = m.a >= 0 ? 1 : -1
+    // Son cap dans le même repère : le long (en s'éloignant du coureur si positif), en travers (vers son côté si positif)
+    const l = (d.x * ux + d.z * uz) * sens, e = (d.z * ux - d.x * uz) * cote
+    if (this._ecarte === c && e >= Math.max(0, -l) - 1e-9 && libre(d.x, d.z)) return spd
+    this._ecarte = c
+    for (const [el, ee] of ECARTS) {
+      const x = el * sens * ux - ee * cote * uz, z = el * sens * uz + ee * cote * ux
+      if (libre(x, z)) { d.set(x, 0, z); return spd }
     }
-    this._ecarte = null
-    return spd
+    return 0
   }
 
   // Cap de la fuite vers cibleFuite ; rend la distance qui reste (m).
@@ -884,7 +978,8 @@ export class NPC {
         const pas = Math.min(reste, (this.vitesseFuite ?? this.speed * 8) * dt)
         pos.x += this.fleeDir.x * pas
         pos.z += this.fleeDir.z * pas
-        if (pas === reste) { pos.x = this.cibleFuite[0]; pos.z = this.cibleFuite[1] }
+        // Arrivé, il s'y arrête : sa course est finie, plus personne ne s'en écarte
+        if (pas === reste) { pos.x = this.cibleFuite[0]; pos.z = this.cibleFuite[1]; COUREURS.delete(this) }
         this.mesh.rotation.y = Math.atan2(this.fleeDir.x, this.fleeDir.z)
         return
       }
