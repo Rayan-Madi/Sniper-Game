@@ -359,6 +359,41 @@ function casVoisin({ NPC }, { voisinZ = 1.1, approche = false } = {}) {
   })
 }
 
+// Un voisin plus près que PASSAGE.voisinM, tous deux à leur place (quatrième relecture de 3b.13 : la règle « ni plus
+// près que la danse seule ne les met » sans cas qui la tienne). L'invité à 0,35 m de la ligne ; son voisin à 0,40 m de
+// lui, immobile. pas : du côté du pas, hors du couloir (z = 0,75 m) ; le pas qui s'en rapprocherait est retenu, il passe
+// de l'autre côté, devant le coureur encore loin. derriere : derrière lui le long de la course (x = 5,6 m), dans le
+// couloir : tous deux s'écartent du même côté, côte à côte. Dans les deux, le pas sort toute l'empreinte du couloir
+// (le coureur passe à 0,5 m au moins) sans saut (amorti : jamais plus de SAUT_MAX_MS2 d'une image à l'autre), et les deux
+// invités ne passent jamais sous leur écart du calme, 0,40 m.
+const SAUT_MAX_MS2 = 40   // m/s² : l'amorti du pas (PASSAGE.pasS) part à 18 m/s² au plus ; un pas pris sans lui, 90
+function casVoisinSerre({ NPC }, { ou = 'pas' } = {}) {
+  nettoyer()
+  withSeed(11, () => {
+    const c = coureur(NPC, 0, 0), g = invite(NPC, 6, 0.35)
+    const v = ou === 'pas' ? invite(NPC, 6, 0.75) : invite(NPC, 5.6, 0.35)
+    const calme = Math.hypot(v.mesh.position.x - 6, v.mesh.position.z - 0.35)
+    let paire = Infinity, saut = 0, avant = null, vit = null, auPassage = null
+    const [i] = mener(c, [g, v], { parImage: (t, cc) => {
+      paire = Math.min(paire, ecartDesCorps(g, v))
+      const p = ancre(g)
+      if (avant) {
+        const w = { x: (p.x - avant.x) / DT, z: (p.z - avant.z) / DT }
+        if (vit) saut = Math.max(saut, Math.hypot(w.x - vit.x, w.z - vit.z) / DT)
+        vit = w
+      }
+      avant = p
+      if (auPassage === null && cc.mesh.position.x >= 6) auPassage = Math.abs(p.z)
+    } })
+    expect(calme, 'le voisin plus près que PASSAGE.voisinM, au calme').toBeLessThan(PASSAGE.voisinM - 0.04)
+    expect(i.min, `le coureur au plus près de l'invité : ${i.min.toFixed(3)} m`).toBeGreaterThanOrEqual(ECART_MIN_M)
+    expect(auPassage, 'l\'empreinte hors du couloir quand le coureur passe').toBeGreaterThanOrEqual(PASSAGE.demiLargeurM - 0.01)
+    expect(saut, `le pas sans saut : ${saut.toFixed(1)} m/s²`).toBeLessThan(SAUT_MAX_MS2)
+    expect(paire, `les deux invités jamais sous leur écart du calme : ${paire.toFixed(3)} m`).toBeGreaterThanOrEqual(calme - 1e-3)
+    expect(i.retour, 'revenu à sa place').toBeLessThan(1e-9)
+  })
+}
+
 describe('les PNJ calmes font un pas de côté devant qui court vers un point, puis reviennent à leur place', () => {
   it('un invité immobile sur la ligne : jamais à moins de 0,5 m du coureur, sans se tourner ni changer d\'état, puis revenu', () => {
     casSurLaLigne(reel)
@@ -394,6 +429,10 @@ describe('les PNJ calmes font un pas de côté devant qui court vers un point, p
 
   it('un voisin qui s\'approche pendant le pas : le pas recule, jamais à moins de 0,45 m de lui', () => {
     casVoisin(reel, { approche: true })
+  })
+
+  it.each(['pas', 'derriere'])('un voisin à 0,40 m au calme (%s) : le pas sort l\'empreinte du couloir, sans saut ni le serrer', ou => {
+    casVoisinSerre(reel, { ou })
   })
 })
 
@@ -456,7 +495,11 @@ const TEMOINS = {
   // Le pas de côté sans regarder les autres PNJ (le code de la seconde relecture de 3b.13)
   sansVoisins: ['        const k = pasLibre(s, d)\n', '        const k = s * d\n'],
   // L'écart au voisin pris depuis où il en est (le pas fait) et non depuis sa place : ce que la danse rapproche s'y cumule
-  cliquet: ['Math.min(PASSAGE.voisinM, ecart(0, 0))', 'Math.min(PASSAGE.voisinM, ecart(e.x, e.z))'],
+  cliquet: ['Math.min(PASSAGE.voisinM, calme)', 'Math.min(PASSAGE.voisinM, ecart(e.x, e.z))'],
+  // Le seuil à PASSAGE.voisinM seul, sans l'écart du calme : un voisin plus près au calme, le pas recule d'un coup
+  seuilSeul: ['Math.min(PASSAGE.voisinM, calme)', 'PASSAGE.voisinM'],
+  // L'écart du calme pris jusqu'à l'autre là où il est, son propre pas compris (le code de la quatrième relecture)
+  calmeDepuisLeurPas: ['const calme = ecart(0, 0, places)', 'const calme = ecart(0, 0)'],
   // Serré contre un voisin qui s'approche, le pas recule à l'amorti, sans se presser
   sansRecul: ['      serre = ecart(e.x, e.z) < seuil\n', '      serre = false\n'],
   // Le voisin qui retient le pas, sans qu'il passe jamais de l'autre côté : le pas raccourci, si court soit-il, lui suffit
@@ -504,7 +547,7 @@ describe('témoins rejoués : des copies de src/npc.js', () => {
     casSurLaLigne(n); casCorpsDansLeCouloir(n); casAncreDansLeCouloir(n); casAccroupi(n); casMur(n); casCoteGarde(n)
     casBoucle(n, { avantM: 0.8 }); casBoucle(n, { avantM: 2.4 })
     casExclus(n); casAutreScene(n); casSansTirage(n); casVoisin(n, { voisinZ: 1.1 }); casVoisin(n, { voisinZ: 0.85 })
-    casVoisin(n, { approche: true })
+    casVoisin(n, { approche: true }); casVoisinSerre(n, { ou: 'pas' }); casVoisinSerre(n, { ou: 'derriere' })
     for (const f of Object.values(FINS)) casFinDeCourse(n, f)
     casFinDeCourse(n, null, { arrivee: true })
   })
@@ -528,6 +571,15 @@ describe('témoins rejoués : des copies de src/npc.js', () => {
 
   it('l\'écart au voisin pris depuis le pas fait : le voisin qui s\'approche le serre ; rouge', () => {
     expect(rouge(() => casVoisin(copie('cliquet'), { approche: true }), /les deux invités au plus proche/)).toBe(true)
+  })
+
+  it('le seuil à PASSAGE.voisinM seul : le voisin plus près au calme, le pas part d\'un coup ; rouge', () => {
+    // (le voisin du côté du pas : l'invité serré dès l'entrée dans le couloir part à 1,5 m/s en une image)
+    expect(rouge(() => casVoisinSerre(copie('seuilSeul'), { ou: 'pas' }), /le pas sans saut/)).toBe(true)
+  })
+
+  it('l\'écart du calme pris jusqu\'au voisin déjà écarté : l\'invité derrière lui fait demi-tour d\'un coup ; rouge', () => {
+    expect(rouge(() => casVoisinSerre(copie('calmeDepuisLeurPas'), { ou: 'derriere' }), /le pas sans saut/)).toBe(true)
   })
 
   it('serré contre le voisin qui s\'approche, le pas qui recule à l\'amorti : il le laisse venir trop près ; rouge', () => {

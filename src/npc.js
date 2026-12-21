@@ -795,7 +795,7 @@ export class NPC {
   // image à l'autre) et son pas ne raccourcit pas (le corps ramené à l'ancre par la boucle, la danse l'en reportera
   // aussi loin). Les autres PNJ vivants de la scène (troisième relecture : le pas poussait un danseur dans son voisin) :
   // le pas ne mène pas son empreinte à moins de PASSAGE.voisinM de la leur (de leur ancre à leurs hanches), ni plus près
-  // que la danse seule ne les met, lui à sa place ; il s'arrête avant, et s'il laisse ainsi plus de PASSAGE.retenueM de
+  // que la danse seule ne les met, tous deux à leur place ; il s'arrête avant, et s'il laisse ainsi plus de PASSAGE.retenueM de
   // l'empreinte dans le couloir, il passe de l'autre côté ; serré contre un autre que la danse rapproche, il recule sans
   // amorti. Jamais plus vite que PASSAGE.pasMaxMS (quatrième relecture : à 3 m/s, les pieds d'un danseur patinaient).
   // Aucun tirage.
@@ -820,17 +820,23 @@ export class NPC {
       cx = e.x; cz = e.z
       // Les empreintes des autres PNJ vivants de la scène, hors des coureurs, et l'écart de la sienne à la plus proche,
       // décalée de (x ; z) depuis sa place
-      const autres = []
+      // (et à leur place, moins leur propre pas de côté)
+      const autres = [], places = []
       for (const n of PNJS) {
         if (n === this || !n.alive || COUREURS.has(n) || n.mesh.parent !== this.mesh.parent) continue
-        const [qx, qz] = n.corps()
+        const [qx, qz] = n.corps(), p = n._pasDeCote, px = p ? p.x : 0, pz = p ? p.z : 0
         autres.push([n.mesh.position.x, n.mesh.position.z, qx, qz])
+        places.push([n.mesh.position.x - px, n.mesh.position.z - pz, qx - px, qz - pz])
       }
-      const ecart = (x, z) => autres.reduce((p, [px, pz, qx, qz]) =>
+      const ecart = (x, z, liste = autres) => liste.reduce((p, [px, pz, qx, qz]) =>
         Math.min(p, ecartDesSegments(ax + x, az + z, hx + x, hz + z, px, pz, qx, qz)), Infinity)
-      // Le pas ne le mène pas à moins de PASSAGE.voisinM d'un autre, ni plus près de lui que la danse seule, à sa place
-      // (s'ils y sont plus près l'un de l'autre) : le pas suit ce que la danse fait des deux corps, image par image
-      const seuil = Math.min(PASSAGE.voisinM, ecart(0, 0)) - 1e-6
+      // Le pas ne le mène pas à moins de PASSAGE.voisinM d'un autre, ni plus près de lui que la danse seule, tous deux à
+      // leur place (s'ils y sont plus près l'un de l'autre) : le pas suit ce que la danse fait des deux corps, image par
+      // image ; l'autre déjà écarté de la même course, lui à côté de lui garde leur écart du calme (cinquième relecture :
+      // l'écart pris jusqu'à l'autre déjà écarté remontait le seuil à voisinM, et deux invités à 0,40 m l'un derrière
+      // l'autre ne pouvaient s'écarter côte à côte ; le second faisait demi-tour d'un coup à travers la ligne)
+      const calme = ecart(0, 0, places)
+      const seuil = Math.min(PASSAGE.voisinM, calme) - 1e-6
       // Le pas le plus long de ce côté (s), de sa place à d (celui qui sortirait toute l'empreinte du couloir, m), qui le
       // tient ainsi à l'écart des autres
       const pasLibre = (s, d) => {
