@@ -1143,4 +1143,32 @@ describe('annexes : mesures versionnées du sous-lot 3b', () => {
     expect(failed(r)).toEqual(['budget de M1'])
     expect(r[0].detail).toBe('651 appels (650 au plus)')
   })
+
+  // Tas JS (tasMo, relevé après un ramasse-miettes forcé ; indicatif, hors des critères du §6). Seconde relecture de
+  // 3b.16 : plat au départ de 3b (M6-1 49, M6-10 50, menu-final 47), il monte à la fin de 3b de 2,9 Mo par relance de
+  // M6 et de 6,5 Mo par arène PvP (menu-final 103 Mo). Origine : lot 5 N1 (cdb96bd, deux niveaux de détail par
+  // personnage), entrée avec main 2e1edcb, pas 3b. La correction revient au chantier du lot 5 : la garde est inscrite en
+  // échec connu (it.fails) sur l'annexe d'après ; elle passera au rouge le jour où le tas redevient plat, et il faudra
+  // alors la changer en it ordinaire. La mesure de départ, plate, la tient déjà (témoin qu'elle n'est pas vide).
+  const tas = (etapes, nom) => etapes.find(e => e.etape === nom).tasMo
+  const penteTas = etapes => ({
+    parRelanceM6: (tas(etapes, 'M6-10') - tas(etapes, 'M6-1')) / 9,
+    parArene: (tas(etapes, 'pvp-5') - tas(etapes, 'pvp-1')) / 4,
+    menuFinalContreM1: tas(etapes, 'menu-final') - tas(etapes, 'M1'),
+  })
+  const tasPlat = p => p.parRelanceM6 <= 0.5 && p.parArene <= 0.5 && p.menuFinalContreM1 <= 5
+
+  it('tas JS plat au départ de 3b (Moyen et Bas) : au plus 0,5 Mo par relance et par arène, 5 Mo au menu final', () => {
+    for (const [, depart] of APRES) {
+      const p = penteTas(annexe(depart).etapes)
+      expect([depart, p, tasPlat(p)]).toEqual([depart, p, true])
+    }
+  })
+
+  it.fails('tas JS plat à la fin de 3b (Moyen et Bas) : fuite connue du lot 5 N1, échec attendu', () => {
+    for (const [nom] of APRES) {
+      const p = penteTas(annexe(nom).etapes)
+      expect([nom, p, tasPlat(p)]).toEqual([nom, p, true])
+    }
+  })
 })
