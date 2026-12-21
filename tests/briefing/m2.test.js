@@ -311,13 +311,15 @@ describe('M2, la paire (T6), enchaîner (T7), le verre (T8)', () => {
   const paire = m => ({
     gL: translateSvg(m.$('#m2-gL')), gM: translateSvg(m.$('#m2-gM')),
     lbL: appliquer(m.$('#lbL'), [attr(m.$('#lbL'), 'x'), attr(m.$('#lbL'), 'y')]), lbM: appliquer(m.$('#lbM'), [attr(m.$('#lbM'), 'x'), attr(m.$('#lbM'), 'y')]),
-    plink: [...appliquer(m.$('#plink'), [attr(m.$('#plink'), 'x1'), attr(m.$('#plink'), 'y1')]), ...appliquer(m.$('#plink'), [attr(m.$('#plink'), 'x2'), attr(m.$('#plink'), 'y2')])],
+    plink: [...appliquer(m.$('#m2-plinkT'), [attr(m.$('#plink'), 'x1'), attr(m.$('#plink'), 'y1')]), ...appliquer(m.$('#m2-plinkT'), [attr(m.$('#plink'), 'x2'), attr(m.$('#plink'), 'y2')])],
   })
   it('la paire, ses noms et son lien passent au calque du plan (svg superposé), dans l\'ordre de peinture de la v1', async () => {
     const lu = await lireGele(POLO + 500, m => [...m.$('#m2-sur').children].map(e => e.id || e.localName))
-    expect(lu.filter(x => ['plink', 'm2-gL', 'm2-gM', 'lbL', 'lbM', 'm2-gR', 'flee', 'fleeT', 'b1', 'b2'].includes(x)))
-      .toEqual(['plink', 'm2-gL', 'm2-gM', 'lbL', 'lbM', 'm2-gR', 'flee', 'fleeT', 'b1', 'b2'])
+    expect(lu.filter(x => ['m2-plinkT', 'm2-gL', 'm2-gM', 'lbL', 'lbM', 'm2-gR', 'flee', 'fleeT', 'b1', 'b2'].includes(x)))
+      .toEqual(['m2-plinkT', 'm2-gL', 'm2-gM', 'lbL', 'lbM', 'm2-gR', 'flee', 'fleeT', 'b1', 'b2'])
     const m = await gele(POLO + 500)
+    // le lien bouge par son groupe, qui ne porte aucune classe (voir l'essai des règles qui déclarent transform)
+    expect(m.$('#m2-plinkT > #plink')).not.toBeNull(); expect(m.$('#m2-plinkT').getAttribute('class')).toBeNull()
     expect(m.$('#m2-gL > #pinL')).not.toBeNull(); expect(m.$('#m2-gM > #pinM')).not.toBeNull(); expect(m.$('#m2-gR > #retL')).not.toBeNull()
     expect(m.$('#plan > svg:not(.m2-sur) #pinL')).toBeNull()
     m.handle.cancel()
@@ -416,6 +418,27 @@ describe('noms, classes d\'état et maquette', () => {
     expect(m.handle.kit.errors).toEqual([])
     m.handle.cancel()
     expect([...vus].filter(a => !['transform', 'opacity', 'class', 'style'].includes(a)).sort()).toEqual([])
+  })
+  it('dans les svg superposés, aucun élément dont le script écrit l\'attribut transform n\'est visé par une règle qui déclare transform (une propriété CSS l\'emporte sur l\'attribut, le mouvement serait perdu dans le navigateur)', async () => {
+    const qui = [...lireCss(KITS[0].css).regles, ...regles]
+      .filter(r => r.declarations.some(([p]) => p === 'transform')).flatMap(r => r.selecteurs)
+    expect(qui).toContain('.st .pop.on')
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(PLAN)
+    const fautes = new Set()
+    const obs = new MutationObserver(recs => {
+      for (const r of recs) {
+        const el = r.target
+        if (r.attributeName !== 'transform' || !el.closest || !el.closest('.m2-sur')) continue
+        for (const sel of qui) { let ok = false; try { ok = el.matches(sel) } catch { /* sélecteur hors de jsdom */ } if (ok) fautes.add(`${el.id || el.localName} ← ${sel}`) }
+      }
+    })
+    obs.observe(m.root, { subtree: true, attributes: true, attributeFilter: ['transform'] })
+    for (let t = PLAN; t < TITRE; t += 16) await vi.advanceTimersByTimeAsync(16)
+    await flush(); obs.disconnect()
+    expect(m.handle.kit.errors).toEqual([])
+    m.handle.cancel()
+    expect([...fautes].sort()).toEqual([])
   })
   it('la maquette n\'a plus de tiret cadratin (titre de l\'onglet, commentaires)', () => {
     const maquette = readFileSync(join(RACINE, 'docs/superpowers/maquettes/cinematiques/briefing-m2.html'), 'utf8')
