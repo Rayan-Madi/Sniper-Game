@@ -76,7 +76,7 @@ Ce qu'on y lit :
 - **Rien ne redescend** : après la campagne, le menu porte 1 561 géométries et 358 textures pour 416 et 3 au départ. Le décor du menu est encore celui de M6 (145 appels, 2 890 triangles au lieu de 549 et 10 944).
 - **Chaque relance de M6** ajoute 89 géométries et 155 textures (des textures d'os : une par maillage animé de chacun des 27 PNJ). Les programmes, eux, restent à 69 : les mêmes shaders sont réutilisés.
 - **Chaque manche PvP** ajoute 84 géométries et 329 textures (54 PNJ de foule).
-- **Tas JS** : les 50 Mo de l'étape `menu` sont un relevé favorable, pas une valeur stable (voir les colonnes plus haut) ; à partir de M1, le tas monte de 50 à 60 Mo au fil des relances de M6 et à 70 Mo dans l'arène PvP.
+- **Tas JS** : les 50 Mo de l'étape `menu` sont un relevé favorable, pas une valeur stable (voir les colonnes plus haut) ; à partir de M1, le tas monte de 50 à 60 Mo au fil des relances de M6 et à 70 Mo dans l'arène PvP. Cela vaut pour cette référence du 7 octobre et jusqu'au départ de 3b ; depuis le lot 5 N1, le tas croît à chaque relance et à chaque arène (« Lot 3 : sous-lot 3b vérifié », section Mémoire, « Tas JS »).
 - **Triangles** : 2,65 M à la vue de départ de M6 (personnages jamais écartés hors champ, ombre de chacun d'eux), 5,5 M dans l'arène PvP. Seuils visés : 1,5 M en Moyen, 0,8 M en Bas (seuil Bas reformulé le 9 octobre 2026, spec §8 : 1,4 M pour le lot 1, 0,8 M au lot poids).
 
 Avec le `checkMemtest` d'après la tâche L8, cette référence dépasse toujours 4 seuils sur 5 (`tests/gfx/memtest.test.js`, « annexes »). Comparaison avec la fin du lot : « Après le lot 1 », plus bas.
@@ -355,6 +355,8 @@ bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copi
 bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> fumée" -- node scripts/fumee.mjs --exe=release/win-unpacked/Sniper.exe
 ```
 
+> Note du 21 décembre 2026 : depuis le renommage en LINE, l'exécutable s'appelle `Line.exe` (`--exe=release/win-unpacked/Line.exe`).
+
 **Refus avant tout lancement** (code 2, aucun profil créé, rien de lancé), dans cet ordre :
 
 - un argument autre qu'un seul `--exe=<chemin non vide>` : « --exe chemin » avec une espace (qui ferait vérifier `dist/` à la place du paquet), « --exe= » vide, deux `--exe=`, argument inconnu ; le script répond « argument refusé » et donne l'usage ;
@@ -368,7 +370,7 @@ bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copi
 - `electron/main.js` écrit « [fumee] debut » dès son départ : sans cette ligne au bout de 30 s, le script arrête Electron et ses processus fils (`taskkill /F /T`) et sort en 2. Le `main.js` du dépôt l'écrit toujours (testé) : le script dit « Electron n'a pas démarré la fumée (bloqué au lancement ?) » ; avec `--exe`, la cause peut aussi être un paquet d'avant cette ligne, qui contient déjà la chaîne `--fumee` (« relancer npm run dist ») ;
 - un arrêt peut rester sans effet : un `taskkill` en échec (statut non nul, ou `taskkill` introuvable) est dit sur la sortie d'erreur avec le PID, « taskkill /F /T /PID <pid> : statut <n> (l'arbre d'Electron n'est peut-être pas arrêté) », ou, si `taskkill` est introuvable, le message de l'erreur à la place de « statut <n> » (par exemple « spawnSync taskkill ENOENT »). L'arrêt est refait au délai de garde de 5 min, même après celui de 30 s ; Electron toujours là 10 s après n'est plus attendu : le script dit « Electron toujours là 10 s après son arrêt au délai de garde : plus attendu ; vérifier tasklist et l'arrêter à la main (taskkill /F /T /PID <pid>) », sort en 2 avec « FUMÉE ROUGE (<n> s) : Electron toujours là après son arrêt au délai de garde », suivie de « (aucune ligne « [fumee] debut » au bout de 30 s) » si c'est la première raison de l'arrêt, et rend le verrou Chrome au lieu d'attendre sans fin. Le profil, encore tenu par Electron, peut alors rester (« profil jetable non supprimé ») ;
 - le résultat est lu une fois les flux d'Electron fermés : Node ne promet pas qu'ils soient vidés à sa sortie, et la ligne de résultat peut arriver après. L'attente dure 2 s au plus, un processus fils de Chromium pouvant garder le tube ouvert ; à partir de sa sortie, plus rien n'est tué, son PID ayant pu être repris par un autre processus ;
-- interrompue une fois Electron lancé, dans sa console, par Ctrl+C (`SIGINT`), Ctrl+Pause (`SIGBREAK`) ou la fermeture de la console (`SIGHUP` : Windows laisse alors à node une dizaine de secondes, selon la documentation de Node, assez si le profil se supprime du premier coup), elle arrête d'abord l'arbre d'Electron (`taskkill /F /T` : Chromium tient les fichiers du profil tant qu'il tourne), supprime ensuite le profil et sort en 130 ; ces gestionnaires sont retirés en fin normale. Chemin vérifié au processus factice seulement, le test émettant le signal lui-même. `SIGTERM` est écouté, mais Windows ne le délivre jamais à node : un arrêt demandé par un autre processus (`process.kill`, `kill` de Git Bash, outil qui coupe la commande) y est un arrêt forcé, comme un `taskkill` sur node, et ne passe par aucun gestionnaire. Après un arrêt forcé, vérifier qu'aucun `electron.exe` (`Sniper.exe` avec `--exe`) ne reste (`tasklist`) et supprimer le dossier `sniper-fumee-*` laissé dans `%TEMP%` ;
+- interrompue une fois Electron lancé, dans sa console, par Ctrl+C (`SIGINT`), Ctrl+Pause (`SIGBREAK`) ou la fermeture de la console (`SIGHUP` : Windows laisse alors à node une dizaine de secondes, selon la documentation de Node, assez si le profil se supprime du premier coup), elle arrête d'abord l'arbre d'Electron (`taskkill /F /T` : Chromium tient les fichiers du profil tant qu'il tourne), supprime ensuite le profil et sort en 130 ; ces gestionnaires sont retirés en fin normale. Chemin vérifié au processus factice seulement, le test émettant le signal lui-même. `SIGTERM` est écouté, mais Windows ne le délivre jamais à node : un arrêt demandé par un autre processus (`process.kill`, `kill` de Git Bash, outil qui coupe la commande) y est un arrêt forcé, comme un `taskkill` sur node, et ne passe par aucun gestionnaire. Après un arrêt forcé, vérifier qu'aucun `electron.exe` (`Sniper.exe` avec `--exe` ; note du 21 décembre 2026 : depuis le renommage en LINE, `Line.exe`) ne reste (`tasklist`) et supprimer le dossier `sniper-fumee-*` laissé dans `%TEMP%` ;
 - un profil impossible à supprimer après 20 essais espacés de 300 ms (fichier encore tenu par un processus fils de Chromium ou par l'antivirus) est signalé sur la sortie d'erreur, « profil jetable non supprimé : <chemin> », à supprimer à la main ; le verdict du jeu n'en dépend pas (même code de sortie).
 
 Sortie : une fois les refus passés, ce qui est vérifié, `build vérifié : dist/index.html du <date> ; commit <commit court>, <n> lignes dans git status --porcelain` (le nombre de lignes, pas leur contenu ; avec `--exe`, la date de `resources/app.asar`, ou du dossier `resources/app` pour un paquet sans asar) : `dist/` et `release/` sont ignorés par git, rien d'autre ne lie le verdict à un commit. Un build refusé n'est jamais annoncé comme vérifié. Puis le JSON du scénario (`electron`, `origine`, `echecs`, `requetesBloquees`, `modeles`, `images`, `mission`, `sauvegarde`, `dureeMs`), puis FUMÉE VERTE ou FUMÉE ROUGE et ses raisons ; code 0 (vert), 1 (rouge), 2 (refus, ou aucun résultat : Electron arrêté avant d'écrire, sans « [fumee] debut » au bout de 30 s, tué au délai de garde, ou toujours là 10 s après et plus attendu), 130 (interrompue). Le vert demande le code 0 d'Electron **et** le critère 12 de la spec, relu par le script dans le JSON : aucun échec, aucune requête bloquée, des modèles chargés et aucun en échec, des images toutes décodées, la sauvegarde relue.
@@ -410,7 +412,7 @@ Retouches après le second tour (2 novembre 2026) : fumée refaite sur un build 
 
 **Profil obligatoire, vérifié sur le vrai Electron 42.5.0** (relecture de E1, même jour) : `electron . --fumee` sans `--profil` sort en 1 au bout de 1,8 s, avec « profil jetable manquant ». Avec `--profil=profil-relatif`, il sort en 1 avec « profil jetable refusé par Electron : profil-relatif (Path must be absolute) ». Dans les deux cas : aucun dossier `sniper-fumee-*` dans `%TEMP%`, aucun dossier `sniper-game` dans `%APPDATA%`, rien dans le dossier de travail, aucun processus Electron restant. La fumée complète, refaite ensuite, reste verte (4,1 s, mêmes chiffres que ci-dessus). Depuis la relecture finale, `electron/main.js` lit le dossier avant de le confier à Electron : un chemin qui n'existe pas sort sur « profil jetable introuvable » (c'est le cas d'un `profil-relatif` absent du dossier de travail), un dossier non vide sur « profil jetable non vide ». Ces deux refus ne sont vérifiés qu'au faux module : sur la machine partagée, le vrai Electron ne se lance que par `node scripts/fumee.mjs`, qui crée toujours un dossier vide.
 
-La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2.
+La fumée ne joue pas la mission (aucun tir) : elle prouve que le jeu construit démarre hors ligne, charge ses modèles et ses images, lance une mission et relit sa sauvegarde après un rechargement de la page (même processus Electron : la relance du jeu sur le même profil n'est pas vérifiée). Le jeu empaqueté (`--exe`) se vérifie à la tâche E2 (section « Lot 5 : paquet Electron (tâche E2) », plus bas).
 
 ## Cinématiques v2 : coût de rendu (`scripts/cine-perf.mjs`, `2026-10-28-cine-*.json`)
 
@@ -540,3 +542,543 @@ Captures gelées du jeu, v1 contre v2 (`scripts/shots.mjs`, `BASE_URL=http://loc
 - **Bouts du tour** : animations arrêtées par une feuille ajoutée (page temporaire autour de la maquette, `animation-play-state: paused` et délai négatif), au début et à la fin du tour : la pluie couvre toute la vitre du prologue A et tout le panorama de m3, sans bande découverte ; à mi-tour, la bande du signal passe au milieu de l'image. Captures dans `shots/c5/` (non versionné).
 
 **Relecture de C5 (24 novembre 2026)** : v1 et v2 recapturées par le relecteur (`shots/c5-revue/`, non versionné, même script), prologue A à 6 000 ms et épilogue (libres) à 40 000 ms. Entre elles, le même jour : 5 pixels d'écart 1 au prologue A, identiques à l'octet à l'épilogue. Contre les captures du 2 novembre, v1 comme v2 : 98 184 pixels, écart 34, au prologue A ; 78 126 à 78 338 pixels, écart 23, à l'épilogue ; sur toute l'image, des contours décalés d'une fraction de pixel. L'écart vient de l'environnement, pas de C5 : Chrome a été mis à jour entre les deux dates (dossier de la version 158.0.8127.38 installé le 23 novembre). Les captures de `shots/c5/` ne servent donc de référence à aucune comparaison ultérieure : C6 et les suivantes capturent la v1 et la v2 dans la même séance (spec §1, « Gel des captures »).
+
+## Lot 3 : sonde de lisibilité (porte de décision 3.0, tâche S0)
+
+Mesure du 28 octobre 2026, avant tout changement des cartes (spec du lot 3, §1 « 3.0 » et §4 ; plan du lot 3a, tâche S0). Fichiers : `2026-10-28-sonde-lisibilite.json` (le relevé écrit par le script, critère appliqué) et les 26 captures du dossier `2026-10-28-sonde-lisibilite/` (JPEG de 10 à 35 ko).
+
+### Ce que c'est
+
+La route de développement `?sonde=1` (`src/main.js` ; `src/gfx/sonde.js`, `src/gfx/sondeScene.js`) monte la carte actuelle d'une mission, sans PNJ, place l'œil au poste prévu par la spec, lui donne le profil de la mission (plans proche et lointain, brume, soleil) et le zoom de la lunette. Elle pose les modèles imposés de la spec §3 côte à côte sous le point regardé, tournés vers le poste : sans teinte, à leur hauteur d'ajustement exacte (`fitHeight` de leur pool, sans la variation `heightVar` du jeu : 1,85 m pour les pools des cibles et des gardes, 1,8 m pour celui des civils, où sont Mira et Verne), dans leur pose Idle, sans ombre en Moyen ni en Bas (le rôle d'ombre « civil » des cibles de M2 à M6, spec §2 e). Les cibles restent sur la zone d'apparition actuelle (spec §1 : « les modèles imposés posés sur la zone actuelle ») : seul l'œil recule.
+
+Chaque personnage est mesuré par un rendu d'identification : lui seul, en blanc uni sur noir, sans brume, dans une cible de rendu de la taille du tampon de dessin. Ce sont donc des pixels réellement rendus : en Bas, le tampon fait 1 440 × 810 pour un écran de 1 920 × 1 080, et c'est sur eux que porte le critère de la spec §4. Silhouette : hauteur du masque. Tête : ce qui dépasse au-dessus du bas de ses zones de tir (crâne et bas du visage, `src/shot/hitzones.js`), cheveux et casque compris. Buste : largeur du masque entre les hanches et le bas de la tête, bras compris (le « torse (largeur) » du rapport M3). Les cheveux et les cils des GLB, transparents à opacité nulle et invisibles en jeu, n'entrent pas dans le masque.
+
+`scripts/capture-mission.mjs` (cible `sonde`) ouvre un Chrome neuf par capture (SwiftShader, hasard à graine, écran émulé de 1 920 × 1 080 : sans interface, `--window-size=1920,1080` ne laisse à la page que 1 904 × 985), garde le carré de 838 px qui contient le cercle de la lunette, en JPEG de qualité 85, relève les mesures de la page et applique le critère (`scripts/sonde.mjs`). Le même code redonne les mêmes octets : trois passes pour les postes de 155, 138 et 430 m, deux pour celui de 250 m.
+
+Rendu interrompu : une passe relancée le 28 octobre 2026 sur une machine saturée a perdu le contexte WebGL de deux pages. Le jeu y affichait son écran « LE RENDU A ÉTÉ INTERROMPU », que le script a capturé et versé dans l'annexe sans erreur, à la place de `sonde-250m-x8-bas.jpg` et `sonde-430m-x12-bas.jpg` (deux JPEG identiques de 37 718 octets ; les mesures, prises avant la perte, étaient justes). Ces deux images ont été remises à celles du commit. Depuis, chaque capture est gardée (`scripts/garde-rendu.mjs`) : l'état du rendu est lu dans la page juste avant et juste après elle. Un contexte WebGL perdu, l'écran du rendu interrompu affiché ou une page rechargée font refuser l'image, sans rien écrire, puis refaire la capture dans un Chrome neuf (trois essais en tout, 5 s entre deux). Une passe où une capture échoue malgré tout laisse l'annexe telle quelle. Vérifié dans Chrome en perdant le contexte pour de bon (`WEBGL_lose_context`) sur la page de `sonde-430m-x12-bas` : sans la garde, la capture redonne les 37 718 octets de l'incident ; avec elle, l'image est refusée, et le nouvel essai redonne l'image de l'annexe à l'octet près.
+
+Traçabilité : le relevé porte `267ca90 (modifié)`, car la passe de l'annexe a tourné sur l'arbre de travail de la tâche, avant son commit (`2f93e10`). Le code du jeu n'a pas changé depuis (`970b8ba` et `b89e97e` ne touchent qu'aux scripts de capture, à leurs tests et aux documents), et les passes refaites sur ces commits redonnent les images de l'annexe à l'octet près et ses mesures à l'identique. Sur `2f93e10`, la passe du rendu interrompu redonne les mesures des 26 captures et 24 de leurs images (les deux autres sont l'écran de l'incident). Ces deux-là ont été refaites depuis : `sonde-250m-x8-bas.jpg` sur `970b8ba` (relecture de S0), `sonde-430m-x12-bas.jpg` sur `b89e97e`, avec les cinq autres captures du poste de 430 m, verdict compris. Dossiers locaux, non versionnés : `shots/sonde-lisibilite/`, `shots/relecture-s0/`, `shots/s0-trace-b89e97e/`.
+
+```bash
+ANNEXE_SONDE=2026-10-28-sonde-lisibilite node scripts/capture-mission.mjs sonde-lisibilite sonde   # 26 captures, une dizaine de minutes
+node scripts/capture-mission.mjs essai sonde-430m                                                   # un seul poste
+MISSION=4 PARAMS='poste=0,37.5,428.5&regard=0,1.2,0&zoom=16&far=1700&brume=lin:150:1600&modele=mafia_henchman' node scripts/capture-mission.mjs essai sonde-libre
+```
+
+### Postes
+
+| Poste | Mission, carte actuelle | Œil | Point visé (le groupe dessous) | Plongée | Profil | Personnages, de gauche à droite | Signe compté | Zoom maximum de base |
+|---|---|---|---|---|---|---|---|---|
+| 155 m | M3, le port, de nuit | cabine de la grue G3 (-28 ; 41 ; 146) | centre de la zone (0 ; 1,345 ; -0,5), à 154,3 m | 14,9° | plans à 0,5 et 600 m, brume exponentielle 0,0035, soleil de la carte | Vosko (`gangster_man_01`), Mira (`mafia_woman_03`), à 1,4 m | buste | ×10 |
+| 138 m | M5, le convoi | crête, 20 m au-dessus de la route (30 ; 20,2 ; 129,36) | la route (0 ; 1,2 ; -4) | 7,9° | plans à 0,5 et 1 000 m, brume exponentielle 0,0016, couchant derrière à gauche, 13° au-dessus de l'horizon | Kessler (`mafia_boss`) | tête | ×12 |
+| 430 m | M4, la base, à midi | château d'eau (0 ; 37,5 ; 428,5) | centre du dépôt (0 ; 1,2 ; 0) | 4,8° | plans à 1 et 1 700 m, brume linéaire de 150 à 1 600 m, soleil vers (4, 60, 2) | Verne (`mafia_woman_02`), Halder (`mafia_henchman`), Rossi (`mafia_woman_01`), à 5 m | tête | ×20 |
+| 250 m | M4, haut du repli de 120 à 250 m | château d'eau (0 ; 37,5 ; 247,35) | centre du dépôt | 8,4° | celui de 430 m | les mêmes, à 2,5 m | tête | ×20 |
+
+Le signe compté est celui des critères de la spec (§2, 3c et 3d) : le buste en M3 (costume sombre contre t-shirt clair ; le chignon de Mira n'y fait que 8 px à ×10), la tête en M4 (casque de Halder, chignon de Verne) et en M5 (la casquette d'officier de Kessler, encore à poser). Zooms : ×8, ×12 et ×20, plus le zoom maximum de base de la mission (×10 en M3) ; Moyen et Bas.
+
+### Mesures
+
+Pixels rendus, dans l'ordre silhouette, tête (hauteur), buste (largeur) :
+
+155 m (M3)
+
+| Zoom | Qualité | Vosko : silhouette, tête, buste | Mira : silhouette, tête, buste |
+|---|---|---|---|
+| ×8 | Moyen | 96, 15, 30 | 92, 13, 25 |
+| ×8 | Bas | 72, 11, 22 | 70, 11, 18 |
+| ×10 | Moyen | 120, 18, 37 | 116, 17, 31 |
+| ×10 | Bas | 90, 14, 28 | 87, 13, 23 |
+| ×12 | Moyen | 145, 22, 46 | 140, 21, 37 |
+| ×12 | Bas | 108, 17, 34 | 104, 15, 28 |
+| ×20 | Moyen | 240, 36, 76 | 232, 34, 62 |
+| ×20 | Bas | 180, 27, 57 | 174, 26, 47 |
+
+138 m (M5)
+
+| Zoom | Qualité | Kessler : silhouette, tête, buste |
+|---|---|---|
+| ×8 | Moyen | 111, 20, 39 |
+| ×8 | Bas | 83, 14, 29 |
+| ×12 | Moyen | 166, 29, 59 |
+| ×12 | Bas | 125, 22, 45 |
+| ×20 | Moyen | 277, 49, 98 |
+| ×20 | Bas | 207, 36, 74 |
+
+430 m (M4)
+
+| Zoom | Qualité | Verne : silhouette, tête, buste | Halder : silhouette, tête, buste | Rossi : silhouette, tête, buste |
+|---|---|---|---|---|
+| ×8 | Moyen | 33, 4, 10 | 35, 6, 12 | 34, 5, 10 |
+| ×8 | Bas | 26, 4, 8 | 27, 5, 10 | 26, 3, 7 |
+| ×12 | Moyen | 51, 7, 15 | 53, 9, 19 | 52, 8, 14 |
+| ×12 | Bas | 38, 5, 11 | 40, 7, 14 | 39, 6, 11 |
+| ×20 | Moyen | 84, 11, 25 | 88, 15, 31 | 87, 13, 24 |
+| ×20 | Bas | 63, 9, 18 | 66, 11, 23 | 65, 10, 18 |
+
+250 m (repli de M4)
+
+| Zoom | Qualité | Verne : silhouette, tête, buste | Halder : silhouette, tête, buste | Rossi : silhouette, tête, buste |
+|---|---|---|---|---|
+| ×8 | Moyen | 58, 8, 17 | 60, 10, 21 | 60, 9, 17 |
+| ×8 | Bas | 43, 6, 13 | 45, 7, 16 | 44, 6, 12 |
+| ×12 | Moyen | 87, 12, 25 | 91, 16, 33 | 89, 13, 25 |
+| ×12 | Bas | 66, 9, 19 | 68, 11, 25 | 67, 10, 18 |
+| ×20 | Moyen | 146, 21, 42 | 152, 26, 54 | 149, 22, 42 |
+| ×20 | Bas | 109, 15, 31 | 114, 19, 41 | 112, 17, 32 |
+
+Mesure contre calcul : les silhouettes mesurées valent de 0,96 à 1,02 fois le calcul (`pixelsAttendus`, `src/gfx/sonde.js` : hauteur d'ajustement, plongée, champ vertical de 60 / zoom), sur les 26 captures. L'écart tient à la pose Idle et à l'arrondi au pixel : les calculs de la spec (86 px et 12,5 px à 430 m, 123 px à 155 m, 166 px à 138 m, en 1080p) se vérifient sur le vrai rendu.
+
+### Critère par défaut et décision (spec §4)
+
+Silhouette d'au moins 80 px et signe d'au moins 10 px, en Bas, au zoom maximum de base de la mission ; le plus petit des personnages décide :
+
+| Mission | Distance | Zoom maximum de base | Silhouette, en Bas | Signe, en Bas | Critère |
+|---|---|---|---|---|---|
+| M3 | 155 m | ×10 | 87 px (Mira) | buste : 23 px (Mira) | tient |
+| M5 | 138 m | ×12 | 125 px (Kessler) | tête : 22 px (Kessler) | tient |
+| M4 | 430 m | ×20 | 63 px (Verne) | tête : 9 px (Verne) | ne tient pas |
+| M4 | 250 m | ×20 | 109 px (Verne) | tête : 15 px (Verne) | tient |
+
+- **M4 passe au repli, à titre provisoire** (décision 11 de la spec, §4 : jusqu'à la réponse de Rayan, ou jusqu'à la fin de 3a s'il n'a pas répondu) : à 430 m, Verne (1,8 m, la plus petite des trois) ne fait que 63 px en Bas à ×20, et sa tête 9 px ; Halder et Rossi 66 et 65 px. Au haut de la fourchette, 250 m, le critère tient avec de la marge (109 px, tête 15 px). Le champ `decisionM4` du relevé est le verdict du critère par défaut, lu en pixels du tampon. Tranché depuis par Rayan, le même jour, après avoir regardé les deux captures : **M4 garde 430 m** (décision 11 de la spec, « fais le dur ») ; le repli est écarté.
+- **Pixels du tampon ou de l'écran** : c'est cette lecture qui tranche. Les mesures comptent les pixels du tampon de dessin (en Bas, 1 440 × 810, agrandi d'un tiers pour remplir l'écran de 1 920 × 1 080), comme le risque 2 de la spec (§5 : « environ 65 px réels en Bas ») ; les captures, elles, montrent l'écran. À l'écran, Verne fait environ 84 px à 430 m et sa tête 12 px : comptés ainsi, les pixels tiendraient le critère (en Moyen, où tampon et écran coïncident, 84 px et tête de 11 px). Les deux images à comparer, `sonde-430m-x20-bas.jpg` et `sonde-250m-x20-bas.jpg`, ont été envoyées à Rayan le 28 octobre 2026 avec cette explication.
+- Distance où le critère tiendrait encore au même zoom (la taille suit 1 / distance) : environ 340 m pour M4 à ×20, 169 m pour M3 à ×10, 216 m pour M5 à ×12. C'est la silhouette qui lâche la première en M4.
+- M3 et M5 tiennent à leur distance.
+
+### Ce que montrent les captures
+
+- **430 m** : à ×20, les trois officiers se distinguent à leur tenue, en Moyen comme en Bas : tailleur bleu nuit (Verne), armure noire et casque (Halder), chemise blanche (Rossi). Leurs têtes ne sont plus que des taches de 9 à 15 px : le chignon de Verne ne se lit pas. À ×8 et ×12, ce sont trois silhouettes de 26 à 53 px. Le critère de la spec (silhouette et tête) est plus sévère que ce que l'œil reconnaît à la tenue : `sonde-430m-x20-bas.jpg` et `sonde-250m-x20-bas.jpg` sont les deux images à comparer pour revenir, ou non, sur la décision.
+- **155 m**, de nuit : la taille suffit, mais le costume sombre de Vosko se perd sur le quai sombre, quand le t-shirt clair de Mira se voit. C'est le risque 3 de la spec (nuit illisible sans marqueur) : 3c devra éclairer la zone.
+- **138 m** : Kessler se lit à tous les zooms. Il est ici debout sur la route ; assis dans la jeep (3d), seule sa partie haute dépassera.
+- **Les cartes d'aujourd'hui** : leur sol s'arrête à 100 m du centre en M3 et M4, à 150 m en M5 ; au-delà, la couleur du fond (bandes unies en haut et en bas des captures de M4 à ×8 et ×12). Sur la ligne de visée de M4, les piliers et la plateforme de l'ancienne tour de garde restent dans le champ, d'où l'écart entre les officiers (5 m, puis 2,5 m à 250 m, où le carré de la lunette ne couvre que 5 m de part et d'autre du point visé à ×20). En M5, l'ancien promontoire du tireur, 30 m devant la route, cacherait Kessler depuis un œil dans l'axe : l'œil est décalé de 30 m le long de la route (visée à 78° de la route). 3c et 3d refont ces cartes.
+
+## Lot 3 : socle vérifié (tâche A9)
+
+Vérifications du 24 novembre 2026, toutes les tâches du socle faites (S0, A1 à A8 et leurs relectures, K0), sur `153696b`. Elles répondent aux critères de fin de 3a (spec du lot 3, §2, « Critères de fin 3a ») et à la tâche A9 du plan du lot 3a.
+
+### Mémoire et performance (`2026-11-24-memtest-socle-lot3.json`, `2026-11-24-memtest-socle-lot3-bas.json`)
+
+```bash
+node scripts/memtest.mjs --check --qualite=moyen --comparer=2026-10-09-memtest-apres-lot2.json --annexe=2026-11-24-memtest-socle-lot3.json
+node scripts/memtest.mjs --check --qualite=bas --comparer=2026-10-09-memtest-apres-lot2-bas.json --annexe=2026-11-24-memtest-socle-lot3-bas.json
+```
+
+SwiftShader, arbre propre (`153696b` dans les annexes : les mesures précèdent tout changement de la tâche A9), une mesure de chaque, finie du premier essai (216 s et 227 s). Les cinq seuils du lot 1 sont tenus en Moyen et en Bas, et M6 reste à ±3 % du lot 2 :
+
+| | Fin du lot 2, Moyen | Socle, Moyen | Fin du lot 2, Bas | Socle, Bas |
+|---|---|---|---|---|
+| Menu de départ : géométries, textures, programmes, appels, triangles | 409, 3, 5, 540, 10 506 | identique à l'unité | 409, 3, 5, 540, 10 506 | identique à l'unité |
+| M6 à la vue de départ : appels, triangles | 294, 1 422 955 | 289 (-1,7 %), 1 390 854 (-2,3 %) | 290, 1 330 361 | 285 (-1,7 %), 1 298 260 (-2,4 %) |
+| Retour de campagne (`menu-campagne`) : géométries, textures, programmes | 447, 32, 31 | 447, 32, 39 | 447, 32, 19 | 447, 32, 27 |
+| Relances de M6, arènes PvP | Δ = 0 | Δ = 0 | Δ = 0 | Δ = 0 |
+| Arène PvP : géométries, textures, programmes, appels, triangles | 122, 357, 34, 445, 2 748 345 | 122, 357, 42, 445, 2 748 345 | 122, 357, 22, 445, 2 748 345 | 122, 357, 30, 445, 2 748 345 |
+| Fin de partie (`menu-final`) | 447, 32, 34 | 447, 32, 42 | 447, 32, 22 | 447, 32, 30 |
+| Tas JS à `M6-10`, puis à `menu-final` (indicatif) | 56 Mo, 52 Mo | 50 Mo, 47 Mo | 56 Mo, 52 Mo | 50 Mo, 47 Mo |
+
+Vues de départ des missions, appels et triangles :
+
+| Mission | Lot 2, Moyen | Socle, Moyen | Lot 2, Bas | Socle, Bas |
+|---|---|---|---|---|
+| M1 | 608, 386 303 | 607, 365 940 | 599, 289 249 | 596, 264 710 |
+| M2 | 382, 642 205 | 361, 550 293 | 364, 448 097 | 357, 457 699 |
+| M3 | 156, 606 084 | 142, 560 526 | 139, 400 884 | 136, 421 635 |
+| M4 | 212, 855 771 | 177, 414 211 | 186, 553 517 | 169, 368 707 |
+| M5 | 297, 486 082 | 279, 387 260 | 280, 245 961 | 271, 202 072 |
+| M6 | 294, 1 422 955 | 289, 1 390 854 | 290, 1 330 361 | 285, 1 298 260 |
+
+- **Hors des missions, seuls les programmes changent** : le menu de départ est celui du lot 2 à l'unité près ; aux retours au menu et dans l'arène PvP, géométries, textures, appels et triangles aussi ; les programmes de shaders, gardés pour la session, sont 8 de plus dans les deux préréglages (les variantes des modèles que dessinent désormais les missions : 7 à la tâche A6, une de plus à la tâche A7).
+- **Les missions changent avec leurs visages, leurs marqueurs et leur hasard** : modèles imposés aux cibles et gardes de M4 en `mafia_boss` (A6), marqueurs retirés de M2 à M5 et ombre des cibles coupée en Moyen (A7), PNJ placés autrement en M2, M3 et M4 (chaque objet three tire quatre nombres au hasard pour son identifiant : les objets des marqueurs en moins décalent le hasard à graine). M4 perd ainsi plus de la moitié de ses triangles en Moyen (gardes en `mafia_boss`, plus légers, et ombres des cibles en moins) ; en Bas, sans aucune ombre de personnage, M2 et M3 en gagnent un peu (d'autres PNJ dans le champ). Mêmes nombres, à l'unité près, que la mesure de la tâche A7 (`shots/memtest-2026-11-24T12-35-31.json` et `…T12-39-04.json`, locaux) : la tâche A8 ne change aucune étape.
+- Garde : `tests/gfx/memtest.test.js`, « annexes : mesures versionnées du socle du lot 3 » (cinq seuils en Moyen et en Bas sur l'arbre commité, M6 à ±3 % du lot 2, menu de départ du lot 2 à l'unité près, retours au menu et PvP aux géométries, textures, appels et triangles du lot 2 ; témoins : la référence d'avant le lot 1, autre menu ; une arène qui garde une texture ; une étape absente).
+
+### Captures
+
+`QUALITE=moyen`, SwiftShader, `scripts/capture-mission.mjs` de `153696b` des deux côtés. Avant : le code du lot 2, `main` à `3cd328d` (la base de la branche), extrait par `git archive` hors du dépôt et servi par un second Vite (port 5191, `three` pris dans le `node_modules` du dépôt, cache à part, arrêté ensuite) ; après : la branche. Dossiers locaux `shots/a9-lot2/` et `shots/a9-final/`, non versionnés ; empreintes SHA-256 (16 premiers caractères) :
+
+| Vue | Lot 2 | Socle | Comparaison |
+|---|---|---|---|
+| menu | `8002ed31843e8eba` | `8002ed31843e8eba` | identiques à l'octet |
+| M1 | `5307c86dfe74a937` | `94d76d74b4eebadd` | à l'œil : la fiche, les civils |
+| M2 | `da2efa9978ecd4de` | `d9bdfb44900bd3fa` | à l'œil : la fiche, les marqueurs, les PNJ |
+| M3 | `1ed617aa2bb65bb9` | `98e1134dd5acf35b` | à l'œil : la fiche, le marqueur, les PNJ |
+| M4 | `5d5f83c8a0fd3081` | `d5f09b08fdbd3681` | à l'œil : la fiche, les marqueurs, les PNJ et leurs ombres |
+| M5 | `9b69c96e54bf74cf` | `b96a66748d6aec3b` | à l'œil : la fiche seule |
+| M6 | `002daa8df482e821` | `a5da478f4de9fa85` | à l'œil : la fiche, la foule |
+
+- **Menu identique à l'octet près au lot 2**, capturé le même jour. Contre les captures du lot 2 faites avant le 24 novembre 2026 (`shots/l8-moyen/`, `shots/t8-lot2/`, `shots/lot3-a5-final/` : `4c10cd8c7b1aa076`), 1 386 pixels diffèrent, tous sur le lissage des textes et des cadres des boutons du menu : la machine est passée sous Windows 11 entre-temps (Chrome et rendu des polices), le décor 3D est identique au pixel près ; le code du lot 2, capturé aujourd'hui, donne le menu du socle. Les comparaisons à l'octet se font donc entre captures d'un même jour.
+- **M1 à M6, chaque image regardée** (planches côte à côte, avant et après, et masque des pixels qui diffèrent) : dans les six missions, les pixels qui diffèrent sont tous sur la fiche ou sur les personnages (silhouettes, ombres, marqueurs), et le décor est identique au pixel près hors d'eux ; changent la fiche des cibles en haut à gauche (« DOSSIER 0n », qui remplace en M6 l'encadré « CIBLE À IDENTIFIER »), les marqueurs rouges (gardés en M1 seulement), les visages et les places des PNJ (casting de A6, hasard décalé), les gardes de M4 en armure sable (`mafia_boss`) et, en plein jour en M4, l'ombre des cibles. M5 ne change que par sa fiche : le convoi n'est pas encore dans le champ.
+- **Socle contre la fin de la tâche A8** (`shots/a8-final/`, même jour) : menu, vues de départ de M1 à M6, lunette ouverte en M2 et M4 et tir visé en M2 et M4 (`VISER=cible`) identiques à l'octet près. Le tir droit devant (sans `VISER`), capturé en plus, touche le parasol de la place en M2 (31 m, un garde alerté) et le sol de l'aire de M4 (34 m).
+- **Retours au menu** (`retour1`, `retour3`, `retour6` : trois tirs manqués, pause, MENU) : de 12 à 33 objets hors de la carte avant le retour (PNJ, cadenas, marques, gerbes, sillage), aucun au menu (`{"fond":"87a0b0","horsCarte":[]}`), qui propose COMMENCER, REPRENDRE : MISSION 3 et REPRENDRE : MISSION 6.
+
+### Parcours réels (`scripts/verif-mission.mjs`)
+
+`node scripts/verif-mission.mjs` (sans argument : les 19 scénarios), sur la carte graphique, contre le Vite du port 5173 : **19 verts** en une passe, dont `tete` (M2 debout et accroupie, M6 assis : HEADSHOT), `culasse` (revenue 1,205 s après le coup, à l'horloge de la mission), `occlusion`, `son`, `cadenas`, `convoi`, `civil-echap` et les scénarios de l'aide. Le socle n'en ajoute aucun : ses briques de la tâche A8 (sorties, réaction, fenêtres, radio, fin différée) ne servent encore à aucune mission ; elles sont vérifiées par leurs tests et par les essais dans le vrai jeu de la tâche A8 (spec, précisions de A8).
+
+`difficulte` (8 essais par mesure ; rapport sans seuil, qui ne rougit que si la mesure échoue) :
+
+| Mesure | Tête | Torse | Membre | Manqué | Autre PNJ |
+|---|---|---|---|---|---|
+| Au repos, visée au crâne, cible menée | 8 | 0 | 0 | 0 | 0 |
+| Stress plein (lunette tenue 14 s), même visée | 2 | 2 | 0 | 4 | 0 |
+| En fuite, visée au torse sans la mener | 6 | 1 | 0 | 1 | 0 |
+| En fuite, visée au torse en la menant | 1 | 7 | 0 | 0 | 0 |
+
+- **La cible en fuite qu'on ne mène pas est désormais touchée** (7 sur 8, contre 0 sur 62 au lot 2) : la balle réelle (tâche A4) vole 0,04 s à 31 m au lieu des 0,45 s fixes d'avant, et la cible n'y parcourt que 19 cm au lieu de 2,2 m. À 430 m (M4, sous-lot 3c), le vol durera 0,54 s et mener redeviendra nécessaire. Le tir au torse d'une cible qui court prend souvent la tête, comme au lot 2 (8 têtes sur 60 touches menées).
+- Huit essais ne donnent qu'une tendance : la passe de 64 essais du lot 2 reste la mesure des proportions, à refaire sur les longues distances (plan de 3c, tâche 3c.14).
+
+### Fiche des cibles et lentille de la lunette (relecture de A7)
+
+Mesure de la limite relevée à la relecture de A7 : `#target-dossier` (`index.html` : en haut à gauche, à 24 px du bord et 90 px du haut, largeur `clamp(176px, 16vw, 240px)`) contre le bord noir de la lunette ouverte (`drawScope`, `src/scope.js` : cercle de rayon 1,02 × R au centre de l'écran, R = 0,38 × min(W, H), soit le bord gauche de la lentille à W / 2 - 0,38 × 1,02 × min(W, H) du bord gauche). Chrome sans interface (carte graphique), la mission montée et sa fiche affichée, la fenêtre émulée (`Emulation.setDeviceMetricsOverride`) à dix tailles courantes, puis de 400 à 1 600 px de haut par pas de 10 px dans quatre formats ; à chaque taille, le rectangle de la fiche lu dans la page (`getBoundingClientRect`) : elle touche quand son point le plus proche du centre est à moins de 1,02 × R. Script jetable, hors du dépôt.
+
+| Fenêtre | Fiche de M4 (trois entrées) : largeur × hauteur | Bord de la lentille | Marge (négative : dans la lentille) |
+|---|---|---|---|
+| 800 × 600 | 176 × 265 | 167 px | -33 px |
+| 1 024 × 768 | 176 × 265 | 214 px | 16 px |
+| 1 280 × 1 024 | 205 × 236 | 243 px | 55 px |
+| 1 280 × 720 | 205 × 236 | 361 px | 134 px |
+| 1 366 × 768 | 219 × 236 | 385 px | 147 px |
+| 1 920 × 1 080 | 240 × 236 | 541 px | 310 px |
+
+| Format | Plus grande fenêtre où la fiche de M4 touche | M2 (deux entrées) | M3 (deux entrées) |
+|---|---|---|---|
+| 16:9 | aucune (de 711 × 400 à 2 844 × 1 600) | aucune | aucune |
+| 16:10 | 768 × 480 | 768 × 480 | 768 × 480 |
+| 4:3 | 947 × 710 | 907 × 680 | 920 × 690 |
+| 5:4 | 1 025 × 820 | 938 × 750 | 950 × 760 |
+
+- Au-delà de chacune de ces fenêtres, la fiche ne touche plus la lentille, à aucune taille de la série. Le commentaire d'`index.html` (« dans la marge noire de la lunette jusqu'en 4:3 ») vaut donc à partir de 960 × 720 en 4:3 (1 024 × 768 : 16 px de marge) ; en 800 × 600, la fiche de M4 entre de 33 px dans la lentille, celles de M2 et M3 de 30 et 32 px.
+- **En 16:9, « aucune » ne vaut que dans la série** (de 400 à 1 600 px de haut). Par le calcul : à 176 px de large, le bord droit de la fiche est à 200 px du bord gauche (24 + 176), et elle couvre la hauteur du centre de l'écran ; le bord de la lentille est à W / 2 - 0,3876 × H, soit 0,501 × H en 16:9. À 711 × 400, il reste 0,46 px de marge ; sous 400 px de haut (709 × 399 : -0,15 px), la fiche toucherait aussi en 16:9.
+- **Lignes coupées** : à 176 px de large (fenêtres de moins de 1 100 px) et jusqu'à 200 px environ, des lignes passent sur deux, dans tous les formats : les signes de M4 (« TAILLEUR BLEU NUIT », « CHEMISE BLANCHE ») jusqu'à 1 248 px de large, les noms des frères de M2 (« LUC SANCTECHAIR », « MARC SANCTECHAIR ») jusqu'à 1 216 px, « CHEVEUX PLAQUÉS » de M3 jusqu'à 1 120 px. Dès 1 280 px de large (205 px de fiche), aucune.
+- Non bloquant (les fenêtres de jeu courantes, 1 280 × 720 et au-delà, n'ont ni contact ni ligne coupée) ; reste connu de `docs/superpowers/REPRISE.md`.
+
+## Lot 5 : paquet Electron (tâche E2)
+
+Le jeu n'avait jamais été empaqueté (spec du lot 5, §0.4). Réglages de `package.json`, gardés par `tests/paquet.test.js` :
+
+- **`three` en `devDependencies`** : Vite l'embarque dans `dist/` ; en `dependencies`, electron-builder le copiait en plus dans `app.asar` (`node_modules/three`). Seule dépendance de production permise : `ws` (relais du lot 6, tâche R2), permise sans être exigée. Comptent comme dépendances de production `dependencies` et `optionalDependencies` (electron-builder copie les deux), `peerDependencies` (npm les installe pour la racine) et `bundleDependencies`. `package-lock.json` suit (`three` marqué `dev`), mis à jour par `npm install --package-lock-only --offline` (aucun accès réseau) ;
+- **`build.files`** : chaque motif nomme son dossier de tête (`dist/`, `electron/`, demain `server/` au lot 6), jamais `node_modules` ni `modeles` (sources des GLB de la tâche G1), jamais un joker de tête ni la racine (`.`, `..`), en `/` comme en `\` ; même règle pour `extraResources` et `extraFiles` (copiés à côté d'`app.asar` ou de `Sniper.exe`, hors de `build.files`) et pour `files`, `extraResources` et `extraFiles` repris sous `build.win`, aucun n'étant utilisé aujourd'hui ; `asar` actif, `asarUnpack` vide, sous `build` comme sous `build.win` ;
+- **`build.win.target`** : `nsis` et `zip` (décision 5 de la spec, T5 de `decisions-rayan.md` : l'installeur pour jouer, le dossier portable zippé pour tester et prêter), sans signature (payante) : `Sniper.exe` et l'installeur sont « NotSigned » (`Get-AuthenticodeSignature`), SmartScreen avertira au premier lancement ;
+- **`build.electronDist`** : `node_modules/electron/dist`. L'Electron du paquet est celui de `node_modules` (42.5.0, celui de la fumée E1, contrôlé à son installation par les sommes du paquet npm `electron`). Sans ce réglage, electron-builder 26.15.3 passe par `@electron/get`, qui retélécharge `SHASUMS256.txt` à chaque construction pour contrôler le zip d'Electron, même quand ce zip est déjà dans son cache : un téléchargement hors de la liste acceptée par Rayan le 28 octobre. Prérequis : le binaire installé (`node node_modules/electron/install.js`, comme pour la fumée) ; sinon electron-builder s'arrête sur « The specified electronDist does not exist ». Effet de bord : electron-builder ne retire `resources/default_app.asar` (111 073 o) et le fichier `version` (6 o) que du zip qu'il dépaquette lui-même ; ils restent ici, sans effet sur le jeu (Electron charge `resources/app.asar` avant `default_app.asar`).
+
+**7-Zip** : electron-builder 26.15.3 télécharge son propre 7-Zip (`7zip-win-x64.tar.gz`, version `7zip@1.0.0` de `electron-userland/electron-builder-binaries`) pour décompresser NSIS et construire le zip et l'archive de l'installeur ; ce téléchargement n'est pas dans la liste acceptée par Rayan. La variable `ELECTRON_BUILDER_7ZIP_PATH`, lue par electron-builder, désigne à la place le 7-Zip 24.09 déjà installé avec Chocolatey sur son PC (`C:\ProgramData\chocolatey\tools\7z.exe`). Elle se pose dans la commande, pas dans `package.json` (chemin propre à ce PC). **Sans elle, `npm run dist` est refusé** : `scripts/garde-7zip.mjs`, première étape de `dist` et d'`electron:build` (avant `vite build`, rien n'est construit pour rien), sort en erreur (code 1) quand la variable n'est pas posée ou ne contient que des espaces (electron-builder la tient alors pour absente et téléchargerait), et renvoie ici ; `tests/paquet.test.js` lance ces gardes pour chaque commande npm qui lance electron-builder. Seul un `npx electron-builder` tapé à la main y échappe. Un chemin faux arrête electron-builder (« ELECTRON_BUILDER_7ZIP_PATH path does not exist »), sans repli sur le téléchargement.
+
+Commandes exactes sur la machine partagée (construction par le verrou des tests, fumée par le verrou Chrome) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> paquet" -- env ELECTRON_BUILDER_7ZIP_PATH='C:\ProgramData\chocolatey\tools\7z.exe' npm run dist
+node node_modules/@electron/asar/bin/asar.js list release/win-unpacked/resources/app.asar
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> fumée" -- node scripts/fumee.mjs --exe=release/win-unpacked/Sniper.exe
+```
+
+> Note du 21 décembre 2026 : depuis le renommage en LINE, l'exécutable s'appelle `Line.exe` (`--exe=release/win-unpacked/Line.exe`, et c'est lui qu'on cherche avec `tasklist`).
+
+`@electron/asar` 3.4.1 vient avec electron-builder : rien à installer. Ne jamais lancer `asar extract-file` à la racine du dépôt : il écrit le fichier extrait dans le dossier courant (le 2 novembre 2026, le `package.json` du paquet, 79 o, a ainsi remplacé celui du dépôt ; remis aussitôt, paquet reconstruit). L'installeur construit n'est **jamais lancé** sur le PC de Rayan (il installerait le jeu) : seul `release/win-unpacked/Sniper.exe` l'est, en fumée cachée (note du 21 décembre 2026 : depuis le renommage en LINE, `Line.exe`).
+
+### Résultat du 2 novembre 2026
+
+Electron 42.5.0, electron-builder 26.15.3, build de `6caa4c8` plus cette tâche ; `npm run dist` en 2 min environ.
+
+| Critère 13 de la spec | Mesure |
+|---|---|
+| Téléchargements | `nsis-3.0.4.1.7z` (1 287 512 o) et `nsis-resources-3.4.1.7z` (730 800 o), une fois, rangés dans `%LOCALAPPDATA%\electron-builder\Cache` ; ni winCodeSign (electron-builder 26 modifie lui-même les ressources de l'exécutable et ne signe rien sans certificat, malgré ses lignes « signing with signtool.exe »), ni Electron, ni 7-Zip. La seconde construction n'a rien téléchargé |
+| Liens symboliques | aucun refus : winCodeSign, la seule archive qui en contient, n'a pas été téléchargé ; `signAndEditExecutable` laissé par défaut |
+| `app.asar` | 27 199 490 o, 41 entrées : `dist/` (38), `electron/main.js`, `package.json` (79 o : nom, version, `main`) ; aucun `node_modules`, ni `three`, ni `modeles` |
+| dont modèles | 24 865 329 o (`dist/models`, les 7 GLB d'avant le lot 5) : le plafond de 12 Mo (spec §5) se joue à Z1, après G1 à G3 |
+| `release/win-unpacked` | 398 612 596 o, dont `Sniper.exe` 232 351 744 o |
+| Installeur `Sniper Setup 1.0.0.exe` | 115 682 503 o (NSIS en un clic, par utilisateur) ; jamais lancé |
+| Dossier zippé `Sniper-1.0.0-win.zip` | 159 838 404 o, 78 entrées (76 fichiers, 2 dossiers), 398 505 076 o décompressés : `win-unpacked` sans `resources/elevate.exe` (107 520 o, absent du zip, ajouté à `win-unpacked` par la cible NSIS une fois le zip fait) ; posés à la racine de l'archive : l'extraire dans un dossier |
+
+Fumée sur le jeu empaqueté, verte : « build vérifié : release/win-unpacked/resources/app.asar du 02/11/2026 20:02:23 ; commit 6caa4c8, 3 lignes dans git status --porcelain » (les trois fichiers de cette tâche, pas encore commités). Mêmes chiffres que sur `dist/` en E1 : origine `file://` (l'asar ne la change pas), 0 échec, 0 requête bloquée, 7 modèles chargés et 0 en échec, 4 images sur 4 décodées, HUD `Niveau 3 : Port  ·  3/6`, sauvegarde relue après rechargement ; scénario en 3,6 s (4 s avec le lancement). Fumée sur `dist/` refaite ensuite, sur un `npx vite build` frais : verte, mêmes chiffres, scénario en 3,7 s. Après chacune : aucun processus `Sniper.exe` ni Electron, aucun profil `sniper-fumee-*` dans `%TEMP%`, aucun dossier `Sniper` ni `sniper-game` dans `%APPDATA%`.
+
+Garde : `tests/paquet.test.js`, 5 tests, 3 rouges sur le `package.json` d'avant (`three` en `dependencies`, cible `nsis` seule, `electronDist` absent), les 2 autres vus rouges par mutation ; 11 mutations, toutes rouges ; la forme attendue du lot 6 (`ws` en `dependencies`, `server/*.cjs` dans `build.files`) reste verte.
+
+**Revérifié le 24 novembre 2026** (reprise de E2 sur `c5e112a`, paquet non reconstruit) : témoins refaits par mutation de `package.json`, octets et date restaurés à l'identique ; le `package.json` de `6caa4c8` rend les mêmes 3 rouges sur 5 ; chacune des 11 mutations rend rouge le seul test qu'elle vise ; la forme du lot 6 reste verte. `asar list` : 41 entrées, aucun `node_modules`, ni `three`, ni `modeles` ; `electron/main.js` du paquet identique à celui du dépôt ; tailles inchangées. Suite complète verte (80 fichiers, 1 401 tests), `npx vite build` sans erreur, fumée verte sur `win-unpacked` (« commit c5e112a, 0 ligne dans git status --porcelain », scénario en 4,0 s) puis sur `dist/` (4,9 s). Installeur jamais lancé : ni `%LOCALAPPDATA%\Programs\Sniper`, ni raccourci `Sniper.lnk` (menu Démarrer, bureau), ni clé de désinstallation « Sniper » (HKCU, HKLM). Cache d'electron-builder : toujours les deux seules archives NSIS.
+
+**Retouches de la relecture, 24 novembre 2026** (sur `dbeefaa`), deux remarques mineures :
+
+- *`npm run dist` lancé seul téléchargeait le 7-Zip d'electron-builder* (`app-builder-lib/out/toolsets/7zip.js` : sans `ELECTRON_BUILDER_7ZIP_PATH`, `downloadBuilderToolset` ; `builder-util/out/envUtil.js` : une valeur vide ou faite d'espaces vaut absence). Garde `scripts/garde-7zip.mjs` en tête de `dist` et d'`electron:build` (paragraphe « 7-Zip » plus haut). Témoin rouge : sur le `package.json` de `dbeefaa`, les 3 nouveaux tests de la garde sont rouges (« expected [ 'electron:build', 'dist' ] to deeply equal [] »). Vérification réelle, par le verrou des tests : `env -u ELECTRON_BUILDER_7ZIP_PATH ELECTRON_BUILDER_BINARIES_MIRROR=http://127.0.0.1:9/ npm run dist` (le miroir injoignable aurait fait échouer tout téléchargement si la garde avait laissé passer) est refusé, code 1, message de la garde, `dist/index.html` et `app.asar` restés à leur date ; puis paquet reconstruit avec la variable (garde passée, « resolved ELECTRON_BUILDER_7ZIP_PATH from environment variable ») : cache d'electron-builder identique (371 fichiers, mêmes sommes SHA-256 avant et après), mêmes tailles qu'au 2 novembre (`app.asar` 27 199 490 o, 41 entrées sans `node_modules`, `three` ni `modeles` ; installeur 115 682 503 o, jamais lancé ; zip 159 838 404 o ; `win-unpacked` 398 612 596 o) ;
+- *la garde du paquet ne lisait que `dependencies` et `build.files`* : la mutation de la relecture (`three` en `optionalDependencies`, `extraResources: ['modeles/**/*']`) laissait les 5 tests d'avant verts, alors que electron-builder copie les `optionalDependencies` dans `app.asar` (`node-module-collector`, `isProdDependency`) et `extraResources` à côté. Comptent désormais `optionalDependencies`, `peerDependencies` et `bundleDependencies` ; `extraResources`, `extraFiles` et `build.win` (`files`, `extraResources`, `extraFiles`, `asar`, `asarUnpack`) suivent la règle de `build.files`, qui refuse aussi la racine (`.`, `..`) et lit `\` comme `/`. La mutation de la relecture rend maintenant 2 rouges.
+
+`tests/paquet.test.js` : 9 tests. Témoins par mutation de `package.json` et de la garde, fichiers remis à l'octet (SHA-256) : 20 mutations, chacune rouge sur les seuls tests qu'elle vise (`three` en `optionalDependencies`, en `peerDependencies`, en `bundleDependencies` ; `extraResources` `modeles/**/*` ; `extraFiles` depuis `node_modules/three` ; `build.win.files` `node_modules/three/**/*` ; `build.win.extraResources` depuis `.` ; `build.win.extraFiles` `**/*.glb` ; `build.win.asarUnpack` ; `build.win.asar: false` ; `modeles\sources\**` et `.` dans `build.files` ; `dist` sans garde ; `electron:build` sans garde ; garde après `vite build` ; garde sans `trim` ; garde qui sort en 0 ; garde qui refuse toujours ; garde sans renvoi au README ; et la mutation double de la relecture) ; la forme du lot 6 (`ws` en `dependencies`, `server/*.cjs` dans `build.files`) reste verte. Suite complète verte (80 fichiers, 1 405 tests), `npx vite build` sans erreur, fumée verte sur `win-unpacked` (« app.asar du 24/11/2026 13:27:41 ; commit dbeefaa, 5 lignes dans git status --porcelain », les fichiers de ces retouches pas encore commités ; 0 échec, 0 requête bloquée, 7 modèles, 4 images, sauvegarde relue, scénario en 4,0 s) puis sur `dist/` (4,6 s). Ni profil `sniper-fumee-*` laissé, ni trace d'installation.
+
+Remarques :
+
+- l'installeur n'est vérifié que par sa construction : NSIS empaquette le `win-unpacked` que vérifie la fumée ;
+- ressources de `Sniper.exe` : `ProductName` et `FileDescription` « Sniper », version 1.0.0, mais `CompanyName` « GitHub, Inc. » (celui d'Electron) : `package.json` n'a pas de champ `author` (electron-builder le signale, comme l'absence de `description`). Hors de cette tâche, à régler avant une version publiée ;
+- **reste** : le plein écran du jeu empaqueté, à essayer à la main par Rayan (REPRISE.md, « Plein écran jamais essayé sous Electron ») ; pas fait ici, jamais de fenêtre visible pendant les chantiers.
+
+## Lot 5 : poids du livrable (tâche E0, `scripts/poids.mjs`, `2026-10-28-poids-avant.json`)
+
+`scripts/poids.mjs` (créé par la tâche C0 des cinématiques v2, étendu par la tâche E0 du lot 5 : spec du lot 5, §3.1 et §5) mesure le livrable sur un build de Vite fait **en mémoire** (configuration du projet, `write: false`, moins d'une seconde) : rien n'est écrit, aucun `npx vite build` préalable, un `dist/` périmé ne compte plus. Toujours un build de production, même lancé sous vitest (qui pose `NODE_ENV=test`, d'où sinon un build de développement, routes de `import.meta.env.DEV` comprises). Il relève :
+
+- le **JS de démarrage** : l'entrée et la fermeture de ses imports statiques (un morceau que l'entrée importe statiquement part avec elle, avant tout clic), et chaque module de ces morceaux par son chemin depuis la racine mesurée (`src/pvp.js`, `node_modules/three/examples/jsm/loaders/GLTFLoader.js`, `src/briefing/kit.css?raw`) ;
+- chaque **morceau à la demande**, rangé en scène (`src/briefing/scenes/`), enquête (`src/prologue/investigation.js`), bar (`src/bar/`) ou autre ;
+- les **modèles** (`public/models/**`), les **fichiers audio** livrés (aucun : les bips restent) et le **poids des cinématiques** de C0 (images de `public/briefing/img` et morceaux des scènes, l'enquête avec `--avec-enquete`) : options `--check` et `--avec-enquete`, seuil de 1 500 000 o et ligne de résumé inchangés, morceaux pris désormais dans le build en mémoire.
+
+Les budgets (`scripts/budgets.mjs`, en `.mjs` et non `budgets.js` comme le dit la spec, voir plus bas) ont deux niveaux : la **cible** de fin de lot (`BUDGETS` et `INTERDITS_VISES` : spec §5 et §3.1, plus `src/killcam/` du §3.6), dont `--rapport` imprime l'écart ligne par ligne sans rien bloquer ; ce qui est **déjà tenu** (`PLAFONDS_TENUS`, aujourd'hui le seuil des cinématiques de C0, et `INTERDITS_AU_DEMARRAGE`, vide au départ du lot), bloquant pour `--check` et pour `tests/scripts/poids.test.js`, qui lance le vrai script sur le dépôt. Chaque tâche qui sort un module du démarrage ou tient un plafond y fait passer son nom ; le plafond de 700 000 o du démarrage y entre à Z1. Un nom qui n'est pas une cible est refusé : une faute de frappe ne tiendrait rien.
+
+Commande (le build en mémoire passe par le verrou des tests) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> poids" -- node scripts/poids.mjs --check --avec-enquete --rapport
+```
+
+Sortie : le rapport en JSON (`mesure` : date, racine, commit ; `demarrage`, `morceaux`, `modeles`, `audio` ; `cinematiques`, le rapport de C0 avec les mêmes champs ; `check` et `cible`, chacun `{ ok, depassements: [{ critere, valeur, plafond, detail }] }`), un résumé sur la sortie d'erreur, puis l'écart à la cible (`--rapport`) et les dépassements bloquants (`--check`). Codes : 0 ; 1 (budget tenu dépassé avec `--check`, ou build en échec) ; 2 (argument refusé, racine sans `index.html`, annexe déjà écrite : une référence ne s'écrase pas, la supprimer à la main pour la refaire). `--annexe=<nom>.json` écrit le même JSON dans ce dossier ; `--racine=<dossier>` mesure un autre arbre, dont le commit n'est relevé que s'il est la racine d'un dépôt (sinon `null`, pour ne pas prendre celui de la copie qui le contient). Les budgets sont en `.mjs` : un `.js` en syntaxe des modules ES, sans `type` dans `package.json` (qu'on ne peut pas ajouter : `electron/main.js` est en CommonJS), faisait imprimer à Node 22 l'avertissement `MODULE_TYPELESS_PACKAGE_JSON` à chaque lancement ; renommé à la relecture de E0, avant que G2, J1 à J4 et Z1 n'éditent ce fichier. Avec `--rapport`, l'en-tête de l'écart compte les écarts (« 22 écarts » sur le dépôt au moment de la relecture, « 1 écart », « aucun »).
+
+### Référence d'avant le lot 5 (`2026-10-28-poids-avant.json`)
+
+Mesurée le 24 novembre 2026 sur `3cd328d`, le `main` d'où part le lot 5, sans changer de branche ni créer de copie git : arbre extrait par `git archive` dans un dossier jetable de la copie (ses `node_modules` sont ceux de la copie : mêmes three 0.185 et Vite 8.1), mesuré, puis supprimé. D'où `"racine": ".mesure-3cd328d"` et `"commit": null` dans l'annexe.
+
+```bash
+mkdir .mesure-3cd328d && git archive --format=tar 3cd328d | tar -x -C .mesure-3cd328d
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> poids" -- node scripts/poids.mjs --racine=.mesure-3cd328d --avec-enquete --rapport --annexe=2026-10-28-poids-avant.json
+rm -rf .mesure-3cd328d
+```
+
+| Poste | `3cd328d` (annexe) | `028792f` (départ de E0 : socle des cinématiques v2, E1, G1, E2) | Cible de fin de lot |
+|---|---|---|---|
+| JS de démarrage | **816 532 o**, un seul morceau (`index-BeKb6yH0.js`) | **821 482 o**, un seul morceau (`index-3S0pJe2j.js`) | ≤ 700 000 o |
+| Modules interdits au démarrage | 12 : `src/pvp.js`, `src/pvpMap.js`, `src/pvpIntro.js`, `src/pvpMath.js` ; `src/briefing/index.js`, `kit.js`, `sound.js`, `kit.css?raw` (pris aussi par `?raw`) ; `src/prologue/ambience.js` ; `GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils` | les mêmes | aucun |
+| Morceaux à la demande | enquête 104 876 o ; scènes de 7 943 (m1) à 72 525 o (épilogue) | enquête 104 876 o ; scènes de 7 943 à 74 063 o (épilogue) | scène ≤ 100 000, enquête ≤ 110 000 |
+| `public/models/**` | **24 865 329 o** : 7 GLB pour 24 862 676 o (de 2 970 860 à 3 860 812 o chacun), `README.txt` 2 653 o | identique | ≤ 6,5 Mo, chaque GLB ≤ 1,1 Mo |
+| Cinématiques, enquête comprise (C0) | 1 463 601 o (images 998 210, scènes 360 515, enquête 104 876) | 598 120 o (images 125 835 en WebP, scènes 367 409, enquête 104 876) | ≤ 1 500 000 o |
+| Fichiers audio | aucun | aucun | aucun |
+
+Les 816 532 o et les 24 862 676 o des 7 GLB sont les chiffres de la spec (§0.4, lecteur 2) ; `public/models/**` compte aussi `README.txt`. `--check --avec-enquete` est vert sur les deux (liste tenue vide, cinématiques sous 1,5 Mo).
+
+**Build en mémoire contre build écrit** : sur `028792f`, après un `npx vite build`, les 11 morceaux de `dist/assets` ont les mêmes noms et les mêmes octets que ceux du build en mémoire ; sur `3cd328d`, les 11 noms (empreintes comprises) sont ceux que C0 avait relevés dans un vrai build de ce commit (`tests/scripts/poids.test.js`). Une mesure ne touche pas `dist/` (date de `dist/index.html` inchangée) et `git status` ne montre que les fichiers de la tâche.
+
+Garde : `tests/scripts/poids.test.js`, 46 tests (8 de C0, inchangés, et 38 de E0, dont 2 de la relecture de E0 ; environnement node, le projet factice de `construireEnMemoire` est un vrai build de Vite dans `%TEMP%`, supprimé après). Témoins rouges sur le `poids.mjs` de C0 : `fichiersCinematiques` lit un `dist/assets` périmé (8 o par morceau au lieu des tailles du build) ; `node scripts/poids.mjs --check --avec-enquete --rapport` sort en 2, « option inconnue : --rapport ». Puis 32 mutations, chacune rouge sur les tests qu'elle vise, fichiers remis à l'octet (SHA-256) : démarrage réduit à l'entrée, sans mémoire des morceaux vus (cycle), qui suit les imports dynamiques, qui prend la première de deux entrées ou ignore un import introuvable ; modules interdits cherchés dans tous les morceaux ; plafond strict ; morceaux du démarrage comptés comme à la demande ; `parModele` sur tout `public/models` ; audio jamais vérifié ; `NODE_ENV` non forcé (le module réservé au développement entre dans le build) ou non rendu ; octets comptés en caractères ; build écrit sur le disque ; nom inconnu accepté dans les listes tenues (motif, plafond) ; annexe hors du dossier ou écrasée ; racine sans `index.html` ; commit de la copie pris pour une extraction ; `--check` sans effet ou contre la cible ; `--rapport` muet ; cinématiques relues dans `dist/` ; motifs `src/pvp*` qui passe les « / », `src/maps/m[1-6]` élargi à `src/maps/m` (prend `menu.js`), `?raw` élargi à `raw`, `GLTFLoader` ancré à `node_modules/` (manque l'extraction) ; `INTERDITS_AU_DEMARRAGE` ou `PLAFONDS_TENUS` durcis trop tôt (`src/pvp*`, démarrage : le test du dépôt réel rougit) ; seuil des cinématiques changé ; catégorie de l'enquête perdue. Relecture de E0 : `node scripts/poids.mjs --inconnue` imprimait après l'usage l'avertissement `MODULE_TYPELESS_PACKAGE_JSON` de `scripts/budgets.js` (vert une fois renommé en `.mjs`) ; l'en-tête de `--rapport` finissait par « : » et une espace (vert en comptant les écarts).
+
+**Pour les tâches suivantes** (noms à recopier tels quels depuis `INTERDITS_VISES`) :
+
+- G2 : `three/examples/jsm/loaders/GLTFLoader`, `SkeletonUtils`, `BufferGeometryUtils` et `meshopt_decoder` dans `INTERDITS_AU_DEMARRAGE` ;
+- J1 : `?raw` ;
+- J2 : `src/briefing/` et `src/prologue/` ; `src/gfx/stats.js` (partie panneau) n'est pas dans `INTERDITS_VISES` : J2 l'ajoute aux deux listes une fois le panneau seul dans son module ;
+- J3 : `src/pvp*` et `src/pvp/` prennent tout module de `src/pvp/`, le petit menu statique compris : resserrer le motif (par exemple sans `src/pvp/menu.js`) dans le même commit ;
+- J4 : `src/maps/m[1-6]`, `src/campaign/missions/m[1-6]`, `src/bar/`, `src/killcam/`. Un morceau de données de mission (`src/campaign/missions/m1.js`) s'appellera `m1-<empreinte>.js`, comme la scène m1 : `choisirMorceaux` (C0) le refusera « en double ». Choisir alors les morceaux des scènes par leur module (`src/briefing/scenes/<id>.js`, champ `modules` du build en mémoire) plutôt que par leur nom ;
+- Z1 : `demarrage` dans `PLAFONDS_TENUS` (puis les autres plafonds tenus : `morceaux`, `audio`, modèles selon G3 et N1).
+
+## Lot 5 : chargement à la demande (tâche D2)
+
+Depuis D2, le jeu ne charge plus aucun modèle (`.glb`) au chargement de la page (spec du lot 5, §3.5, décision 1, b : T4 de Rayan). Au **repos du menu** (première image peinte, une seconde de repos, puis le premier moment libre, une seconde au plus), l'ensemble de la mission que propose le bouton principal (COMMENCER : M1 ; REPRENDRE : MISSION n ; VOIR LA FIN : aucun), lu dans ses données (`modelesDeLaMission`, tâche D1) ; **au clic d'une mission**, son ensemble, qu'elle attend seul (un autre ensemble encore en route ne la retient pas) ; **au clic MULTIJOUEUR**, le pool du PvP, que la manche attend seul. Ce qui change pour les outils :
+
+- route `?memtest=1` et route `?sonde=1` : les sept modèles demandés et attendus d'abord (`chargerModeles(TOUS_LES_MODELES)`), comme avant : relevés comparables entre eux ;
+- `scripts/capture-mission.mjs` : la sonde attend toujours ses sept messages « [characters] chargé » ; une mission n'attend plus rien avant le clic, puis exige, une fois la mission partie, son ensemble publié sans échec (`data-modeles`, `data-modeles-echecs` sur `<html>`), sinon la capture échoue (« mission partie sans tous ses modèles ») ; le menu n'attend rien (ses images sont pilotées : son repos ne tombe pas avant le clic) ;
+- `scripts/verif-mission.mjs` : le scénario `briefing-montage` attend l'ensemble de M6 publié au repos du menu (`data-modeles`) au lieu de 1,5 s ; scénario neuf `demarrage`, sur le jeu construit (plus bas).
+
+### Captures : nouvelles références (`shots/d2/apres/`)
+
+Le 26 novembre 2026, Vite de la copie (5178), `QUALITE=moyen`, SwiftShader ; avant : `275aa50` (`shots/d2/avant/`), après : la tâche (`shots/d2/apres/`), dossiers locaux. **Menu identique à l'octet** (`8002ed31843e8eba`). **M1 à M6 différentes** : M1 `32c20e41522b1821` → `7824beba6658d410`, M2 `b0615e4f4745fc06` → `6ba32d03331a2290`, M3 `37e1c11d3badb2c5` → `24fa73f359b2be23`, M4 `8ceb320caa7d25ed` → `62cdb6084cb92cd9`, M5 `6b55ead52830345c` → `9a787dd1f45f3379`, M6 `ea15fa5f5b3ca2eb` → `a02f9e150ee48050`. Avant le clic, le jeu ne charge plus les sept modèles mais l'ensemble de la mission : moins d'objets three créés, donc moins d'identifiants tirés par `generateUUID` dans le hasard à graine, qui place ensuite foule, arbres et fenêtres allumées autrement (comme aux tâches L3 du lot 1 et G2 du lot 5). Chaque image d'après reprise deux fois : mêmes octets. Regardées (M1, M5, M6) : personnages présents et texturés, décor et ombres intacts. **Contre-épreuve** (copie du script hors dépôt, qui charge les sept modèles par l'instance de `src/characters.js` du jeu avant le clic, comme avant D2) : M1 à M6 **identiques à l'octet** à celles d'avant (`shots/d2/contre/`). D2 ne change donc que les tirages. Attention, pour une contre-épreuve de ce genre : le Vite de développement sert `src/characters.js` sous `?t=<horodatage>` une fois le module modifié pendant sa vie ; un `import('/src/characters.js')` tapé dans la page en charge une seconde instance (relire l'adresse dans `src/main.js` servi).
+
+### Scénario `demarrage` (`scripts/verif-mission.mjs`)
+
+Sur le jeu construit (vite preview de la copie, port 5198), cache du navigateur coupé, sauvegarde en M3 (briefing vu : REPRENDRE : MISSION 3) ; relevés posés avant tout script de la page (première image du menu, tâches longues par `PerformanceObserver`, publication de `data-modeles`) :
+
+```bash
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "<copie> build" -- npx vite build
+npx vite preview --port 5198 --strictPort          # à arrêter ensuite
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> demarrage" -- env BASE_URL=http://localhost:5198/ node scripts/verif-mission.mjs demarrage
+bash /c/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh chrome "<copie> demarrage" -- env BASE_URL=http://localhost:5198/ RALENTI=4 node scripts/verif-mission.mjs demarrage
+```
+
+Contrôles : aucun `.glb` demandé dans la première seconde du menu ; à 5 s, des modèles demandés au repos ; ensemble publié sans échec ; au plus 50 ms de tâche longue par modèle pendant le chargement (leur somme divisée par le nombre de modèles de l'ensemble, spec §5, « Décodage ») ; au clic REPRENDRE, aucun `.glb` de plus, et la mission publie autant de modèles que le repos en a demandé : l'ensemble chargé au repos est exactement celui que la mission attend (aucune liste écrite dans le script). Un menu qui fait déjà des tâches longues avant le chargement (machine chargée) rend le scénario non concluant. **Témoin rouge** : sur le build de `275aa50`, les sept modèles et le fichier des clips communs demandés 20 ms après la première image du menu (« aucun modèle (.glb) demandé dans la première seconde du menu »).
+
+Mesures du 26 novembre 2026, machine partagée (i7-10700K, RTX 3080, processeur souvent à 100 % par les autres chantiers ; Chrome sans interface sur la carte graphique) : ce ne sont pas des mesures de référence.
+
+| | sans ralenti | `RALENTI=4` |
+|---|---|---|
+| Ensemble de M3 au repos | 4 modèles et les clips communs, 3 627 252 o | idem |
+| Demandé (depuis la première image du menu) | 1 030 à 1 066 ms | 2 139 à 2 306 ms |
+| Publié | 1 159 à 1 394 ms | 2 599 à 2 684 ms |
+| Tâches longues pendant le chargement | aucune, ou une de 61 ms (15 ms par modèle) | aucune, ou une à deux de 51 à 53 ms (au plus 26 ms par modèle) ; non concluant sur un menu déjà lent (machine chargée) |
+| REPRENDRE vers mission jouable (HUD, deux images) | 2 159 à 2 742 ms, 3 880 ms sous forte charge (2 390 ms sur `275aa50`) | 2 810 à 3 311 ms (4 441 ms sur `275aa50`) |
+
+Le temps de REPRENDRE est celui du montage de la mission et de la compilation de ses shaders à la première image (briefing vu : rien de précompilé, tâche longue de 1,8 à 2,4 s au clic), pas celui des modèles, déjà là : l'écran PRÉPARATION DU DOSSIER ne s'est jamais affiché. Le seuil de 1,5 s du critère 11 (spec §8) n'est donc pas tenu, ni avant ni après D2 : décision 9 du §11 de la spec, proposée à Rayan, renvoyée à Z1. Profil processeur du repos sous `RALENTI=4` (outil hors dépôt) : le décodeur meshopt prend 14,8 ms pour les cinq fichiers ; les tâches de plus de 50 ms viennent de l'évaluation du morceau GLTFLoader et de la lecture des modèles (objets three, clips, niveaux), pas du décodage : `useWorkers` (spec §3.5) n'y changerait rien.
+
+### Fumée, memtest, PvP
+
+- Fumée E1 sur ce build : verte (Electron 42.5.0, `file://`, 0 échec, 0 requête bloquée, mission 3, sauvegarde relue) ; elle compte maintenant les modèles de l'ensemble proposé au repos du menu, 4 pour M3, et non plus les sept.
+- `memtest --check` en Moyen et en Bas : vert, compteurs de N2 inchangés (M6 212 405 et 198 531 triangles, M6 ×4 982 484 en Moyen, arène 433 837 et 418 305).
+- PvP à deux onglets d'un seul Chrome sans interface, sur le relais du dépôt (`server/index.js` copié à l'octet hors du dépôt avec le paquet `ws` déjà présent sur la machine, aucun téléchargement ; port 8798), Vite de la copie : onglet A, MULTIJOUEUR tout de suite, seul le pool du PvP demandé (3 modèles et les clips, 32 ms après le clic, aucun ensemble de mission) ; onglet B, 3 s au menu (l'ensemble de M1 au repos), puis seul le modèle du pool qui manquait (`mafia_woman_02`, 1 ms après le clic) ; manche montée des deux côtés, **mêmes foules** (54 PNJ : modèle, place de départ, échelle, teinte), aucun personnage de secours.
+
+## Lot 3 : sous-lot 3b, mesure de départ (tâche 3b.1)
+
+Mesures du 24 novembre 2026 sur la base de la branche `lot3-proches`, avant toute carte refaite : `main` à `a2e3fca` (socle du lot 3, fumée Electron, socle des cinématiques v2), plus le commit du plan (`d5daded`) et les changements de la tâche 3b.1, limités à `scripts/memtest.mjs` et à son test. Les annexes disent donc « d5daded (modifié) » ; aucun fichier de `src/` n'est touché, le jeu mesuré est celui de `main`. Elles répondent à la tâche 3b.1 du plan du sous-lot (`docs/superpowers/plans/2026-11-24-lot3b-proches.md`) et servent de **référence du menu pour tout le sous-lot 3b** (spec du lot 3, §2 « 3b », « Précisions et écarts de l'exécution », écart 2).
+
+### Mémoire, budgets et menu (`2026-11-24-memtest-depart-3b.json`, `2026-11-24-memtest-depart-3b-bas.json`)
+
+```bash
+node scripts/memtest.mjs --check --qualite=moyen --menu=2026-10-09-memtest-apres-lot2.json --annexe=2026-11-24-memtest-depart-3b.json
+node scripts/memtest.mjs --check --qualite=bas --menu=2026-10-09-memtest-apres-lot2-bas.json --annexe=2026-11-24-memtest-depart-3b-bas.json
+```
+
+SwiftShader, une mesure de chaque, finie du premier essai (258 s et 274 s), code de sortie 0. Deux nouveautés de `scripts/memtest.mjs`, livrées par la tâche, et un refus ajouté à sa relecture :
+
+- **`--check` applique aussi les budgets des missions du lot 3**, après les cinq seuils du lot 1 : les appels de dessin à la vue de départ de M1 (650 au plus), de M2 (450) et de M6 (330), les critères de fin de 3b (`checkBudgets`, table `BUDGETS_MISSIONS`). Ils valent en Moyen, en Bas et en Auto ; aucun en Haut. Les sous-lots 3c et 3d ajouteront à la table M3, M4 et M5 ; les triangles de M6 restent un seuil du lot 1.
+- **`--menu=<annexe>.json` compare le menu à celui d'une annexe**, à l'unité près, sur ses quatre étapes (`compareMenu`) : à l'étape `menu`, géométries, textures, appels, triangles et programmes ; aux retours `menu-campagne`, `menu-m6` et `menu-final`, géométries, textures, appels et triangles. Les programmes d'un retour ne sont pas comparés : ils comptent aussi les shaders des modèles, compilés pendant les missions sous l'éclairage de chaque carte, que 3b change exprès. Code de sortie 1 si une étape diffère, manque ou est en erreur.
+- **Une option d'annexe sans son nom est refusée** (relecture de la tâche) : `--menu`, `--comparer` ou `--annexe` écrite sans « `=<nom>.json` » arrête la commande avant toute mesure, avec un message et le code de sortie 2, au lieu d'être ignorée en silence (code 0 sans rien comparer). Dans `--check`, un compteur absent ou qui n'est pas un nombre fait échouer son budget : « appels absents (650 au plus) ».
+
+| | Moyen | Bas |
+|---|---|---|
+| Cinq seuils du lot 1 | tenus | tenus |
+| Budget de M1, 650 appels au plus | 607 | 596 |
+| Budget de M2, 450 appels au plus | 361 | 357 |
+| Budget de M6, 330 appels au plus | 289 | 285 |
+| Triangles de M6 (seuil du lot 1 : 1,5 M en Moyen, 1,4 M en Bas) | 1 390 854 | 1 298 260 |
+| Menu de départ : géométries, textures, programmes, appels, triangles | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 |
+| Retours au menu : géométries, textures, appels, triangles | 447, 32, 540, 10 506 | 447, 32, 540, 10 506 |
+| Menu contre l'annexe du lot 2 (`--menu`) | quatre étapes identiques | quatre étapes identiques |
+| Relances de M6, arènes PvP | Δ = 0 | Δ = 0 |
+
+- **Mêmes nombres que le socle** : les 26 étapes ont, à l'unité près, les cinq compteurs des annexes `2026-11-24-memtest-socle-lot3.json` et `-bas.json`. Rien de ce que `main` a reçu depuis la mesure du socle (fumée Electron, socle des cinématiques v2, portraits en WebP) ne touche le rendu du menu ni des missions.
+- **Règle du sous-lot** : à partir d'ici, le menu se compare à la mesure de départ du sous-lot en cours, `--menu=2026-11-24-memtest-depart-3b.json` en Moyen et `--menu=2026-11-24-memtest-depart-3b-bas.json` en Bas. Si une autre branche fusionnée dans `main` change les compteurs du menu (les modèles compressés du lot 5, par exemple), une nouvelle mesure de départ est prise sur `main` avant de comparer (plan de 3b, « Critères de fin »).
+- Garde : `tests/gfx/memtest.test.js`, « compareMenu : le menu garde ses compteurs », « checkBudgets : budgets des missions du lot 3 », « ligne de commande : --check applique les budgets, --menu compare le menu », « ligne de commande : une option d'annexe sans son nom est refusée » et « annexes : mesure de départ du sous-lot 3b » (le menu du lot 2 à l'unité près et les trois budgets tenus, en Moyen et en Bas ; témoin : la référence d'avant le lot 1, dont le menu diffère aux quatre étapes et dont M6 fait 448 appels).
+
+### Captures de départ
+
+`scripts/capture-mission.mjs`, SwiftShader, `QUALITE=moyen` puis `QUALITE=bas`, `VISER=cible` pour les tirs ; dossiers locaux `shots/3b-depart/` et `shots/3b-depart-bas/`, non versionnés. Ce sont les images d'avant le sous-lot ; empreintes SHA-256 (16 premiers caractères) :
+
+| Vue | Moyen | Bas |
+|---|---|---|
+| menu | `8002ed31843e8eba` | `f9e95f437fb645cc` |
+| M1 | `59ee4df5085929cc` | `d6f66c811e8b6099` |
+| M2 | `c7572d074a163f26` | `64767b0648d719a1` |
+| M3 | `98e1134dd5acf35b` | `9abd437b580c2f48` |
+| M4 | `ffc450eb1d9a041b` | `5ddba46d65e80e7b` |
+| M5 | `b96a66748d6aec3b` | `d03622a2f9de1c1b` |
+| M6 | `a5da478f4de9fa85` | `fb3241f0509a91a6` |
+| lunette ouverte en M1 | `62f21427f3cdd164` | `71e2ba337c5bb91f` |
+| lunette ouverte en M2 | `8d9f34267e89cf76` | `f2da6ec5b334b54b` |
+| lunette ouverte en M6 | `495c2429423ea4fe` | `6e4033cdc03719c6` |
+| tir sur la cible en M1 | `8f5ad6d97c84e9eb` | `4f2036b012d48273` |
+| tir sur une cible en M2 | `99e7685dff418064` | `67502b38114ece5f` |
+| tir sur la cible en M6 | `c1ee564cde5a5c09` | `7f6d4e895c824ff6` |
+| retour au menu après M1 | `9b48ab5ad6e08465` | `700840c6dd666ce5` |
+| retour au menu après M2 | `2d4b6364b9de7e1b` | `2e1bc58d56bdf340` |
+| retour au menu après M6 | `05bd35be67b3d79b` | `809137268a182b8d` |
+
+- **Déterminisme** : une seconde passe du `menu` rend les mêmes octets, en Moyen comme en Bas.
+- **Menu identique à l'octet près à celui du socle** (`8002ed31843e8eba`, « Lot 3 : socle vérifié », capturé le même jour). M3, M5, M6 et les retours après M1 et M6 aussi. M1, M2 et M4 diffèrent des captures du socle (`shots/a9-final/`) par les seuls portraits de leur fiche, passés en WebP à la fusion du socle des cinématiques : comparées pixel à pixel, les images ne diffèrent que dans le cadre des portraits (x de 39 à 78 px, de 1 013 à 2 905 pixels, 5 niveaux d'écart au plus) ; le décor et les personnages sont identiques au pixel.
+- **Retours au menu** (`retour1`, `retour2`, `retour6`) : aucun objet hors de la carte au menu, dans les deux préréglages (`{"fond":"87a0b0","horsCarte":[]}`).
+- **Ce que montrent ces images, et que le sous-lot refait** : M1 de jour, à 8 m au-dessus de la rue, la lunette ouverte sur une façade (aucun point regardé) ; M2 de nuit sur un parking quadrillé où les silhouettes se lisent à peine, la lunette ouverte sur le parasol ; M6 devant une façade très sombre, la lunette ouverte sur le globe d'un lampadaire. Planches locales pour Rayan : `shots/3b/3b.1/depart-moyen.png` et `depart-bas.png`.
+
+## Lot 3 : sous-lot 3b vérifié (tâche 3b.16)
+
+Vérifications du 21 décembre 2026 sur la branche `lot3-proches` à `5077ceb` (tâches 3b.1 à 3b.15 faites et relues ; `main` fusionnée dans la branche avant 3b.12, lot 5 phases 0 et 1 compris), plus les changements de la tâche, limités à `scripts/memtest.mjs` et à son test : les annexes disent « 5077ceb (modifié) », aucun fichier de `src/` n'est touché. Elles répondent à la tâche 3b.16 du plan du sous-lot (`docs/superpowers/plans/2026-11-24-lot3b-proches.md`) et aux critères de fin de 3b (spec du lot 3, §2 « 3b »).
+
+### Distances (critère de fin 1)
+
+Relevées sur les ancres des cartes par `tests/maps.postes.test.js` (œil et regard de chaque poste) :
+
+| Mission | Œil | Regard | Distance | À l'horizontale | Annonce | Écart | Plongée | Lacet |
+|---|---|---|---|---|---|---|---|---|
+| M1 | (10 ; 14,2 ; 26,1) | point d'appel (2 ; 1,2 ; −1) | 31,10 m | 28,26 m | 31 m (fourchette 27,9 à 34,1) | +0,3 % | 24,7° | −16,4° |
+| M2 | (0 ; 19,35 ; 22,15) | milieu de l'encaissement (−2 ; 1,2 ; −19,5) | 45,48 m | 41,70 m | 42 m | +8,3 % | 23,5° | −2,7° |
+| M6 | (0 ; 17,6 ; 14,2) | milieu de la piste (0 ; 1,65 ; −20) | 37,74 m | 34,20 m | 38 m (34,2 à 41,8) | −0,7 % | 25,0° | 0° |
+
+En M6, les têtes des 24 places de la fête sont de 35,6 à 43,0 m, en plongée de 22,5 à 27,0°, en lacet jusqu'à 20° (même test).
+
+### Lisibilité (critère de fin 2)
+
+Sonde libre en 1 920 × 1 080 sur les vraies cartes (`?sonde=1&carte=n`), personnage posé au regard du poste, `node scripts/capture-mission.mjs 3b-lisibilite/<cas> sonde-libre` (dossiers locaux `shots/3b-lisibilite/`, non versionnés) :
+
+```bash
+QUALITE=bas MISSION=1 PARAMS='sonde=1&carte=1&poste=10,14.2,26.1&regard=2,1.2,-1&zoom=6&modele=gangster_man_01' node scripts/capture-mission.mjs 3b-lisibilite/m1-x6-bas sonde-libre
+QUALITE=bas MISSION=2 PARAMS='sonde=1&carte=2&poste=0,19.35,22.15&regard=-2,1.2,-19.5&modele=gangster_man_02,gangster_man_02&ecart=1.2&zoom=6' node scripts/capture-mission.mjs 3b-lisibilite/m2-x6-bas sonde-libre
+QUALITE=bas MISSION=6 PARAMS='sonde=1&carte=6&poste=0,17.6,14.2&regard=0,1.65,-20&modele=gangster_man_02&zoom=4' node scripts/capture-mission.mjs 3b-lisibilite/m6-x4-bas sonde-libre
+```
+
+Silhouettes mesurées par la sonde (pixels rendus : l'écran en Moyen, le tampon de 1 440 × 810 en Bas, × 4/3 pour l'écran), de 1,04 à 1,07 fois le calcul plongée comprise. Signes (téléphone de 11 cm, polo de 55 cm) par `pixelsAttendus` (`src/gfx/sonde.js`), sans plongée, puis en plongée entre parenthèses :
+
+| Mission, zoom | Silhouette, Moyen (écran) | Silhouette, Bas (tampon ; écran) | Attendu sans plongée (spec) | Signe à l'écran | Signe dans le tampon de Bas | Plancher d'Auto (échelle 0,7) |
+|---|---|---|---|---|---|---|
+| M1 ×6 | 345 px | 258 px ; 344 px | 357 px | téléphone 21,7 px (19,8) | 16,3 px (14,8) | 15,2 px |
+| M1 ×4 | 230 px | 172 px ; 229 px | | téléphone 14,5 px (13,1) | 10,8 px (9,8) | 10,1 px |
+| M2 ×6 | 235 et 236 px | 176 px ; 235 px | 245 px | polo 74,4 px (68,3) | 55,8 px (51,2) | 52,1 px |
+| M6 ×4 | 186 px | 139 px ; 185 px | 196 px | téléphone 11,9 px (10,7) | 8,9 px (8,1) | 8,3 px |
+| M6 ×6 | 279 px | 209 px ; 279 px | 295 px | téléphone 17,8 px (16,2) | 13,4 px (12,1) | 12,5 px |
+
+Seuil commun tenu à l'écran (silhouette ≥ 80 px, signe ≥ 10 px), en Moyen comme en Bas. Dans le tampon, deux lectures passent sous 10 px : le téléphone de M6 à ×4 (8,9 px en Bas, 8,3 px au plancher d'Auto, le préréglage d'un premier lancement, qui descend à 0,7 sous la charge) ; il se lit à ×6 (13,4 et 12,5 px). Le téléphone de M1 à ×4 tient de justesse (9,8 px en plongée dans le tampon de Bas). **M1 à ×6, le téléphone à l'oreille** : 21,7 px attendus à l'écran ; sur `lunette1` pendant l'appel (`shots/3b-fin/m1-appel/lunette-m1.png`), Markov tourné vers −X, l'objet passe derrière sa tête : le signe tient à la posture (bras levé, main à l'oreille).
+
+### Mémoire, budgets et menu (`2026-12-21-memtest-apres-3b.json`, `2026-12-21-memtest-apres-3b-bas.json`)
+
+```bash
+node scripts/memtest.mjs --check --qualite=moyen --menu=2026-11-24-memtest-depart-3b.json --annexe=2026-12-21-memtest-apres-3b.json
+node scripts/memtest.mjs --check --qualite=bas --menu=2026-11-24-memtest-depart-3b-bas.json --annexe=2026-12-21-memtest-apres-3b-bas.json
+```
+
+SwiftShader, une mesure de chaque, finie du premier essai (49 s et 47 s), code de sortie 0 : les cinq seuils du lot 1, les trois budgets de 3b, les seuils des niveaux de détail du lot 5 (N2 : trois en Moyen, deux en Bas) et le menu figé aux quatre étapes.
+
+| | Départ de 3b, Moyen | Fin de 3b, Moyen | Départ de 3b, Bas | Fin de 3b, Bas |
+|---|---|---|---|---|
+| Budget de M1, 650 appels au plus | 607 | 316 | 596 | 306 |
+| Budget de M2, 450 appels au plus | 361 | 221 | 357 | 217 |
+| Budget de M6, 330 appels au plus | 289 | 273 | 285 | 273 |
+| Triangles de M1, M2 | | 80 089, 86 560 | | 64 417, 72 686 |
+| Triangles de M6 (lot 1 : 1,5 M en Moyen, 1,4 M en Bas ; lot 5 : 1,0 M et 0,8 M) | 1 390 854 | 186 947 | 1 298 260 | 186 947 |
+| Triangles de M6-x4 (lot 5 : 1,0 M en Moyen) | | 590 436 | | 184 515 |
+| Menu de départ : géométries, textures, programmes, appels, triangles | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 |
+| Retours au menu : géométries (hors modèles), textures, appels, triangles | 447 (409), 32, 540, 10 506 | 442 et 447 (409), 32, 540, 10 506 | 447 (409), 32, 540, 10 506 | 442 (409), 32, 540, 10 506 |
+| Menu contre la mesure de départ (`--menu`) | | quatre étapes identiques | | quatre étapes identiques |
+| Relances de M6, arènes PvP | Δ = 0 | Δ = 0 | Δ = 0 | Δ = 0 |
+
+- Les triangles de M6 et les appels de M1 et M2 ont fondu entre le départ et la fin : les modèles compressés et les niveaux de détail du lot 5, entrés dans la branche avant 3b.12, et les cartes refaites (fusion des fenêtres et des blocs, 3b.3). Le départ de 3b a été mesuré avant eux ; ses géométries de retour au menu (447) comptaient 38 géométries de modèles, celles de la fin en comptent 100 (modèles compressés), d'où la comparaison « hors modèles » de `compareMenu`.
+- **Règle du menu** : la mesure de départ du sous-lot en cours reste la référence (`--menu=2026-11-24-memtest-depart-3b.json` et `-bas`), y compris après la fusion de `main` dans la branche ; 3c prendra la sienne sur `main` à son départ.
+- **Un compteur de triangles absent ou non numérique échoue** (reste de la relecture de 3b.1, repris ici) : `checkMemtest` laissait passer un compteur `null` à « triangles de M6 » (`null <= 1.5e6` est vrai en JavaScript). Garde : `tests/gfx/memtest.test.js`, « checkMemtest : seuils du §6 de la spec » (null, absent, texte, NaN ; témoin vu rouge sur le script d'avant). L'autre reste, une option inconnue ignorée en silence (« `--menus=…` »), n'est pas repris : `scripts/memtest.mjs` est partagé avec B16, K13 et P7, qui y ajoutent leurs options ; une liste fermée des options refuserait les leurs à la fusion.
+- **Tas JS : fuite entrée avec `main`, signalée, non corrigée dans 3b** (seconde relecture de 3b.16). `tasMo` est relevé après un ramasse-miettes forcé et n'entre dans aucun critère du §6 : la case Mémoire de 3b tient sur Δ = 0 GPU, pas sur le tas. Or le tas des annexes d'après croît sans borne, au mégaoctet près en Moyen et en Bas : **+2,9 Mo par relance de M6** (M6-1 46 Mo, M6-10 72 Mo), **+6,5 Mo par arène PvP** (pvp-1 82, pvp-5 108), `menu-final` à **103 Mo** (69 Mo de plus que M1, 34 Mo) contre 47 Mo au départ de 3b. Au départ de 3b, aux lots 1 et 2 et au socle, la courbe était plate (départ de 3b : M6-1 49, M6-10 50, pvp-1 58, pvp-5 59, `menu-final` 47). Origine, d'après les memtest du chantier du lot 5 (`Sniper-Game-poids/shots/`) : plat à `fdd3f60`, croissant dès `486f8df`, soit le lot 5 N1 (`cdb96bd`, « deux niveaux de détail par personnage »), déjà sur `main` à `2e1edcb` et entré dans la branche avec lui ; 3b ne l'a pas introduite. Reproduite à l'identique par la relecture (memtest `--check` en Moyen, par le verrou chrome). Correction transmise au chantier du lot 5 (`REPRISE.md`, restes connus). Garde : `tests/gfx/memtest.test.js`, « tas JS plat au départ de 3b » (vert : au plus 0,5 Mo par relance de M6 et par arène, 5 Mo de `menu-final` sur M1) et « tas JS à la fin de 3b », un `it` ordinaire qui affirme la fuite connue sur chaque annexe d'après, Moyen comme Bas (pentes finies, `Number.isFinite`, et tas non plat : 2,89 Mo par relance, 6,5 par arène, 69 Mo au menu final) ; une étape ou un `tasMo` absent y sort rouge par une assertion, jamais par une erreur (témoins à la copie dans le test ; troisième relecture de 3b.16, à la place de l'`it.fails` qui passait sur n'importe quelle erreur et s'arrêtait à Moyen). Elle lit des annexes datées et figées, pas le code : elle sortira rouge quand une annexe d'après 3b remesurée après la correction du lot 5 sera plate (par exemple à la fusion de `main`, critères de fin du plan), et devra alors être retournée en « tas plat ». Elle ne surveille pas le code lui-même : le memtest du lot 5 doit garder sa propre garde du tas.
+- Garde : `tests/gfx/memtest.test.js`, « annexes : mesures versionnées du sous-lot 3b » (cinq seuils du lot 1 et seuils des niveaux tenus, trois budgets de 3b par la table réduite à M1, M2 et M6, menu identique à la mesure de départ, en Moyen et en Bas ; témoin : une copie de l'annexe d'après dont M1 vaut 651 appels sort rouge sur « budget de M1 », vu rouge aussi sur l'annexe elle-même modifiée le temps d'une passe).
+
+### Parcours réels (`scripts/verif-mission.mjs`)
+
+Les 27 scénarios, carte graphique, verts deux fois de suite par le verrou (`demarrage` sur le jeu construit, servi par `vite preview` sur le port 5198, arrêté ensuite). Mesures des scénarios neufs de 3b (seconde passe) :
+
+| Scénario | Mesure |
+|---|---|
+| `m2-ruelle` | « Marc a filé par la ruelle. », 2,99 s après l'arrivée de la balle (de 2,2 à 3,4 s depuis la place du suiveur) |
+| `m6-porte` | vers la porte à 2,50 m/s, à 4,98 m d'elle à 9,51 s ; « Le commanditaire a quitté la fête. » 11,30 s après la balle |
+| `m6-perdue` | au plus près 0,647 m (hanches) de l'invité 9 sur 1 929 images de course ; la paire d'invités la plus serrée 0,489 m (0,441 m au calme) ; échec à 10,77 s |
+| `m6-appel` | téléphone encore à 89 s, plus aucun à 90,6 s ; départ en marche vers la porte à 1,30 m/s ; échec à 94,64 s d'horloge |
+| `m1-appel`, `m2-enchaine`, `m6-fete` | verts |
+
+**Difficulté à 45 m** (`ESSAIS=64 node scripts/verif-mission.mjs difficulte`, M2 depuis le toit de 18 m, plongée de 23,5°, souffle relâché, une passe d'environ 25 minutes) :
+
+| Mesure (64 essais) | Tête | Torse | Membre | Manqué |
+|---|---|---|---|---|
+| au repos, à la tête | 63 | 0 | 0 | 1 |
+| stress plein, à la tête | 10 | 9 | 4 | 41 |
+| en fuite, au centre sans avance | 0 | 0 | 0 | 64 |
+| en fuite, menée | 0 | 44 | 19 | 1 |
+
+Contre le lot 2 (31 m) : au repos, inchangé (63 sur 64) ; au stress plein, 10 têtes sur 64 (16 %) contre 30 (47 %), la cible de 45 m rendant le tremblement d'angle plus coûteux ; la fuite à la ruelle (4,8 m/s, 0,06 s de vol) ne se touche plus sans la mener, et menée, 63 tirs sur 64 la touchent.
+
+### Captures (`shots/3b-fin/`, `shots/3b-fin-bas/`)
+
+`scripts/capture-mission.mjs`, SwiftShader, `QUALITE=moyen` puis `QUALITE=bas` ; `VISER=cible ZOOM=6` pour les lunettes, `VISER=cible` pour les tirs. Empreintes SHA-256 (16 premiers caractères) :
+
+| Vue | Moyen | Bas |
+|---|---|---|
+| menu | `8002ed31843e8eba` | `f9e95f437fb645cc` |
+| M1 | `56c0c0943d7ca48a` | `a6c4311c43e102cf` |
+| M2 | `04e5db8e2ecef503` | `2282c5fd9aa6f721` |
+| M6 | `8b331c473e69c3a9` | `29e2be185dae0ed6` |
+| lunette en M1, ×6 | `0b8e99987cfe0bd9` | `900c8442334de017` |
+| lunette en M2, ×6 | `a4b3d4973f946ddf` | `ac852efcd7b8f3e5` |
+| lunette en M6, ×6 | `ec3a7ad7e4c7dad7` | `00b4d9abaa89efac` |
+| tir sur la cible en M1 | `f3524925792070d7` | `7c36c571fcb0f5f4` |
+| tir sur une cible en M2 | `4d15c61b05c37715` | `1bd74bf5f8cee845` |
+| tir sur la cible en M6 | `0cce02396f66d0a9` | `a8da076ff6b81beb` |
+| retour au menu après M1 | `7d713078cd6d7762` | `6e007954a711472e` |
+| retour au menu après M2 | `b7f626c631ab75a2` | `6a0036105cb1086d` |
+| retour au menu après M6 | `916a990b40d33332` | `a2a50e0b17094151` |
+| M1 pendant l'appel, lunette ×6 (`m1-appel/`) | `ddbad09db9488838` | `ad4e5a1128c4a269` |
+| M6, cible assise (`placeCible=assis2`), ×4 | `3c2317272d75ce25` | `f60281429f68c946` |
+| M6, cible assise, ×6 | `85048da07e01a104` | `1ada838d7964d395` |
+| M6, cible au bar (`placeCible=bar2`), ×4 | `789b6cb0a8519ce3` | `89df1e2c5b7cdbc7` |
+| M6, cible au bar, ×6 | `ec3a7ad7e4c7dad7` | `00b4d9abaa89efac` |
+
+- **Menu identique à l'octet près** à la capture de départ (`shots/3b-depart/menu.png`, `8002ed31843e8eba` ; Bas `f9e95f437fb645cc`).
+- **Retours au menu** (`retour1`, `retour2`, `retour6`) : `{"fond":"87a0b0","horsCarte":[]}` au menu, dans les deux préréglages.
+- La graine des captures pose la cible de M6 au bar (`bar2`) : la lunette de départ et celle de `placeCible=bar2` à ×6 sont la même image.
+- Le tir de M6 traverse la baie (`vitres` : 1 dans la sortie du script).
+- Mort assise du commanditaire (`placeCible=assis2`, `VISER=cible:0:tete`, `APRES=8`, 60, 120, Moyen) : `ae42a67f45c79c5c`, `48257e93022c1a8e`, `d9f3208a820b5073` (`shots/3b-fin/mort-assise-<n>/`). Refaite à ×6 (`ZOOM=6`, seconde relecture de 3b.16 : à 120 images, l'écran de fin couvrait déjà la vue, et les vignettes à ×3 ne laissaient pas lire la pose), `APRES=8`, 30, 60, 90 et 105 : `bcb6634dd63c3345`, `5e3219e1e4930a84`, `4938f8e1c8ff1658`, `4d61051d20ca9512`, `749ff3b7824ef800` (`shots/3b-fin/mort-assise-x6-<n>/`). Assis et touché à 8, il se redresse à 30, debout à 60 et encore debout à 90 (un voisin qui fuit passe devant lui) ; à 105, l'écran de fin couvre la vue : **le joueur ne voit jamais la chute**, seulement le redressement.
+- Planches pour Rayan (locales) : `shots/3b/3b.16/planche-avant-apres-moyen.png` et `-bas.png` (vue de départ et lunette, avant et après le sous-lot), `planche-m6-sosies-moyen.png` et `-bas.png` (les quatre vues à cible imposée), `planche-tirs-appel-moyen.png` et `-bas.png`, `planche-mort-assise.png` (8, 30, 60 et 90 images à ×6, recadrées sur le canapé, toutes avant l'écran de fin ; titres des planches refaits, accents compris).
+- Les captures sont en 1 280 × 720 (fenêtre fixe du script) : le texte d'alerte barré par le réticule et la ligne d'aide passée à la ligne sous la lentille (seconde relecture de 3b.10) s'y voient sur `tir-m2.png` à ×4, défaut d'avant 3b, inscrit aux restes connus de `REPRISE.md`.

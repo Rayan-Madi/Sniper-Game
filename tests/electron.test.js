@@ -67,4 +67,8 @@ describe('Electron', () => {
     ].filter(Boolean)
     expect(icons.filter(p => !existsSync(p))).toEqual([])
   })
+
+  it('la fenêtre s\'intitule Line', () => {
+    expect(runMain().windows[0].opts.title).toBe('Line')
+  })
 })

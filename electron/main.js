@@ -25,7 +25,7 @@ function createWindow() {
     width: 1280,
     height: 720,
     resizable: true,
-    title: 'Sniper',
+    title: 'Line',
     backgroundColor: '#000000',
     show: !fumee,   // fumée : jamais de fenêtre visible, le bureau reste intact
     webPreferences: {
@@ -49,7 +49,7 @@ app.whenReady().then(createWindow)
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 
 // ─── Fumée du livrable (spec du lot 5 §3.2, tâche E1) ──────────────────────────────────────────────────────────────
-// « electron . --fumee » (scripts/fumee.mjs), plus tard « Sniper.exe --fumee » (le jeu empaqueté) : le jeu construit
+// « electron . --fumee » (scripts/fumee.mjs), plus tard « Line.exe --fumee » (le jeu empaqueté) : le jeu construit
 // se lance hors ligne dans une fenêtre CACHÉE, sans son, sur le profil jetable que lui passe scripts/fumee.mjs
 // (--profil=<dossier vide>, obligatoire : jamais la sauvegarde du joueur), toute requête http, https, ws ou wss bloquée
 // et comptée. Il écrit « [fumee] debut » dès son départ (le script y reconnaît un exécutable qui connaît ce mode), joue

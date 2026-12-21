@@ -55,9 +55,13 @@ function pnj(extra = {}, at = [2, 0.2, -3]) {
   r.mockRestore()
   return n
 }
-// Commanditaire de M6 : assis au téléphone (clip Talk, pose assise), joué jusqu'au bout du fondu.
-function assis() {
-  const n = pnj({ hideMarker: true, lockState: 'phone', onPhone: true, modelType: 'civilian' })
+// Commanditaire de M6 : assis au téléphone (clip Talk, pose assise), joué jusqu'au bout du fondu ; son modèle, celui de
+// sa mission (gangster_man_02, casting de la tâche A6 du lot 3), et l'ombre des civils, comme mountLevel. Depuis la
+// tâche 3b.5, la pose assise vient de l'option assise (ici à la hauteur du sol du PNJ) et le téléphone de l'option
+// telephone ; onPhone, qui faisait les deux, est retiré.
+function assis(options = { assise: 0.2 }) {
+  const n = pnj({ hideMarker: true, lockState: 'phone', telephone: true, shadowRole: 'civil', ...options,
+    casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff } })
   n.update(0.5); n.update(0.5)
   return n
 }
@@ -140,6 +144,14 @@ describe('npcHit : cible assise (M6) et tir en plongée', () => {
     const c = teteDe(n)
     expect(c.y - n.mesh.position.y, 'tête de la pose assise').toBeLessThan(1.4)
     expect(hz.npcHit(deFace(c), [n])).toMatchObject({ npc: n, part: 'tete' })
+  })
+
+  // Témoin de l'aide assis() (tâche 3b.5) : sans l'option assise, le même PNJ au téléphone est debout, la tête plus
+  // haute de 40 cm au moins, et la garde « bien sous 1,4 m » ci-dessus rougirait.
+  it('témoin : sans assise, debout, la tête plus haute de 40 cm au moins', () => {
+    const assise = assis(), debout = assis({})
+    expect(teteDe(debout).y - debout.mesh.position.y).toBeGreaterThanOrEqual(1.4)
+    expect(teteDe(debout).y - teteDe(assise).y).toBeGreaterThanOrEqual(0.4)
   })
 
   it('cible assise : la poitrine compte pour le torse', () => {

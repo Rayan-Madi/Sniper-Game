@@ -2,19 +2,28 @@
 // ?memtest=1, attend la fin de la partie scriptée, lit le JSON du <pre id="memtest"> dans la sortie de --dump-dom,
 // l'écrit dans shots/memtest-<horodatage>.json et, sur demande, l'inscrit dans les annexes ou applique les seuils.
 // Prérequis : npm run dev (port 5173, réutilisé tel quel).
-// Usage : node scripts/memtest.mjs [--reference] [--annexe=<nom>.json] [--check] [--comparer=<nom>.json] [--images=3]
-//                                  [--qualite=bas] [--temps-reel] [--gpu] [--sans-precompilation]
+// Usage : node scripts/memtest.mjs [--reference] [--annexe=<nom>.json] [--check] [--comparer=<nom>.json]
+//                                  [--menu=<nom>.json] [--images=3] [--qualite=bas] [--temps-reel] [--gpu]
+//                                  [--sans-precompilation]
 //   --reference   copie le résultat dans docs/superpowers/specs/annexes/2026-10-07-memtest-reference.json
 //   --annexe=nom  copie le résultat dans docs/superpowers/specs/annexes/<nom>
-//   --check       applique les seuils du §6 ; code de sortie 1 si l'un d'eux est dépassé
+//   --check       applique les seuils du §6, puis les budgets des missions du lot 3 à la vue de départ (BUDGETS_MISSIONS :
+//                 appels de dessin de M1, M2 et M6 ; aucun en Haut) ; code de sortie 1 si l'un d'eux est dépassé
 //   --comparer=nom  triangles et appels de M6 à ±3 % de ceux de l'annexe <nom> (critère du lot 2, spec §5) ; code de
 //                 sortie 1 sinon
+//   --menu=nom    le menu figé : ses quatre étapes (menu, menu-campagne, menu-m6, menu-final) à l'unité près de celles
+//                 de l'annexe <nom>, les programmes des retours au menu mis à part (spec du lot 3, §2 « 3b ») ; code de
+//                 sortie 1 si une étape du menu diffère
+//   --annexe, --comparer ou --menu sans son nom d'annexe (« --menu », « --menu= ») : refusé avant toute mesure, code
+//                 de sortie 2 (optionsSansNom) ; jamais ignoré en silence
 //   --temps-reel  sans temps virtuel, page pilotée par le protocole DevTools : seule façon d'avoir les durées de
 //                 l'étape premiere-image (sous le temps virtuel de --dump-dom, performance.now ne bouge pas pendant
 //                 une tâche : elles y valent 0)
 //   --gpu         rendu sur la carte graphique au lieu de SwiftShader
 //   --sans-precompilation  l'étape premiere-image monte la mission sans compiler ses shaders, comme avant la tâche
 //                 L7 (mesure « avant » de la spec du lot 1 §4.6)
+//   --lignes=1080 fenêtre de Chrome en 16:9 à cette hauteur (360 à 2 160) au lieu de 1 280 × 720 : les triangles des
+//                 niveaux de détail en dépendent (lot 5, tailleFenetre) ; valeur illisible : code de sortie 2, rien de mesuré
 // Variables : CHROME (chemin de Chrome), BASE_URL (défaut http://localhost:5173/), BUDGET_MS (temps virtuel,
 // défaut 1 200 000).
 // Rendu SwiftShader par défaut : les durées n'y valent rien, seuls les compteurs (géométries, textures, programmes,
@@ -73,7 +82,13 @@ export function checkMemtest(entries, { qualite } = {}) {
   const menu = get('menu'), retour = get('menu-campagne'), apresM6 = get('menu-m6'), final = get('menu-final')
   const g = retour?.geometriesModeles, t = retour?.texturesModeles
   const modeles = Number.isFinite(g) && Number.isFinite(t)
-  const identique = e => !!e && e.geometries === retour.geometries && e.textures === retour.textures
+  // Lot 5 (tâche N2) : avec les niveaux de détail, les géométries de modèle que le renderer garde dépendent des vues (une
+  // arène vue de près dessine un LOD0 que les missions, vues de loin, n'avaient pas dessiné). Quand les deux relevés disent
+  // combien il en a déjà dessiné (geometriesModelesDessinees), on compare les autres ; sinon, toutes.
+  const dessinees = e => Number.isFinite(e.geometriesModelesDessinees) && Number.isFinite(retour.geometriesModelesDessinees)
+  const horsModeles = (e, ref) => dessinees(e) ? e.geometries - e.geometriesModelesDessinees === ref.geometries - ref.geometriesModelesDessinees
+    : e.geometries === ref.geometries
+  const identique = e => !!e && horsModeles(e, retour) && e.textures === retour.textures
   out.push({
     critere: 'partie complète',
     ok: !!(menu && retour && modeles && retour.geometries * 100 <= menu.geometries * 102 + g * 100 &&
@@ -104,10 +119,65 @@ export function checkMemtest(entries, { qualite } = {}) {
   const tri = get('M6')
   out.push({
     critere: 'triangles de M6',
-    ok: !!tri && tri.triangles <= limit,
+    // Un compteur absent, null ou non numérique échoue (reste de la relecture de 3b.1 : null <= 1.5e6 est vrai).
+    ok: !!tri && Number.isFinite(tri.triangles) && tri.triangles <= limit,
     detail: `${tri ? tri.triangles : 'absente'} ≤ ${limit === Infinity ? 'sans seuil en Haut' : limit} (qualité ${q})`,
   })
   return out
+}
+
+// ─── Niveaux de détail des foules (spec du lot 5 §5 et §8, critères 5 à 7 ; plan du lot 5, tâche N2) ──────────────
+// À part de checkMemtest, dont les cinq critères gardent les annexes des lots 1 à 3, mesurées avant les niveaux.
+// Triangles au plus, par étape et par préréglage ; un préréglage absent d'une ligne n'y a pas de seuil (Haut partout,
+// Bas pour M6-x4 : la spec ne fixe que Moyen). M6 : la vue de départ ; M6-x4 : la même, lunette ×4 sur la piste
+// (src/gfx/memtest.js) ; pvp-1 : l'arène vue du nid du sniper (les cinq arènes sont identiques : critère PvP).
+export const TRIANGLES_NIVEAUX = {
+  M6: { bas: 0.8e6, moyen: 1.0e6, auto: 1.0e6 },
+  'M6-x4': { moyen: 1.0e6, auto: 1.0e6 },
+  'pvp-1': { bas: 1.2e6, moyen: 1.2e6, auto: 1.2e6 },
+}
+const NOMS_NIVEAUX = { M6: 'M6', 'M6-x4': 'M6-x4', 'pvp-1': 'l\'arène PvP' }
+// Chaque critère : { critere, ok, detail } ; une étape absente, en erreur ou sans triangles est un échec. Qualité
+// inconnue ou absente : Moyen, comme checkMemtest.
+export function checkNiveaux(entries, { qualite } = {}) {
+  const q = ['bas', 'moyen', 'auto', 'haut'].includes(qualite) ? qualite : 'moyen'
+  const out = []
+  for (const [etape, seuils] of Object.entries(TRIANGLES_NIVEAUX)) {
+    const max = seuils[q]
+    if (max === undefined) continue
+    const e = entries.find(x => x.etape === etape && !x.erreur)
+    const t = e && Number.isFinite(e.triangles) ? e.triangles : null
+    out.push({
+      critere: `triangles de ${NOMS_NIVEAUX[etape]} (niveaux de détail)`,
+      ok: t !== null && t <= max,
+      detail: `${e ? (t ?? 'triangles absents') : `${etape} absente`} ≤ ${max} (qualité ${q})`,
+    })
+  }
+  return out
+}
+
+// Fenêtre de Chrome (relecture de N2) : avec les niveaux de détail, les triangles dépendent de la hauteur du tampon. Par
+// défaut 1 280 × 720, celle des annexes (720 lignes en Moyen, 540 en Bas) ; --lignes=1080 mesure à 1 920 × 1 080, la
+// résolution des budgets du lot 5 (spec §3.4, tableau « Effet attendu » : 1 080 lignes en Moyen, 810 en Bas), où M6-x4
+// passe 1,0 M avec les écarts mesurés : relevé pour information, le plafond se lit à 720 lignes (spec §8, critère 6, et
+// §11, décision 7). lignes : la valeur de l'option (absente : null), un entier de 360 à 2 160 → 'largeur,hauteur' en
+// 16:9 ; toute autre valeur → null (optionsFenetre en fait une erreur, que main imprime avant la mesure).
+export function tailleFenetre(lignes = null) {
+  if (lignes === null) return '1280,720'
+  const h = typeof lignes === 'string' && /^\d+$/.test(lignes) ? +lignes : NaN
+  return h >= 360 && h <= 2160 ? `${Math.round(h * 16 / 9)},${h}` : null
+}
+
+// Lecture de --lignes dans argv (seconde relecture de N2 : hors de main, pour s'essayer par son comportement), selon la
+// règle des options de main (la première forme, « --lignes » ou « --lignes=<valeur> ») → { fenetre, mention } : la
+// fenêtre de Chrome et ce que le relevé en dit (rien sans --lignes, comme les mesures d'avant) ; une valeur absente ou
+// illisible → { erreur }, que main imprime avant de rendre 2, sans rien mesurer.
+export function optionsFenetre(argv) {
+  const a = argv.find(x => x === '--lignes' || x.startsWith('--lignes='))
+  const lignes = a === undefined ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true
+  const fenetre = tailleFenetre(lignes)
+  if (!fenetre) return { erreur: 'memtest : --lignes illisible (attendu : --lignes=<entier de 360 à 2160>, par exemple --lignes=1080) ; rien n\'est mesuré' }
+  return { fenetre, mention: lignes === null ? '' : `, fenêtre ${fenetre.replace(',', ' × ')}` }
 }
 
 // Critère de performance du lot 2 (spec du lot 2, §5) : triangles et appels de dessin de M6 à la vue de départ, à
@@ -125,6 +195,82 @@ export function compareM6(entries, reference, { tolerance = 0.03 } = {}) {
         (ecart === null ? '' : `, écart ${(ecart * 100).toFixed(2).replace('.', ',')} % (±${tolerance * 100} % au plus)`),
     }
   })
+}
+
+// Le menu figé (spec du lot 3, §2 « 3b », tests : « le menu garde ses compteurs », et son écart 2) : le décor du menu
+// (src/maps/menu.js) ne change pas quand les cartes des missions changent. Étape menu : les cinq compteurs ; retours au
+// menu : géométries, textures, appels et triangles. Les programmes d'un retour ne sont pas comparés : ils comptent aussi
+// les shaders des matériaux partagés des modèles, compilés pendant les missions sous l'éclairage de chaque carte, que le
+// sous-lot 3b change exprès. Seules ces quatre étapes : une étape neuve d'un autre chantier n'est jamais comparée ici.
+// Chaque critère : { critere, ok, detail } ; une étape absente ou en erreur d'un côté ou de l'autre, ou un compteur
+// absent, est un échec, jamais un succès par défaut.
+// Les niveaux de détail des foules (lot 5, tâche N2) : au retour au menu, le renderer garde les géométries de modèle
+// déjà dessinées, qui dépendent des vues des missions. Quand un des deux relevés d'un retour publie les siennes
+// (geometriesModelesDessinees), ses géométries sont comparées hors modèles gardés : celles-là, ou, pour un relevé d'avant
+// les niveaux, toutes ses géométries de modèle (geometriesModeles : gardées dès le premier personnage dessiné), comme le
+// critère « partie complète » de checkMemtest ; un relevé sans aucun des deux comptes est un échec (tâche 3b.12 du lot 3 :
+// 442 dont 33 contre 447 dont 38, le même menu). Sans géométries dessinées des deux côtés, à l'unité près, comme avant.
+export const ETAPES_MENU = ['menu', 'menu-campagne', 'menu-m6', 'menu-final']
+const COLONNES_MENU = ['geometries', 'textures', 'appels', 'triangles']
+export function compareMenu(entries, reference) {
+  const get = (list, n) => list.find(e => e.etape === n && !e.erreur)
+  const lu = (e, k) => Number.isFinite(e[k]) ? e[k] : 'absent'
+  const fini = v => Number.isFinite(v)
+  const gardees = e => fini(e.geometriesModelesDessinees) ? e.geometriesModelesDessinees : fini(e.geometriesModeles) ? e.geometriesModeles : null
+  const horsModeles = e => fini(e.geometries) && gardees(e) !== null ? e.geometries - gardees(e) : null
+  const lu2 = v => v === null ? 'absent' : v
+  return ETAPES_MENU.map(n => {
+    const now = get(entries, n), ref = get(reference, n)
+    const cols = n === 'menu' ? [...COLONNES_MENU, 'programmes'] : COLONNES_MENU
+    const niveaux = n !== 'menu' && !!now && !!ref && (fini(now.geometriesModelesDessinees) || fini(ref.geometriesModelesDessinees))
+    const egal = k => niveaux && k === 'geometries'
+      ? horsModeles(now) !== null && horsModeles(now) === horsModeles(ref)
+      : Number.isFinite(now[k]) && now[k] === ref[k]
+    const ecarts = now && ref ? cols.filter(k => !egal(k)) : cols
+    const ecart = k => niveaux && k === 'geometries'
+      ? `geometries hors modèles ${lu2(horsModeles(now))} contre ${lu2(horsModeles(ref))} (geometries ${lu(now, k)} contre ` +
+        `${lu(ref, k)}, modèles gardés ${lu2(gardees(now))} contre ${lu2(gardees(ref))})`
+      : `${k} ${lu(now, k)} contre ${lu(ref, k)}`
+    const tenu = k => niveaux && k === 'geometries' ? `geometries ${now[k]} (${horsModeles(now)} hors modèles)` : `${k} ${now[k]}`
+    return {
+      critere: `menu figé (${n})`,
+      ok: !!now && !!ref && ecarts.length === 0,
+      detail: !now || !ref ? 'étape absente ou en erreur'
+        : ecarts.length ? ecarts.map(ecart).join(', ') : cols.map(tenu).join(', '),
+    }
+  })
+}
+
+// Budgets des missions à la vue de départ (spec du lot 3, critères de fin de 3b, 3c et 3d), en Moyen ; appliqués aussi
+// en Bas et en Auto (qui rendent moins), aucun en Haut. À part de checkMemtest : ses cinq critères gardent les annexes
+// des lots 1 et 2. Par étape de mission : appels, et triangles s'il est donné ; une clé dont la valeur est un objet
+// { appels, triangles? } est une étape de plus, `${m}-${clé}` : 3c y ajoute M3 et M4 avec leur decor (étapes M3-decor,
+// M4-decor), 3d M5 avec virage et ligne (M5-virage, M5-ligne), par affectation (BUDGETS_MISSIONS.M3 = …), jamais par
+// une nouvelle déclaration. Les triangles de M6 restent dans checkMemtest.
+export const BUDGETS_MISSIONS = { M1: { appels: 650 }, M2: { appels: 450 }, M6: { appels: 330 } }
+// budgets : une partie de la table, pour une annexe d'avant un ajout (ses étapes neuves y manqueraient). Chaque critère :
+// { critere, ok, detail } ; une étape absente, en erreur ou sans compteur est un échec. Un compteur absent ou qui n'est
+// pas un nombre (null compris : JSON écrit ainsi un NaN, et null <= 650 est vrai) n'est jamais sous son budget ; le
+// détail le dit « absents », comme compareMenu.
+export function checkBudgets(entries, { qualite } = {}, budgets = BUDGETS_MISSIONS) {
+  if (qualite === 'haut') return []
+  const get = name => entries.find(e => e.etape === name && !e.erreur)
+  const tenu = (e, k, max) => Number.isFinite(e[k]) && e[k] <= max
+  const dit = (e, k, max) => `${Number.isFinite(e[k]) ? `${e[k]} ${k}` : `${k} absents`} (${max} au plus)`
+  const out = []
+  for (const [m, b] of Object.entries(budgets)) {
+    const sous = Object.entries(b).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => [`${m}-${k}`, v])
+    for (const [etape, s] of [[m, b], ...sous]) {
+      const e = get(etape)
+      const cols = s.triangles === undefined ? ['appels'] : ['appels', 'triangles']
+      out.push({
+        critere: `budget de ${etape}`,
+        ok: !!e && cols.every(k => tenu(e, k, s[k])),
+        detail: !e ? 'absente' : cols.map(k => dit(e, k, s[k])).join(', '),
+      })
+    }
+  }
+  return out
 }
 
 // Mesure arrêtée avant toute étape, la page attendant encore les modèles (titre « memtest:modeles ») : sur un serveur
@@ -155,10 +301,10 @@ const GPU = ['--use-angle=d3d11', '--enable-gpu']
 // Chrome sans interface, profil jetable, rendu logiciel (ou carte graphique), --dump-dom : la page est sérialisée quand
 // le budget de temps virtuel est épuisé (les téléchargements le suspendent, la mesure elle-même n'en consomme presque
 // pas).
-async function dumpMemtest(url, gl) {
+async function dumpMemtest(url, gl, fenetre = tailleFenetre()) {
   const profile = mkdtempSync(join(tmpdir(), 'memtest-'))
   const args = ['--headless=new', ...gl, '--hide-scrollbars', '--mute-audio',
-    '--js-flags=--expose-gc', '--enable-precise-memory-info', `--user-data-dir=${profile}`, '--window-size=1280,720',
+    '--js-flags=--expose-gc', '--enable-precise-memory-info', `--user-data-dir=${profile}`, `--window-size=${fenetre}`,
     `--virtual-time-budget=${+process.env.BUDGET_MS || 1200000}`, '--dump-dom', url]
   const proc = spawn(CHROME, args, { stdio: ['ignore', 'pipe', 'ignore'] })
   let out = ''
@@ -202,10 +348,10 @@ function connect(url) {
 // DevTools, lue quand son titre dit la mesure finie ou en erreur (20 minutes au plus). Port choisi par Chrome
 // (--remote-debugging-port=0, relu dans DevToolsActivePort) : jamais un port fixe, qui pourrait désigner le navigateur
 // d'une autre session. Chrome est fermé et son profil supprimé dans tous les cas.
-async function dumpMemtestTempsReel(url, gl) {
+async function dumpMemtestTempsReel(url, gl, fenetre = tailleFenetre()) {
   const profile = mkdtempSync(join(tmpdir(), 'memtest-'))
   const proc = spawn(CHROME, ['--headless=new', ...gl, '--hide-scrollbars', '--mute-audio', '--js-flags=--expose-gc',
-    '--enable-precise-memory-info', `--user-data-dir=${profile}`, '--window-size=1280,720', '--remote-debugging-port=0',
+    '--enable-precise-memory-info', `--user-data-dir=${profile}`, `--window-size=${fenetre}`, '--remote-debugging-port=0',
     'about:blank'], { stdio: 'ignore' })
   const t0 = Date.now()
   let c = null, html = ''
@@ -247,7 +393,22 @@ function gitState(repo) {
   } catch { return null }
 }
 
+// Options qui nomment un fichier des annexes. Écrite sans son nom (« --menu », ou « --menu x.json » avec une espace),
+// une telle option n'était pas lue par main : rien n'était comparé ni copié, et le code de sortie restait 0, un succès
+// par défaut ; avec un nom vide (« --menu= »), l'erreur ne venait qu'une fois la mesure faite, et --annexe= n'écrivait
+// rien. → celles d'argv à qui le nom manque, telles qu'écrites ; main les refuse avant toute mesure.
+const OPTIONS_A_ANNEXE = ['annexe', 'comparer', 'menu']
+export function optionsSansNom(argv) {
+  return argv.filter(a => OPTIONS_A_ANNEXE.some(n => a === `--${n}` || a === `--${n}=`))
+}
+
 async function main(argv) {
+  const sansNom = optionsSansNom(argv)
+  if (sansNom.length) {
+    console.error(`memtest : ${sansNom.join(', ')} sans nom d'annexe (attendu : ` +
+      `${sansNom.map(a => `${a.replace(/=$/, '')}=<nom>.json`).join(', ')}, un fichier de docs/superpowers/specs/annexes) ; rien n'est mesuré`)
+    return 2
+  }
   const repo = join(dirname(fileURLToPath(import.meta.url)), '..')
   const opt = name => { const a = argv.find(x => x === '--' + name || x.startsWith(`--${name}=`)); return a === undefined ? null : a.includes('=') ? a.slice(a.indexOf('=') + 1) : true }
   const images = +opt('images') || 3
@@ -256,11 +417,14 @@ async function main(argv) {
   const url = memtestUrl(base, { images, qualite, precompilation: !opt('sans-precompilation') })
   const tempsReel = !!opt('temps-reel')
   const gl = opt('gpu') ? GPU : SWIFTSHADER
-  const rendu = `${opt('gpu') ? 'carte graphique' : 'SwiftShader'} (Chrome sans interface, ${tempsReel ? 'temps réel' : 'temps virtuel'})`
+  // --lignes=<hauteur> : fenêtre de Chrome en 16:9 à cette hauteur (optionsFenetre ; relecture de N2), dite dans le relevé
+  const { fenetre, mention, erreur: lignesIllisibles } = optionsFenetre(argv)
+  if (lignesIllisibles) { console.error(lignesIllisibles); return 2 }
+  const rendu = `${opt('gpu') ? 'carte graphique' : 'SwiftShader'} (Chrome sans interface, ${tempsReel ? 'temps réel' : 'temps virtuel'})` + mention
 
   console.log(`memtest : ${url} (${rendu})`)
   // Sur un serveur froid, un nouvel essai (measureWithRetry) : la durée est celle de la dernière mesure, essais leur nombre
-  const { code, secondes, dump, essais } = await measureWithRetry(() => (tempsReel ? dumpMemtestTempsReel : dumpMemtest)(url, gl))
+  const { code, secondes, dump, essais } = await measureWithRetry(() => (tempsReel ? dumpMemtestTempsReel : dumpMemtest)(url, gl, fenetre))
   const result = {
     date: new Date().toISOString(), commit: gitState(repo), url, rendu,
     images, qualite: dump.qualite || qualite || null, duree_s: secondes, essais, etat: dump.title, etapes: dump.etapes,
@@ -302,11 +466,22 @@ async function main(argv) {
   }
 
   let ko = 0
+  // --check : les seuils du §6 du lot 1 (checkMemtest), puis les budgets des missions du lot 3 (checkBudgets)
   if (opt('check')) {
-    const crit = checkMemtest(dump.etapes, { qualite: result.qualite })
+    const crit = [...checkMemtest(dump.etapes, { qualite: result.qualite }),
+      ...checkBudgets(dump.etapes, { qualite: result.qualite })]
     for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}`)
     const n = crit.filter(c => !c.ok).length
-    console.log(n ? `${n} seuil(s) dépassé(s) sur ${crit.length}` : `${crit.length} seuils tenus`)
+    console.log(n ? `${n} seuil(s) ou budget(s) dépassé(s) sur ${crit.length}` : `${crit.length} seuils et budgets tenus`)
+    ko += n
+  }
+
+  // --check : puis les seuils des niveaux de détail du lot 5 (checkNiveaux ; plan du lot 5, tâche N2)
+  if (opt('check')) {
+    const crit = checkNiveaux(dump.etapes, { qualite: result.qualite })
+    for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}`)
+    const n = crit.filter(c => !c.ok).length
+    console.log(n ? `${n} seuil(s) des niveaux dépassé(s) sur ${crit.length}` : `${crit.length} seuils des niveaux tenus`)
     ko += n
   }
   // --comparer=<annexe>.json : M6 (triangles, appels) à ±3 % de cette mesure des annexes (critère du lot 2, §5)
@@ -315,6 +490,14 @@ async function main(argv) {
     if (ref.qualite !== result.qualite) console.log(`attention : référence en ${ref.qualite}, mesure en ${result.qualite}`)
     const crit = compareM6(dump.etapes, ref.etapes)
     for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}, contre ${opt('comparer')}`)
+    ko += crit.filter(c => !c.ok).length
+  }
+  // --menu=<annexe>.json : le menu, à l'unité près, celui de cette mesure des annexes (compareMenu ; lot 3, sous-lot 3b)
+  if (typeof opt('menu') === 'string') {
+    const ref = JSON.parse(readFileSync(join(repo, 'docs', 'superpowers', 'specs', 'annexes', opt('menu')), 'utf8'))
+    if (ref.qualite !== result.qualite) console.log(`attention : référence en ${ref.qualite}, mesure en ${result.qualite}`)
+    const crit = compareMenu(dump.etapes, ref.etapes)
+    for (const c of crit) console.log(`${c.ok ? 'TENU  ' : 'ÉCHEC '} ${c.critere} : ${c.detail}, contre ${opt('menu')}`)
     ko += crit.filter(c => !c.ok).length
   }
   return ko ? 1 : 0

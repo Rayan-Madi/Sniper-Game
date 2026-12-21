@@ -618,9 +618,15 @@ vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   }
 })
 
+// Depuis la tâche G2 du lot 5, le fichier des clips communs (public/models/animations/clips_mixamo.glb) est chargé avec
+// les modèles, par un chargeur importé à la demande (src/gfx/gltf.js : les fichiers sont demandés quelques tâches après
+// l'appel, d'où demandes()). Il n'est pas un modèle : data-modeles ne compte que les modèles ; son échec ne rend aucun PNJ
+// procédural (clips réduits écartés, Idle partout), mais il est écrit dans la console (« [characters] échec »), que la
+// fumée compte comme un échec de chargement.
 describe('page : fin du chargement des modèles publiée sur <html> (data-modeles)', () => {
-  let C, urls
+  let C, urls, clips
   const flush = () => new Promise(r => setTimeout(r, 0))
+  const demandes = async () => { for (let k = 0; k < 500 && gltf.pending.size < urls.length + 1; k++) await flush() }
   beforeEach(async () => {
     gltf.pending = new Map()
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -628,11 +634,14 @@ describe('page : fin du chargement des modèles publiée sur <html> (data-modele
     vi.resetModules()
     C = await import('../src/characters.js')
     urls = Object.values(C.MODELS).flatMap(cfg => cfg.variants ? cfg.variants.map(v => v.url) : [cfg.url])
+    clips = urls[0].replace(/[^/]+$/, 'animations/clips_mixamo.glb')
   })
 
   it('posée à la fin du chargement seulement : nombre de modèles chargés et URL en échec', async () => {
     const html = document.documentElement
     C.preloadCharacters()
+    await demandes()
+    gltf.pending.get(clips).ok()
     for (let i = 0; i < urls.length - 1; i++) (i === 2 ? gltf.pending.get(urls[i]).fail() : gltf.pending.get(urls[i]).ok())
     await flush()
     expect(html.dataset.modeles).toBeUndefined()   // un fichier encore en route : rien n'est publié
@@ -644,10 +653,49 @@ describe('page : fin du chargement des modèles publiée sur <html> (data-modele
 
   it('tout chargé : chaque modèle compté, aucune URL en échec', async () => {
     C.preloadCharacters()
+    await demandes()
+    for (const u of [clips, ...urls]) gltf.pending.get(u).ok()
+    await flush()
+    expect(document.documentElement.dataset.modeles).toBe(String(urls.length))
+    expect(document.documentElement.dataset.modelesEchecs).toBe('')
+  })
+
+  // Chargement par ensembles (tâche D1 du lot 5) : chaque ensemble publie à sa fin les siens, comme preloadCharacters
+  // les sept. Témoins rouges (par mutation) : publication réservée à preloadCharacters ; nombre et échecs comptés sur
+  // tout ce qui est chargé, et non sur l'ensemble.
+  it('chaque ensemble publie à sa fin ses modèles chargés et ses URL en échec', async () => {
+    const html = document.documentElement
+    const enRoute = async n => { for (let k = 0; k < 500 && gltf.pending.size < n; k++) await flush() }
+    await C.chargerModeles([])   // l'ensemble vide (VOIR LA FIN) : rien à charger, rien de publié
+    expect(html.dataset.modeles).toBeUndefined()
+    C.chargerModeles([urls[0], urls[3]])
+    await enRoute(3)
+    gltf.pending.get(clips).ok()
+    gltf.pending.get(urls[0]).ok()
+    await flush()
+    expect(html.dataset.modeles).toBeUndefined()   // un fichier de l'ensemble encore en route
+    gltf.pending.get(urls[3]).fail()
+    await flush()
+    expect(html.dataset.modeles).toBe('1')
+    expect(html.dataset.modelesEchecs).toBe(urls[3])
+    // un second ensemble, dont un modèle déjà chargé : ses deux modèles, aucun échec
+    C.chargerModeles([urls[0], urls[5]])
+    await enRoute(1)
+    gltf.pending.get(urls[5]).ok()
+    await flush()
+    expect(html.dataset.modeles).toBe('2')
+    expect(html.dataset.modelesEchecs).toBe('')
+  })
+
+  it('clips communs en échec : chaque modèle compté (aucun PNJ procédural), l\'échec écrit dans la console pour la fumée', async () => {
+    C.preloadCharacters()
+    await demandes()
+    gltf.pending.get(clips).fail()
     for (const u of urls) gltf.pending.get(u).ok()
     await flush()
     expect(document.documentElement.dataset.modeles).toBe(String(urls.length))
     expect(document.documentElement.dataset.modelesEchecs).toBe('')
+    expect(console.warn.mock.calls.filter(([m]) => m === '[characters] échec').map(([, url]) => url)).toEqual([clips])
   })
 })
 
@@ -734,8 +782,8 @@ describe('scripts/fumee.mjs : lecture du résultat, verdict, commande, arguments
       .toEqual({ commande: 'E.exe', args: [racine, '--fumee', '--profil=P'] })
     // le jeu empaqueté se vérifie sans le binaire Electron de node_modules (copie installée avec --ignore-scripts)
     const absent = () => { throw new Error('Electron failed to install correctly') }
-    expect(S.commandeFumee({ racine, profil: 'P', electron: absent, exe: 'release/win-unpacked/Sniper.exe' }))
-      .toEqual({ commande: join(racine, 'release', 'win-unpacked', 'Sniper.exe'), args: ['--fumee', '--profil=P'] })
+    expect(S.commandeFumee({ racine, profil: 'P', electron: absent, exe: 'release/win-unpacked/Line.exe' }))
+      .toEqual({ commande: join(racine, 'release', 'win-unpacked', 'Line.exe'), args: ['--fumee', '--profil=P'] })
   })
 
   it('binaire Electron de node_modules : son chemin s\'il est installé, sinon une erreur qui dit quoi faire, sans require(\'electron\') (qui le téléchargerait)', () => {
@@ -772,8 +820,8 @@ describe('scripts/fumee.mjs : lecture du résultat, verdict, commande, arguments
 
   it('arguments : rien, ou un seul --exe=<chemin non vide> ; tout autre argument est refusé avec l\'usage', () => {
     expect(S.lireArguments([])).toEqual({ exe: null })
-    expect(S.lireArguments(['--exe=release/win-unpacked/Sniper.exe'])).toEqual({ exe: 'release/win-unpacked/Sniper.exe' })
-    const refus = [[['--exe', 'release/win-unpacked/Sniper.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule'],
+    expect(S.lireArguments(['--exe=release/win-unpacked/Line.exe'])).toEqual({ exe: 'release/win-unpacked/Line.exe' })
+    const refus = [[['--exe', 'release/win-unpacked/Line.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule'],
       [['--exe=a.exe', '--exe=b.exe'], '--exe=b.exe']]
     for (const [argv, fautif] of refus) {
       const { erreur, exe } = S.lireArguments(argv)
@@ -799,7 +847,7 @@ describe('scripts/fumee.mjs : lecture du résultat, verdict, commande, arguments
       const sources = ['src/', 'src/a.js', 'src/gfx/', 'src/gfx/b.js', 'public/', 'public/models/', 'public/models/c.glb', 'index.html',
         'vite.config.js', 'package.json', 'package-lock.json']
       expect(chemins()).toEqual([...sources].sort())
-      expect(chemins({ exe: 'release/win-unpacked/Sniper.exe' })).toEqual(['electron/', 'electron/main.js', ...sources].sort())
+      expect(chemins({ exe: 'release/win-unpacked/Line.exe' })).toEqual(['electron/', 'electron/main.js', ...sources].sort())
       expect(S.fichiersDuBuild(bac.racine).every(f => f.date === 1000 * 1000)).toBe(true)
     } finally {
       bac.fermer()
@@ -814,7 +862,7 @@ describe('scripts/fumee.mjs lancé dans un bac à sable : refus avant tout lance
     const bac = bacASable()
     try {
       bac.poser('dist/index.html', '<!doctype html>')
-      for (const [args, fautif] of [[['--exe', 'release/win-unpacked/Sniper.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule']]) {
+      for (const [args, fautif] of [[['--exe', 'release/win-unpacked/Line.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule']]) {
         const r = bac.executer(...args)
         expect(r.stderr, args.join(' ')).toContain(`argument refusé : « ${fautif} »`)
         expect(r.stderr, args.join(' ')).toContain('usage : node scripts/fumee.mjs [--exe=')
@@ -904,7 +952,7 @@ describe('scripts/fumee.mjs avec un lancement factice : --exe, puis pendant la f
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
   const SIGNAUX = ['SIGINT', 'SIGBREAK', 'SIGHUP', 'SIGTERM']
-  const EXE = 'release/win-unpacked/Sniper.exe'
+  const EXE = 'release/win-unpacked/Line.exe'
   const flux = () => Object.assign(new EventEmitter(), { setEncoding() {} })
   function bacPret() {
     const bac = bacASable()
@@ -1010,7 +1058,7 @@ describe('scripts/fumee.mjs avec un lancement factice : --exe, puis pendant la f
     const bac = bacPret()
     try {
       paquet(bac, AVEC_FUMEE)
-      for (const exe of ['release/win-unpaked/Sniper.exe', 'release/win-unpacked']) {
+      for (const exe of ['release/win-unpaked/Line.exe', 'release/win-unpacked']) {
         const s = lancerScript(bac, refus, [`--exe=${exe}`])
         expect(s.lances, exe).toEqual([])
         expect(s.texte('erreur'), exe).toBe(`exécutable introuvable : ${join(bac.racine, exe)}`)
@@ -1027,9 +1075,9 @@ describe('scripts/fumee.mjs avec un lancement factice : --exe, puis pendant la f
     const bac = bacPret()
     try {
       paquet(bac, "electron/main.js : const isDev = process.argv.includes('--dev')")
-      bac.poser('release/sans-asar/Sniper.exe', 'faux exécutable : un fichier texte, jamais lancé')
+      bac.poser('release/sans-asar/Line.exe', 'faux exécutable : un fichier texte, jamais lancé')
       bac.poser('release/sans-asar/resources/app/electron/main.js', "const isDev = process.argv.includes('--dev')")
-      for (const exe of [EXE, 'release/sans-asar/Sniper.exe']) {
+      for (const exe of [EXE, 'release/sans-asar/Line.exe']) {
         const s = lancerScript(bac, refus, [`--exe=${exe}`])
         expect(s.lances, exe).toEqual([])
         expect(s.texte('erreur'), exe).toContain('exécutable sans mode --fumee : relancer npm run dist')

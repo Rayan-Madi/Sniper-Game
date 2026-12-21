@@ -18,7 +18,12 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173/'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 // ── Chrome sans interface et connexion DevTools ──
-async function openChrome(save) {
+// pret : l'expression qui dit la page prête, les accroches de développement par défaut ; le jeu construit (vite
+// preview, scénario demarrage) n'en a pas. requete : une chaîne de requête facultative ('placeCible=assis2', une route
+// de développement de main.js), ajoutée à BASE aux deux chargements de la page (tâche 3b.12 du lot 3 ; 3d.11 la reprend
+// pour ?renseignements=) ; vide par défaut, la page telle qu'avant.
+async function openChrome(save, { pret = `typeof window.__mission === 'function'`, requete = '' } = {}) {
+  const url = requete ? `${BASE}?${requete.replace(/^\?/, '')}` : BASE
   const profile = mkdtempSync(join(tmpdir(), 'verif-mission-'))
   // Carte graphique par défaut : sous SwiftShader le jeu tourne à 1 image/s et les minuteurs (600 ms, 5 s) passent
   // avant que la balle n'arrive. SWIFTSHADER=1 si la carte n'est pas disponible (scénarios minutés alors faussés).
@@ -48,11 +53,11 @@ async function openChrome(save) {
     await c.ready
     c.close = close
     // La sauvegarde est posée puis le jeu rechargé : loadProgress la lit au démarrage du module.
-    await c.send('Page.navigate', { url: BASE })
-    await until(c, `document.readyState === 'complete' && typeof window.__mission === 'function'`)
+    await c.send('Page.navigate', { url })
+    await until(c, `document.readyState === 'complete' && ${pret}`)
     await js(c, `localStorage.setItem('sniper-save', ${JSON.stringify(JSON.stringify(save))}); window.__ancienne = true`)
-    await c.send('Page.navigate', { url: BASE })
-    await until(c, `!window.__ancienne && document.readyState === 'complete' && typeof window.__mission === 'function'`)
+    await c.send('Page.navigate', { url })
+    await until(c, `!window.__ancienne && document.readyState === 'complete' && ${pret}`)
     if (+process.env.RALENTI > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: +process.env.RALENTI })
     return c
   } catch (e) { await close(); throw e }
@@ -120,9 +125,9 @@ const shown = (c, id) => js(c, `document.getElementById(${JSON.stringify(id)}).s
 const saveAt = n => ({ levels: {}, points: 0, totalScore: 0, currentLevel: n, freedVictims: false,
   briefingSeen: [true, true, true, true, true, true], prologueSeen: true, campaignDone: false })
 
-// Mission n, briefing déjà vu : COMMENCER mène droit au jeu.
-async function play(n) {
-  const c = await openChrome(saveAt(n))
+// Mission n, briefing déjà vu : COMMENCER mène droit au jeu. requete : celle d'openChrome (une route de développement).
+async function play(n, requete = '') {
+  const c = await openChrome(saveAt(n), { requete })
   try {
     await sleep(1500)   // modèles des personnages
     await click(c, 'btn-start')
@@ -145,9 +150,10 @@ const scopeOpen = c => until(c, '__aim().pret', 3000)
 // fui), elle reste figée en vol.
 const BALLE_ARRIVEE = `!__mission().balle || __mission().phase !== 'playing'`
 
-// Avance d'un tir sur un PNJ qui marche ou qui fuit : le délai de la balle (0,45 s sans Vélocité), plus l'image où la
-// visée est prise (comme shootAhead).
-const AVANCE = 0.45 + 1 / 60
+// Avance d'un tir sur un PNJ qui marche ou qui fuit : le temps de vol de la balle jusqu'au point visé (sa distance à la
+// vitesse de la Vélocité, spec du lot 3 §2 c : 0,04 s à 31 m, 0,54 s à 430 m), plus l'image où la visée est prise
+// (comme shootAhead). __aimAt le calcule ('balle') ; avant la tâche A4, c'était le délai fixe de 0,45 s.
+const AVANCE = 'balle'
 
 // Lunette ouverte, souffle retenu, visée sur `what` (voir __aimAt), puis un tir dont on attend l'impact. Un PNJ qui
 // marche ou qui fuit est visé là où il sera à l'arrivée de la balle (AVANCE) : depuis la culasse du lot 2 (1,2 s entre
@@ -164,7 +170,7 @@ async function aimAndShoot(c, what, n = 0, { zone = 'torse', apnee = true, avanc
   if ((await mission(c)).phase !== 'playing') return null
   const tirs = (await mission(c)).tirs
   const ok = await js(c, `new Promise(r => {
-    if (!__aimAt(${JSON.stringify(what)}, ${n}, ${avance}, ${JSON.stringify(zone)})) return r(false)
+    if (!__aimAt(${JSON.stringify(what)}, ${n}, ${JSON.stringify(avance)}, ${JSON.stringify(zone)})) return r(false)
     requestAnimationFrame(() => { document.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true })); r(true) })
   })`)
   if (!ok) return false
@@ -174,8 +180,8 @@ async function aimAndShoot(c, what, n = 0, { zone = 'torse', apnee = true, avanc
 }
 
 // Tir sur une cible du convoi (M5), visée `avance` secondes devant elle. La visée est posée entre deux images, la
-// boucle du jeu la prend à l'image suivante, et le tir part aussitôt après dans la même image : avance = délai de
-// la balle + une image. Faux si la visée n'a rien trouvé.
+// boucle du jeu la prend à l'image suivante, et le tir part aussitôt après dans la même image : avance = temps de vol
+// de la balle + une image ('balle', AVANCE). Faux si la visée n'a rien trouvé.
 async function shootAhead(c, what, avance) {
   await mouse(c, 'mousedown', 2)
   await key(c, 'keydown', 'Shift', 'ShiftLeft')
@@ -183,7 +189,7 @@ async function shootAhead(c, what, avance) {
   await scopeOpen(c)
   const tirs = (await mission(c)).tirs
   const ok = await js(c, `new Promise(r => {
-    if (!__aimAt(${JSON.stringify(what)}, 0, ${avance})) return r(false)
+    if (!__aimAt(${JSON.stringify(what)}, 0, ${JSON.stringify(avance)})) return r(false)
     requestAnimationFrame(() => { document.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true })); r(true) })
   })`)
   if (!ok) return false
@@ -217,7 +223,7 @@ async function groundSpeed(c, i, ms = 200) {
   return Math.hypot(b[0] - a[0], b[2] - a[2]) / ((Date.now() - t0) / 1000)
 }
 
-// Un civil abattu (M1) : posé au milieu de la rue, à découvert et immobile (__placer), puis visé au torse. Depuis le
+// Un civil abattu (M1) : posé devant les étals, à découvert et immobile (__placer), puis visé au torse. Depuis le
 // lot 2, le décor arrête la balle : un civil visé là où il marchait pouvait être derrière un banc ou un étal, le tir
 // manqué faisait fuir la cible, et l'échec « Une cible a fui » tombait parfois avant la touche suivante. Les civils
 // sont essayés un par un (un garde ou une cible peut encore se trouver sur la ligne de tir).
@@ -315,12 +321,12 @@ const SCENARIOS = {
   },
 
   // Réussite avant le minuteur de 5 s (M1 : une seule cible, ralenti de 1,5 s) : l'aide s'éteint avec l'écran de
-  // réussite. La cible est posée au milieu de la rue, à découvert (sinon un civil se trouvait parfois sur la ligne de
+  // réussite. La cible est posée devant les étals, à découvert (sinon un civil se trouvait parfois sur la ligne de
   // tir : scénario non concluant).
   async 'aide-reussite'() {
     const c = await play(1)
     try {
-      check(await js(c, `__placer('cible', 0, 0, 2)`), 'cible posée au milieu de la rue', null)
+      check(await js(c, `__placer('cible', 0, 0, 2)`), 'cible posée devant les étals', null)
       await frames(c, 3)
       for (let i = 0; i < 3 && (await mission(c)).cibles > 0 && (await mission(c)).phase === 'playing'; i++) {
         await aimAndShoot(c, 'cible')
@@ -332,6 +338,349 @@ const SCENARIOS = {
       check(await helpOpacity(c) === '0', 'aide masquée sous l\'écran de réussite', await helpOpacity(c))
       await sleep(600)
       await capture(c, 'aide-reussite')
+    } finally { await c.close() }
+  },
+
+  // M1 (plan du sous-lot 3b du lot 3, tâche 3b.8) : Markov marche dans l'allée, puis va au point d'appel et décroche,
+  // sous la lampe (25 s de mission au plus : né au bout est de l'allée, en x = 8,4, 6 s de marche vers un point qu'il
+  // atteint en x = 7,9, puis le point d'appel à 0,4 m/s, 20,1 s). Son téléphone, créé caché au montage, est compilé au
+  // départ (compilerLesCaches de main.js : play part sans briefing) : aucun programme de plus au décroché (relevé à
+  // l'image d'avant, puis 1 s de mission après). Un téléphone à l'oreille, « Il décroche. » dans le fil ; 10 s durant,
+  // son garde du corps à 3 m au plus ; puis une balle : la réussite, et UNE BALLE au rapport.
+  async 'm1-appel'() {
+    const c = await play(1)
+    try {
+      const r0 = (await mission(c)).routines || []
+      check(r0.length === 2 && r0[0].routine === 'appel' && r0[1].routine === 'suiveur', 'Markov à l\'appel, son garde suiveur', r0)
+      // À chaque image, jusqu'au décroché : les programmes de l'image d'avant. Les 25 s sont celles de la mission
+      // (__aim().horloge) : sous Chrome sans interface, la boucle tourne parfois sous 20 i/s, et le pas de jeu plafonné
+      // (0,05 s) fait retarder le temps du jeu sur le temps réel (2 minutes réelles au plus).
+      const decroche = await js(c, `new Promise(r => {
+        let avant = null
+        const t0 = performance.now()
+        const f = () => {
+          if (__mission().routines[0].etat === 'appel') return r({ avant, horloge: __aim().horloge })
+          avant = __mem().programmes
+          if (__aim().horloge > 25 || performance.now() - t0 > 120000) return r({ horloge: __aim().horloge, etat: __mission().routines[0].etat })
+          requestAnimationFrame(f)
+        }
+        requestAnimationFrame(f)
+      })`)
+      check(decroche.horloge <= 25 && 'avant' in decroche, 'Markov décroche dans les 25 s de la mission', decroche)
+      await until(c, `__aim().horloge >= ${decroche.horloge + 1}`, 15000)
+      const apres = (await js(c, '__mem()')).programmes
+      check(apres === decroche.avant, 'aucun programme compilé au décroché (le téléphone compilé avec la mission)',
+        { avant: decroche.avant, apres, decrocheA: +decroche.horloge.toFixed(2) })
+      const m = await mission(c)
+      check(m.telephones === 1, 'un téléphone à l\'oreille', m.telephones)
+      const fil = await js(c, `[...document.querySelectorAll('.kill-entry')].map(e => e.textContent)`)
+      check(fil.some(t => t.includes('Il décroche.')), '« Il décroche. » dans le fil', fil)
+      await capture(c, 'm1-appel')
+      let pire = 0
+      for (const t1 = Date.now(); Date.now() - t1 < 10000; await sleep(100)) {
+        const { pnj } = await mission(c)
+        pire = Math.max(pire, Math.hypot(pnj[1][0] - pnj[0][0], pnj[1][2] - pnj[0][2]))
+      }
+      check(pire <= 3, 'le garde à 3 m au plus de Markov pendant 10 s', +pire.toFixed(2))
+      check(await aimAndShoot(c, 'cible', 0), 'Markov visé', null)
+      await until(c, `__mission().phase === 'cleared' || __mission().phase === 'dead'`, 8000)
+      const fin = await mission(c)
+      check(fin.phase === 'cleared' && fin.tirs === 1, 'une balle, la réussite', { phase: fin.phase, tirs: fin.tirs })
+      check(fin.mentions?.includes('UNE BALLE'), 'la mention UNE BALLE (__mission().mentions)', fin.mentions)
+      const rapport = await js(c, `document.getElementById('lc-score').textContent`)
+      check(rapport.includes('UNE BALLE'), 'UNE BALLE au rapport', rapport)
+      await sleep(600)
+      await capture(c, 'm1-appel-rapport')
+    } finally { await c.close() }
+  },
+
+  // M2, la ruelle (tâche 3b.10 du lot 3 ; spec du lot 3, Tests 3b : « le survivant atteint l'embouchure de la ruelle
+  // en 2,8 ± 0,1 s, puis échec ») : Luc abattu au torse ; Marc, depuis sa place auprès de lui, se fige 0,4 s à sa chute,
+  // puis court vers la ruelle et l'atteint : l'échec, « Marc a filé par la ruelle. », de 2,2 à 3,4 s après l'arrivée de
+  // la balle (le dernier tir mortel, tImpact, sur l'horloge de la mission, __aim().horloge). Une balle qui ne tue
+  // personne (le stress) : la mission relancée, trois essais au plus.
+  async 'm2-ruelle'() {
+    const c = await play(2)
+    try {
+      let tir = null
+      for (let k = 0; k < 3 && !tir; k++) {
+        if (k) await restart(c)
+        check(await aimAndShoot(c, 'cible', 0), 'Luc visé', null)
+        const m = await mission(c)
+        if (m.cibles === 1) tir = m.tirMortel
+      }
+      check(!!tir, 'une cible abattue (trois essais au plus)', tir)
+      await until(c, `__mission().phase !== 'playing'`, 15000)
+      const fin = { phase: (await mission(c)).phase, horloge: (await js(c, '__aim()')).horloge,
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      check(fin.phase === 'dead' && / a filé par la ruelle\.$/.test(fin.raison), 'l\'échec, au prénom du survivant, à la ruelle', fin)
+      const ecart = fin.horloge - tir.tImpact
+      console.log(`    mesure : ${fin.raison} ${ecart.toFixed(3)} s après l'arrivée de la balle`)
+      check(ecart >= 2.2 && ecart <= 3.4, 'de 2,2 à 3,4 s après l\'arrivée de la balle', +ecart.toFixed(3))
+      await capture(c, 'm2-ruelle')
+    } finally { await c.close() }
+  },
+
+  // M2, « Enchaîne » (tâche 3b.10) : Luc, puis Marc, menés du temps de vol réel (AVANCE), le second dès la culasse
+  // revenue (1,2 s) : Marc, figé 0,4 s à la chute de son frère, court vers la ruelle (4,8 m/s), et tombe avant elle ;
+  // moins de 2 s entre les deux : « ⚡ ENCHAÎNÉ (+100 pts) » dans le fil, ENCHAÎNÉ au rapport, la réussite.
+  async 'm2-enchaine'() {
+    const c = await play(2)
+    try {
+      // Trois essais au plus : un tir manqué (le stress) fait relancer la mission
+      let deux = false
+      for (let k = 0; k < 3 && !deux; k++) {
+        if (k) await restart(c)
+        check(await aimAndShoot(c, 'cible', 0), 'Luc visé', null)
+        if ((await mission(c)).cibles !== 1) continue
+        deux = (await aimAndShoot(c, 'cible', 0)) === true && (await mission(c)).cibles === 0
+        if (!deux) await until(c, `__mission().phase !== 'playing' || (!__mission().balle && !__mission().failPending)`, 8000)
+      }
+      const fil = await js(c, `[...document.querySelectorAll('.kill-entry')].map(e => e.textContent)`)
+      check(deux, 'les deux frères abattus, l\'un après l\'autre (trois essais au plus)', (await mission(c)).cibles)
+      check(fil.some(t => t.includes('ENCHAÎNÉ')), '« ⚡ ENCHAÎNÉ » dans le fil', fil)
+      await until(c, `__mission().phase === 'cleared' || __mission().phase === 'dead'`, 8000)
+      const fin = await mission(c)
+      check(fin.phase === 'cleared', 'la réussite', fin.phase)
+      check(fin.mentions?.includes('ENCHAÎNÉ'), 'la mention ENCHAÎNÉ (__mission().mentions)', fin.mentions)
+      const rapport = await js(c, `document.getElementById('lc-score').textContent`)
+      check(rapport.includes('ENCHAÎNÉ'), 'ENCHAÎNÉ au rapport', rapport)
+      await sleep(600)
+      await capture(c, 'm2-enchaine-rapport')
+    } finally { await c.close() }
+  },
+
+  // M6, la porte (tâche 3b.13 du lot 3 ; spec du lot 3, décision 15) : la cible imposée en bar1 (?placeCible=bar1, la
+  // place la plus loin de la porte), un tir au parquet à 2 m d'elle, côté piste (__aimAt d'un point : (9,7 ; 0 ; −22,5)).
+  // La balle s'arrête dans le décor, sans toucher personne ; le commanditaire se fige au son du départ, 0,5 s (encore à
+  // sa place 0,4 s après l'arrivée de la balle), puis court vers la porte à 2,5 m/s (de 2,2 à 2,8 m/s mesurés de 6 à 9,5 s
+  // d'horloge), à travers la foule : l'échec « Le commanditaire a quitté la fête. », de 10,5 à 12 s d'horloge après
+  // l'arrivée de la balle (calcul : 11,3 s). Captures (CAPTURES=1) : la lunette sur lui dans sa course, à 2, 6 et 9,5 s
+  // (verif-m6-porte-2s…), puis l'écran d'échec. La fête qu'on entend (tâche 3b.15) : __son().fete vrai au départ, faux
+  // dès la panique (vu à 2 s).
+  async 'm6-porte'() {
+    const c = await play(6, 'placeCible=bar1')
+    try {
+      const fete = (await mission(c)).fete
+      check(fete?.placeCible === 'bar1' && fete.assise === false, 'la route ?placeCible= pose la cible debout en bar1', fete)
+      const sonDepart = await js(c, '__son()')
+      check(sonDepart.fete === true && sonDepart.nappe, 'la fête qu\'on entend au départ (__son().fete)', sonDepart)
+      const BAR1 = [11.7, -22.5], PORTE = [-15.6, -20.5]
+      const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - BAR1[0], p[2] - BAR1[1]) < 0.3)
+      check(k >= 0, 'la cible à sa place, au bar', (await mission(c)).pnj)
+      const ou = async () => (await mission(c)).pnj[k]
+      const horloge = async () => (await js(c, '__aim()')).horloge
+      const aPlace = p => Math.hypot(p[0] - BAR1[0], p[2] - BAR1[1])
+      check(await aimAndShoot(c, [9.7, 0, -22.5]), 'le parquet visé à 2 m de la cible', null)
+      const t0 = await horloge()
+      const m = await mission(c)
+      check(m.dernierImpact?.role === 'decor' && m.cibles === 1 && m.phase === 'playing', 'la balle s\'arrête dans le décor, la cible vivante',
+        { impact: m.dernierImpact, cibles: m.cibles, phase: m.phase })
+      await until(c, `__aim().horloge >= ${t0 + 0.4}`)
+      const fige = await ou()
+      check(aPlace(fige) < 0.3, 'figée à sa place 0,4 s après l\'arrivée de la balle', { position: fige, ecart: +aPlace(fige).toFixed(2) })
+      const vues = []
+      for (const [s, nom] of [[2, '2s'], [6, '6s'], [9.5, '9s']]) {
+        await until(c, `__aim().horloge >= ${t0 + s} || __mission().phase !== 'playing'`, 15000)
+        if ((await mission(c)).phase !== 'playing') break
+        vues.push({ t: await horloge(), p: await ou() })
+        if (nom === '2s') {
+          const son = await js(c, '__son()')
+          check(son.fete === false && son.nappe, 'la fête coupée par la panique, la nappe continue', son)
+        }
+        await js(c, `__aimAt('cible', 0, 0, 'torse')`)
+        await frames(c, 3)
+        await capture(c, `m6-porte-${nom}`)
+      }
+      check(vues.length === 3, 'la cible en jeu à 9,5 s', vues)
+      const vers = p => Math.hypot(p[0] - PORTE[0], p[2] - PORTE[1])
+      const v = (vers(vues[1].p) - vers(vues[2].p)) / (vues[2].t - vues[1].t)
+      console.log(`    mesure : vers la porte à ${v.toFixed(2)} m/s, à ${vers(vues[2].p).toFixed(2)} m d'elle à ${(vues[2].t - t0).toFixed(2)} s`)
+      check(v >= 2.2 && v <= 2.8, 'elle court vers la porte à 2,5 m/s', +v.toFixed(2))
+      await until(c, `__mission().phase !== 'playing'`, 15000)
+      const fin = { phase: (await mission(c)).phase, horloge: await horloge(),
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      check(fin.phase === 'dead' && fin.raison === 'Le commanditaire a quitté la fête.', 'l\'échec à la porte', fin)
+      const ecart = fin.horloge - t0
+      console.log(`    mesure : ${fin.raison} ${ecart.toFixed(3)} s après l'arrivée de la balle`)
+      check(ecart >= 10.5 && ecart <= 12, 'de 10,5 à 12 s après l\'arrivée de la balle', +ecart.toFixed(3))
+      await sleep(600)
+      await capture(c, 'm6-porte-echec')
+    } finally { await c.close() }
+  },
+
+  // M6, la fête qu'on entend (tâche 3b.15) : un passage neuf de m6-porte. La fête joue au départ ; le même tir au parquet
+  // à 2 m de la cible en bar1 : la panique la coupe ; puis pause, REVOIR LE BRIEFING passé (Échap), retour à la pause :
+  // la nappe est relancée, la fête reste coupée (feteCoupee de main.js). Avant la tâche : __son().fete absent.
+  async 'm6-fete'() {
+    const c = await play(6, 'placeCible=bar1')
+    try {
+      const son = () => js(c, '__son()')
+      const depart = await son()
+      check(depart.fete === true, 'la fête au départ', depart)
+      check(await aimAndShoot(c, [9.7, 0, -22.5]), 'le parquet visé à 2 m de la cible', null)
+      const t0 = (await js(c, '__aim()')).horloge
+      await until(c, `__aim().horloge >= ${t0 + 1} || __mission().phase !== 'playing'`, 10000)
+      const panique = await son()
+      check(panique.fete === false, 'coupée par la panique', panique)
+      await escape(c)
+      await until(c, `__mission().phase === 'paused'`)
+      await click(c, 'btn-rebrief-pause')
+      await until(c, `__mission().phase === 'briefing'`)
+      const briefing = await son()
+      check(!briefing.nappe && briefing.fete === false, 'sous le briefing, ni nappe ni fête', briefing)
+      await sleep(800)   // le délai avant qu'une touche passe la cinématique (SKIP_GRACE_MS, src/briefing/index.js)
+      for (const t1 = Date.now(); Date.now() - t1 < 60000 && (await mission(c)).phase === 'briefing'; await sleep(500)) await escape(c)
+      // une touche de trop, la cinématique déjà finie, reprend la partie : la pause ou le jeu, la fête lue de même
+      await until(c, `__mission().phase === 'paused' || __mission().phase === 'playing'`, 5000)
+      const retour = await son()
+      check(retour.nappe && retour.fete === false, 'au retour du briefing : la nappe relancée, la fête toujours coupée', retour)
+      await capture(c, 'm6-fete-retour')
+    } finally { await c.close() }
+  },
+
+  // M6, la balle perdue (seconde relecture de 3b.13) : le tir part au ciel, au-dessus de la villa ; la balle ne rencontre
+  // rien (ni fuite ni réaction de la foule), et le commanditaire, posé en bar4 (?placeCible=bar4 : sa course passait sur
+  // danse10, à 0,02 m, avant la relecture), part au son du coup vers la porte, à travers la piste où l'on danse toujours ;
+  // les invités sur sa ligne font un pas de côté. À chaque image de sa course, mesuré dans la page : l'écart au sol de ses
+  // hanches à celles de chaque autre invité (__mission().corps : le clip de danse porte le corps jusqu'à un mètre de
+  // l'ancre), 0,5 m au moins ; aucun invité en fuite, dix danseurs ; aucune paire d'invités plus proche que son
+// écart au calme (mesuré sur 22 s avant le tir) ni que 0,45 m, hanches contre hanches ; puis l'échec à la porte. PLACE : une autre des 14
+  // places de la cible hors de la piste (bar1 à bar4, dj1, dj2, baie1, baie2, assis1 à assis6 ; src/maps/m6-fete.js),
+  // bar4 sans elle.
+  async 'm6-perdue'() {
+    const PLACES = { bar1: [11.7, -22.5], bar2: [11.7, -21], bar3: [11.7, -19.5], bar4: [11.7, -18], dj1: [1.5, -22.4],
+      dj2: [4.5, -22.4], baie1: [6.5, -17], baie2: [9, -17], assis1: [-10.7, -24.05, true], assis2: [-9.5, -24.05, true],
+      assis3: [-8.3, -24.05, true], assis4: [-10.7, -17, true], assis5: [-9.5, -17, true], assis6: [-8.3, -17, true] }
+    const place = process.env.PLACE || 'bar4', PLACE = PLACES[place], assise = PLACE?.[2] === true
+    if (!PLACE) throw new Error(`PLACE=${place} : une place hors de la piste, parmi ${Object.keys(PLACES).join(', ')}`)
+    const c = await play(6, `placeCible=${place}`)
+    try {
+      const fete = (await mission(c)).fete
+      check(fete?.placeCible === place && fete.assise === assise, `la route ?placeCible= pose la cible en ${place}`, fete)
+      const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - PLACE[0], p[2] - PLACE[1]) < 0.3)
+      check(k >= 0, `la cible à sa place, en ${place}`, (await mission(c)).pnj)
+      // La fête au calme, une boucle entière du clip de danse (21,4 s ; 22 s d'horloge) : la plus petite distance de
+      // chaque paire d'invités, hanches contre hanches, la référence du pas de côté (il ne pousse pas un danseur dans
+      // son voisin : troisième relecture de 3b.13)
+      const paireJs = `(m, k, min) => m.corps.forEach((p, i) => { if (i === k) return; m.corps.forEach((q, j) => {
+        if (j <= i || j === k) return
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]), c = i + '-' + j
+        if (!(min[c] <= d)) min[c] = d }) })`
+      const calme = await js(c, `new Promise(r => {
+        const paire = ${paireJs}, min = {}, t0 = __aim().horloge
+        const f = () => {
+          paire(__mission(), ${k}, min)
+          if (__aim().horloge - t0 >= 22) return r(min)
+          requestAnimationFrame(f)
+        }
+        f()
+      })`)
+      check(await aimAndShoot(c, [0, 60, -60]), 'le ciel visé au-dessus de la villa', null)
+      const t0 = (await js(c, '__aim()')).horloge
+      const m = await mission(c)
+      check(m.dernierImpact?.role === 'rien' && m.cibles === 1 && m.phase === 'playing', 'la balle perdue, la cible vivante',
+        { impact: m.dernierImpact, cibles: m.cibles, phase: m.phase })
+      // Dans la page, à chaque image jusqu'à la fin de la mission : l'invité au plus près des hanches de la cible en
+      // course, le plus d'invités en fuite, le moins de danseurs
+      const r = await js(c, `new Promise(r => {
+        let pire = null, fuyards = 0, danseurs = 99, images = 0
+        const paire = ${paireJs}, paires = {}
+        const f = () => {
+          const m = __mission(), e = m.regles.etats
+          if (m.phase !== 'playing') return r({ pire, fuyards, danseurs, images, paires })
+          paire(m, ${k}, paires)
+          if (e[${k}] === 'flee') {
+            images++
+            const p = m.corps[${k}]
+            m.corps.forEach((q, i) => {
+              const d = Math.hypot(q[0] - p[0], q[1] - p[1])
+              if (i !== ${k} && (!pire || d < pire.d)) pire = { d: +d.toFixed(3), i, etat: e[i], t: +__aim().horloge.toFixed(2) }
+            })
+            fuyards = Math.max(fuyards, e.filter((s, i) => i !== ${k} && s === 'flee').length)
+            danseurs = Math.min(danseurs, e.filter(s => s === 'dance').length)
+          }
+          requestAnimationFrame(f)
+        }
+        f()
+      })`)
+      console.log(`    mesure : ${r.images} images de course ; au plus près, ${r.pire?.d} m (hanches) de l'invité ${r.pire?.i} (${r.pire?.etat}), à ${(r.pire?.t - t0).toFixed(2)} s de la balle perdue`)
+      check(r.images > 60, 'la cible a couru', r.images)
+      check(r.pire && r.pire.d >= 0.5, 'jamais à moins de 0,5 m d\'un invité, hanches contre hanches', r.pire)
+      // Chaque paire d'invités : jamais sous min(son écart au calme, 0,45 m), hanches contre hanches (1 cm près)
+      const serrees = Object.entries(r.paires).filter(([c, d]) => d < Math.min(calme[c] ?? Infinity, 0.45) - 0.01)
+        .map(([c, d]) => ({ paire: c, course: +d.toFixed(3), calme: +calme[c].toFixed(3) }))
+      const plusSerree = Object.entries(r.paires)
+        .map(([c, d]) => ({ paire: c, course: d, calme: calme[c], perte: Math.min(calme[c], 0.45) - d }))
+        .reduce((a, b) => (!a || b.perte > a.perte ? b : a), null)
+      console.log(`    mesure : la paire d'invités la plus rapprochée par la course, ${plusSerree.paire}, ` +
+        `${plusSerree.course.toFixed(3)} m (${plusSerree.calme.toFixed(3)} m au calme)`)
+      check(serrees.length === 0, 'aucun invité poussé dans un autre, hanches contre hanches', serrees)
+      check(r.fuyards === 0 && r.danseurs === 10, 'personne d\'autre ne fuit, dix danseurs à chaque image', { fuyards: r.fuyards, danseurs: r.danseurs })
+      const fin = { phase: (await mission(c)).phase, horloge: await js(c, '__aim().horloge'),
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      check(fin.phase === 'dead' && fin.raison === 'Le commanditaire a quitté la fête.', 'l\'échec à la porte', fin)
+      console.log(`    mesure : ${fin.raison} ${(fin.horloge - t0).toFixed(3)} s après la balle perdue`)
+    } finally { await c.close() }
+  },
+
+  // M6, l'appel de 90 s (tâche 3b.14 du lot 3 ; décisions 8 et 14 de la spec) : la cible imposée en assis2
+  // (?placeCible=assis2, sur le canapé du fond), aucun tir. Elle téléphone jusqu'au bout de l'appel ; à 90 s d'horloge
+  // (__aim().horloge), elle raccroche (plus aucun téléphone à l'oreille), « Il raccroche. Il s'en va. » dans le fil, puis
+  // se lève et marche vers la porte (sa routine 'depart', à 1,3 m/s : de 1,0 à 1,6 m/s mesurés) ; l'atteindre : l'échec
+  // « Le commanditaire a quitté la fête. », avant 97 s d'horloge (calcul : 94,1 s). Dure une centaine de secondes de jeu.
+  // Captures (CAPTURES=1) : la lunette (×3, le zoom de départ) sur elle au téléphone (89 s), levée et en marche (91,5 et 93 s), puis l'échec.
+  async 'm6-appel'() {
+    const c = await play(6, 'placeCible=assis2')
+    try {
+      const fete = (await mission(c)).fete
+      check(fete?.placeCible === 'assis2' && fete.assise === true, 'la route ?placeCible= pose la cible assise en assis2', fete)
+      const ASSIS2 = [-9.5, -24.05], PORTE = [-15.6, -20.5]
+      const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - ASSIS2[0], p[2] - ASSIS2[1]) < 0.3)
+      check(k >= 0, 'la cible à sa place, sur le canapé', (await mission(c)).pnj)
+      check((await mission(c)).telephones === 1, 'un téléphone à l\'oreille au départ', (await mission(c)).telephones)
+      const horloge = async () => (await js(c, '__aim()')).horloge
+      const ou = async () => (await mission(c)).pnj[k]
+      // La lunette ouverte (clic droit tenu), sur la tête de la cible
+      await mouse(c, 'mousedown', 2)
+      await js(c, `__aimAt('cible', 0, 0, 'tete')`)
+      // Sous Chrome sans interface, le temps du jeu retarde sur le temps réel (pas plafonné) : 25 minutes réelles au plus
+      await until(c, `__aim().horloge >= 89`, 1500000)
+      const a89 = await mission(c)
+      check(a89.phase === 'playing' && a89.telephones === 1, 'à 89 s, elle téléphone encore', { phase: a89.phase, telephones: a89.telephones })
+      await js(c, `__aimAt('cible', 0, 0, 'tete')`)
+      await frames(c, 3)
+      await capture(c, 'm6-appel-89s')
+      await until(c, `__aim().horloge >= 90.6 || __mission().phase !== 'playing'`, 60000)
+      const a90 = await mission(c)
+      const fil = await js(c, `[...document.querySelectorAll('.kill-entry')].map(e => e.textContent)`)
+      check(a90.telephones === 0, 'à 90,6 s, plus aucun téléphone à l\'oreille', a90.telephones)
+      check(fil.some(t => t.includes('Il raccroche. Il s\'en va.')), '« Il raccroche. Il s\'en va. » dans le fil', fil)
+      const r = a90.routines.find(x => x.role === 'cible')
+      check(r?.routine === 'depart' && r.etat === 'marche', 'elle part vers la porte (routine depart, en marche)', a90.routines)
+      const vues = []
+      for (const [t, nom] of [[91.5, '91s'], [93, '93s']]) {
+        await until(c, `__aim().horloge >= ${t} || __mission().phase !== 'playing'`, 60000)
+        if ((await mission(c)).phase !== 'playing') break
+        vues.push({ t: await horloge(), p: await ou() })
+        await js(c, `__aimAt('cible', 0, 0, 'torse')`)
+        await frames(c, 3)
+        await capture(c, `m6-appel-${nom}`)
+      }
+      check(vues.length === 2, 'en jeu à 93 s, en marche vers la porte', vues)
+      check(vues[0].p[1] < 0.05, 'debout sur le parquet', vues[0].p)
+      const vers = p => Math.hypot(p[0] - PORTE[0], p[2] - PORTE[1])
+      const v = (vers(vues[0].p) - vers(vues[1].p)) / (vues[1].t - vues[0].t)
+      console.log(`    mesure : vers la porte à ${v.toFixed(2)} m/s, à ${vers(vues[1].p).toFixed(2)} m d'elle à ${vues[1].t.toFixed(2)} s`)
+      check(v >= 1.0 && v <= 1.6, 'elle marche vers la porte à 1,3 m/s', +v.toFixed(2))
+      await until(c, `__mission().phase !== 'playing'`, 60000)
+      const fin = { phase: (await mission(c)).phase, horloge: await horloge(),
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      console.log(`    mesure : ${fin.raison} à ${fin.horloge.toFixed(3)} s d'horloge`)
+      check(fin.phase === 'dead' && fin.raison === 'Le commanditaire a quitté la fête.', 'l\'échec à la porte', fin)
+      check(fin.horloge < 97, 'avant 97 s d\'horloge', +fin.horloge.toFixed(3))
+      await sleep(600)
+      await capture(c, 'm6-appel-echec')
     } finally { await c.close() }
   },
 
@@ -367,25 +716,32 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
-  // Tir à la tête au repos (spec du lot 2, §4 et §5) : la tête est détectée sur l'os, en plongée (M2, du toit, à une
-  // trentaine de mètres) comme sur une cible assise (M6, le commanditaire sur son canapé). Lunette ouverte, souffle
-  // retenu, visée au milieu du crâne (__aimAt, zone 'tete'), sur une cible immobile : en M2, elle est posée à découvert
-  // sur la place, entre la fontaine et les bancs (__placer), car une cible qui marche peut changer de pas pendant le vol
-  // de la balle et le tir mené passer à côté de la tête (vu une fois sur une vingtaine ; les tirs sur des cibles qui
-  // marchent sont mesurés par le scénario difficulte). Avant le lot 2, la tête était « tout ce qui dépasse 1,45 m »
+  // Tir à la tête au repos (spec du lot 2, §4 et §5) : la tête est détectée sur l'os, en plongée (M2, du toit de 18 m,
+  // à 33 m : sous-lot 3b du lot 3, tâche 3b.9) comme sur une cible assise (M6, le commanditaire sur son canapé). Lunette
+  // ouverte, souffle retenu, visée au milieu du crâne (__aimAt, zone 'tete'), sur une cible immobile : en M2, elle est
+  // posée à découvert en (5 ; −5), entre la fontaine et les bancs, à mi-chemin du poste et de la boucherie (__placer),
+  // car une cible qui marche peut changer de pas pendant le vol de la balle et le tir mené passer à côté de la tête (vu
+  // une fois sur une vingtaine ; les tirs sur des cibles qui marchent sont mesurés par le scénario difficulte). Avant le lot 2, la tête était « tout ce qui dépasse 1,45 m »
   // au-dessus des pieds, sur une boîte de 0,8 × 2 × 0,8 m : la tête d'une cible assise n'y était jamais. En M2, la
   // cible est visée debout, puis accroupie (__placer, état 'react' : la pose Crouch d'un PNJ qui se baisse après un
   // tir proche), le milieu de son crâne de 0,87 à 0,96 m au-dessus des pieds selon le modèle : debout, toute sa tête
   // dépasse 1,45 m (le bas de la zone, menton compris, de 1,51 à 1,54 m sur les sept modèles posés comme dans
   // tests/shot/glb-bones.test.js) et l'ancienne règle la voyait aussi ; accroupie, toute sa tête est sous 1,45 m, et
-  // seule la tête calée sur l'os la trouve en plongée (relecture de T8).
+  // seule la tête calée sur l'os la trouve en plongée (relecture de T8). En M6, la fête à rôles fixes (tâche 3b.12) tire
+  // la place de la cible : la page est ouverte à ?placeCible=assis2, la route de développement qui la pose assise au
+  // milieu du canapé du fond (__mission().fete le confirme).
   async tete() {
     for (const [n, pose] of [[2, 'debout'], [2, 'accroupie'], [6, 'assise']]) {
-      const quoi = n === 2 ? `mission 2, cible ${pose}` : 'mission 6'
-      // M6 : un danseur peut passer entre la fenêtre et le canapé ; la mission est rejouée (trois essais au plus)
+      const quoi = n === 2 ? `mission 2, cible ${pose}` : 'mission 6, cible assise en assis2'
+      // M6 : les invités ne quittent plus leur place, mais un danseur peut se trouver sur la ligne de tir : la mission est
+      // rejouée (trois essais au plus)
       for (let essai = 1; ; essai++) {
-        const c = await play(n)
+        const c = await play(n, n === 6 ? 'placeCible=assis2' : '')
         try {
+          if (n === 6) {
+            const fete = (await mission(c)).fete
+            check(fete?.placeCible === 'assis2' && fete.assise === true, `${quoi} : la route ?placeCible= pose la cible assise en assis2`, fete)
+          }
           if (n === 2) {
             check(await js(c, `__placer('cible', 0, 5, -5, '${pose === 'accroupie' ? 'react' : 'idle'}')`), `${quoi} : posée sur la place, à découvert`, null)
             // Le fondu des clips (0,25 s) : le crâne (__aimAt, zone 'tete') descend jusqu'à se poser, moins d'un
@@ -422,9 +778,10 @@ const SCENARIOS = {
   },
 
   // Culasse (spec du lot 2, §3.3) : deux clics rapprochés ne donnent qu'un tir. Le second clic part après l'arrivée de
-  // la balle (0,45 s), pendant les 1,2 s de culasse : avant le lot 2, il tirait dès la résolution du premier (un clic
-  // pendant le vol, déjà refusé avant, l'est toujours). Visée dans le ciel : la balle part au loin, personne ne réagit,
-  // la mission continue. La culasse revenue, le clic suivant tire. Durées lues sur l'horloge de la mission
+  // la balle, pendant les 1,2 s de culasse : avant le lot 2, il tirait dès la résolution du premier (un clic pendant le
+  // vol, déjà refusé avant, l'est toujours). Visée dans le ciel : la balle, qui ne rencontre rien, est perdue au bout de
+  // son vol (0,6 s depuis la tâche A4 du lot 3, avant que la culasse revienne ; 0,45 s avant), personne ne réagit, la
+  // mission continue. La culasse revenue, le clic suivant tire. Durées lues sur l'horloge de la mission
   // (__aim().horloge, celle de la culasse), pas sur l'horloge murale : sur une machine lente ou chargée, le pas du jeu
   // est plafonné à 50 ms et son temps retarde (à RALENTI=20, la culasse revenait 2,1 s après le coup à l'horloge
   // murale). Une veille relève l'horloge à la première image où le clic gauche tire de nouveau : la culasse dure
@@ -466,14 +823,17 @@ const SCENARIOS = {
   },
 
   // Surveillance de la difficulté (spec du lot 2, §6 ; plan, tâche T8) : rapport sans seuil, le scénario ne rougit que
-  // si la mesure elle-même échoue. En M2, à une trentaine de mètres en plongée, la mission relancée avant chaque essai,
-  // souffle relâché (apnée en moins : le tremblement entier) :
+  // si la mesure elle-même échoue. En M2, à 45 m en plongée (les frères dans l'encaissement, devant la boucherie, depuis
+  // la tâche 3b.9 du lot 3 ; une trentaine de mètres avant), la mission relancée avant chaque essai, souffle relâché
+  // (apnée en moins : le tremblement entier) :
   // - au repos (stress proche de 0), visée au crâne d'une cible qui marche, menée : la touche doit rester quasi certaine ;
   // - sous le stress (lunette tenue jusqu'au stress plein, 14 s), même visée : elle doit devenir incertaine (§3.6 : à
   //   stress 1, environ 45 % à la tête) ;
   // - une cible en fuite (une balle passée au-dessus d'elle l'a fait fuir, environ 4,8 m/s en M2), visée au torse après
   //   la culasse, sans la mener (avance 0), puis en la menant : ce que coûte la fuite à un joueur qui ne mène pas
-  //   (relecture de T3).
+  //   (relecture de T3). Depuis la tâche 3b.10, un tir manqué laisse une seconde chance en M2 : les frères s'accroupissent
+  //   2,5 s à leur réaction (le son, 0,13 s), relevé à 1 s du tir (__mission().regles.etats), puis courent vers la
+  //   ruelle ; la fuite se mesure passé 2,7 s de mission (0,13 s, 2,5 s, une image), en courant, avant la ruelle.
   // ESSAIS=n : nombre d'essais par mesure (défaut 8).
   async difficulte() {
     const N = +process.env.ESSAIS || 8
@@ -516,12 +876,19 @@ const SCENARIOS = {
           await scopeOpen(c)
           // Une balle qui passe environ 1,5 m au-dessus de la cible et tombe derrière elle : la cible fuit
           const ok = await js(c, `new Promise(r => {
-            if (!__aimAt('cible', 0, ${AVANCE})) return r(false)
+            if (!__aimAt('cible', 0, ${JSON.stringify(AVANCE)})) return r(false)
             document.dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: -45, bubbles: true }))
             requestAnimationFrame(() => { document.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true })); r(true) })
           })`)
           need(ok, `${mesure} : cible visée`, null)
           await until(c, `__mission().tirs === 1 && (${BALLE_ARRIVEE})`, 3000)
+          // la seconde chance : accroupie à 1 s du tir, puis la course passé 2,7 s
+          const t0 = (await mission(c)).cibles === 2 ? (await js(c, '__aim()')).horloge : null
+          if (t0 === null || (await mission(c)).phase !== 'playing') { note(mesure, null); continue }
+          await until(c, `__aim().horloge >= ${t0 + 1} || __mission().phase !== 'playing'`, 5000)
+          const a1s = (await mission(c)).regles.etats[0]
+          need(a1s === 'react', `${mesure} : la cible accroupie à 1 s du tir (la seconde chance)`, a1s)
+          await until(c, `__aim().horloge >= ${t0 + 2.7} || __mission().phase !== 'playing'`, 8000)
           const fuite = await groundSpeed(c, 0)   // la première cible, en tête des PNJ
           if (fuite < 2.5 || (await mission(c)).phase !== 'playing') { note(mesure, null); continue }
           const tir = await aimAndShoot(c, 'cible', 0, { apnee: false, avance })
@@ -567,8 +934,8 @@ const SCENARIOS = {
     try {
       const s = await sons(rue)
       check(s.echo === 'rue' && !s.pluie, 'en M1 : écho de la rue, sans pluie', s)
-      // au milieu de la rue, à découvert (une cible tirée au hasard peut se tenir derrière une poubelle ou une voiture)
-      check(await js(rue, `__placer('cible', 0, 0, 2)`), 'cible posée au milieu de la rue', null)
+      // devant les étals, à découvert (une cible tirée au hasard peut se tenir derrière un comptoir ou la camionnette)
+      check(await js(rue, `__placer('cible', 0, 0, 2)`), 'cible posée devant les étals', null)
       await frames(rue, 3)
       check(await aimAndShoot(rue, 'cible', 0), 'cible visée au torse', null)
       const { dernierImpact: i } = await mission(rue)
@@ -699,7 +1066,8 @@ const SCENARIOS = {
           await c.send('Page.reload')
           await until(c, `!window.__ancienne && document.readyState === 'complete' && typeof window.__mission === 'function'`, 60000)
         } else {
-          await sleep(1500)   // modèles des personnages
+          // l'ensemble de M6, chargé au repos du menu puis publié (plan du lot 5, tâche D2 : plus aucun modèle au démarrage)
+          await until(c, `document.documentElement.dataset.modeles !== undefined`, 30000)
         }
         await click(c, 'btn-start')
         await until(c, `!!document.querySelector('#briefing-root #st')`, 30000)   // la scène de la cinématique a démarré
@@ -748,7 +1116,102 @@ const SCENARIOS = {
       check(seated(k), 'le corps du colonel suit sa jeep', { colonel: k.pnj[0], jeep: k.jeeps[1] })
     } finally { await c.close() }
   },
+
+  // Démarrage du jeu construit (spec du lot 5 §3.5 et §8, critères 4 et 11 ; plan, tâche D2), servi par vite preview
+  // (BASE_URL=http://localhost:5198/ après « npx vite build » : morceaux à la demande, sans accroches de développement),
+  // cache du navigateur coupé, comme à un premier lancement. Sauvegarde en M3, briefing vu : le menu propose REPRENDRE :
+  // MISSION 3. Aucun modèle (.glb) demandé dans la première seconde du menu ; à 5 s, ceux du repos du menu, puis chargés
+  // et publiés (data-modeles) ; au clic, aucun de plus, et la mission publie autant de modèles, sans échec, que le repos
+  // en a demandé : l'ensemble chargé au repos est celui que la mission attend, ni plus ni moins (aucune liste écrite
+  // ici) ; puis la mission jouable (HUD affiché, deux images). Tâches longues (PerformanceObserver) du menu, avant le
+  // chargement et pendant : pendant, au plus 50 ms par modèle de l'ensemble, leur somme divisée par leur nombre (spec
+  // §5, « Décodage »), mesure non concluante si le menu en fait déjà avant (machine partagée et chargée) ; celles du clic,
+  // relevées pour contrôler l'observateur. RALENTI=4 : processeur ralenti dès le chargement de la page. Mesures dans la
+  // sortie.
+  async demarrage() {
+    const c = await openChrome(saveAt(3), { pret: `!!document.getElementById('btn-start')` })
+    try {
+      await c.send('Network.enable')
+      await c.send('Network.setCacheDisabled', { cacheDisabled: true })
+      await c.send('Page.enable')
+      await c.send('Page.addScriptToEvaluateOnNewDocument', { source: SONDE_DEMARRAGE })
+      await js(c, 'window.__ancienne = true')
+      await c.send('Page.reload')
+      await until(c, `!window.__ancienne && document.readyState === 'complete' && window.__demarrage && __demarrage.premiereImage !== null`, 60000)
+      const image = await js(c, '__demarrage.premiereImage')
+      const ms = t => Math.round(t - image)   // depuis la première image du menu
+      const glb = () => js(c, `performance.getEntriesByType('resource').filter(e => /\\.glb(\\?|$)/.test(e.name)).map(e =>
+        ({ nom: e.name.replace(/^.*\\/models\\//, ''), debut: e.startTime, fin: e.responseEnd, octets: e.encodedBodySize }))`)
+      console.log(`    première image du menu : ${Math.round(image)} ms après le début du chargement de la page`)
+      await until(c, `performance.now() >= ${image + 1000}`, 30000)
+      const tot = (await glb()).filter(g => g.debut < image + 1000)
+      check(tot.length === 0, 'aucun modèle (.glb) demandé dans la première seconde du menu', tot.map(g => `${g.nom} à ${ms(g.debut)} ms`))
+      await until(c, `performance.now() >= ${image + 5000}`, 30000)
+      const a5s = await glb()
+      console.log(`    à 5 s : ${a5s.map(g => g.nom).join(', ') || 'aucun modèle'}`)
+      check(a5s.length > 0, 'à 5 s, les modèles de la mission proposée demandés au repos du menu', a5s)
+      await until(c, `document.documentElement.dataset.modeles !== undefined`, 60000)
+      const repos = await glb()
+      const d = await js(c, '__demarrage')
+      const debut = Math.min(...repos.map(g => g.debut)), recu = Math.max(...repos.map(g => g.fin))
+      console.log(`    au repos du menu : ${repos.length} fichiers, ${repos.reduce((s, g) => s + g.octets, 0)} o, demandés de ` +
+        `${ms(debut)} à ${ms(Math.max(...repos.map(g => g.debut)))} ms, reçus à ${ms(recu)} ms, publiés à ${ms(d.publie)} ms`)
+      const modeles = repos.filter(g => !g.nom.includes('/')).length   // sans le fichier des clips communs (animations/)
+      const longues = (de, a) => d.longues.filter(t => t.debut >= de && t.debut < a)
+      const texte = l => l.map(t => `${ms(t.debut)} ms : ${t.duree} ms`).join(', ') || 'aucune'
+      const avant = longues(image, debut)
+      console.log(`    tâches longues du menu avant le chargement : ${texte(avant)}`)
+      // Un menu qui fait déjà des tâches longues sans rien charger (machine partagée et chargée) fausse la mesure
+      if (avant.length) throw new Error(`tâches longues déjà au menu avant le chargement (machine chargée) : scénario non concluant`)
+      const pendant = longues(debut, d.publie + 1)
+      const parModele = Math.round(pendant.reduce((s, t) => s + t.duree, 0) / modeles)
+      console.log(`    tâches longues du menu pendant le chargement : ${texte(pendant)} (${parModele} ms par modèle)`)
+      check(parModele <= 50, 'au plus 50 ms de tâche longue par modèle au menu pendant le chargement (spec §5)', texte(pendant))
+      // REPRENDRE : l'attribut effacé, la mission publie le sien ; mission jouable : HUD affiché, puis deux images
+      const jouable = await js(c, `new Promise(r => {
+        const hud = document.getElementById('game-hud'), ecran = document.getElementById('loading-screen')
+        delete document.documentElement.dataset.modeles
+        let ecranVu = false
+        const t0 = performance.now()
+        document.getElementById('btn-start').click()
+        const f = () => {
+          ecranVu = ecranVu || !ecran.hidden
+          if (hud.style.display === 'block') requestAnimationFrame(() => requestAnimationFrame(() => r({ t0, ms: Math.round(performance.now() - t0), ecranVu })))
+          else if (performance.now() - t0 < 60000) requestAnimationFrame(f)
+          else r({ t0, ms: null, ecranVu })
+        }
+        requestAnimationFrame(f)
+      })`)
+      console.log(`    REPRENDRE vers mission jouable : ${jouable.ms} ms${process.env.RALENTI ? ` (RALENTI=${process.env.RALENTI})` : ''}` +
+        `, écran PRÉPARATION DU DOSSIER ${jouable.ecranVu ? 'affiché' : 'jamais affiché'}`)
+      // Contrôle de l'observateur : le montage de la mission au clic, sans briefing, fait d'ordinaire une tâche longue
+      const auClic = (await js(c, '__demarrage')).longues.filter(t => t.debut >= jouable.t0)
+      console.log(`    tâches longues de REPRENDRE à la mission jouable : ${texte(auClic)}`)
+      check(jouable.ms !== null, 'mission jouable après REPRENDRE', jouable)
+      await until(c, `document.documentElement.dataset.modeles !== undefined`, 30000)
+      const clic = await js(c, '({ ...document.documentElement.dataset })')
+      const apres = await glb()
+      check(apres.length === repos.length, 'au clic, aucun modèle de plus que ceux du repos du menu', apres.slice(repos.length).map(g => g.nom))
+      check(clic.modelesEchecs === '' && +clic.modeles === modeles,
+        'la mission publie, sans échec, autant de modèles que le repos du menu en a demandé', { publies: clic, demandes: modeles })
+    } finally { await c.close() }
+  },
 }
+
+// Relevés du scénario demarrage, posés avant tout script de la page : instant de la première image du menu (premier
+// rappel de requestAnimationFrame une fois le canevas du jeu dimensionné par son renderer, initScene de src/scene.js :
+// main.js a tourné, la boucle du jeu dessine dans la même image), tâches longues (PerformanceObserver),
+// instant où la page publie la fin d'un ensemble de modèles (data-modeles sur <html>, src/characters.js).
+const SONDE_DEMARRAGE = `(() => {
+  const d = window.__demarrage = { premiereImage: null, longues: [], publie: null }
+  performance.setResourceTimingBufferSize(5000)
+  const f = () => { if (document.getElementById('canvas')?.style.width) d.premiereImage = performance.now(); else requestAnimationFrame(f) }
+  requestAnimationFrame(f)
+  new PerformanceObserver(l => { for (const e of l.getEntries()) d.longues.push({ debut: e.startTime, duree: Math.round(e.duration) }) })
+    .observe({ type: 'longtask', buffered: true })
+  new MutationObserver(() => { if (d.publie === null && document.documentElement.dataset.modeles !== undefined) d.publie = performance.now() })
+    .observe(document, { attributes: true, subtree: true, attributeFilter: ['data-modeles'] })
+})()`
 
 const wanted = process.argv.slice(2)
 const names = wanted.length ? wanted : Object.keys(SCENARIOS)

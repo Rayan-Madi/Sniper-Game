@@ -11,17 +11,21 @@ vi.mock('../../src/scene.js', async () => {
   const THREE = await import('three')
   return { scene: new THREE.Scene(), setLighting: () => {} }
 })
+// gltf.loaded : les modèles seuls ; le fichier des clips communs (animations/clips_mixamo.glb, chargé avec eux depuis la
+// tâche G2 du lot 5) n'est pas un modèle, ses objets ne sont ni gardés ni dessinés.
 const gltf = vi.hoisted(() => ({ loaded: [] }))
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
   const { fakeCharacter } = await import('./fakeGltf.js')
   return {
     GLTFLoader: class {
-      async loadAsync(url) { const g = fakeCharacter(); gltf.loaded.push({ url, ...g }); return g }
+      async loadAsync(url) { const g = fakeCharacter(); if (!url.includes('/animations/')) gltf.loaded.push({ url, ...g }); return g }
     },
   }
 })
 
 import { createFakeRenderer, trackDisposals } from './fakeRenderer.js'
+import { invitesDeLaFete, optionsDInvite } from '../../src/campaign/party.js'
+import M6 from '../../src/campaign/missions/m6.js'
 import { resourcesOf, countDisposals } from './fakeGltf.js'
 
 // Modules neufs à chaque test : le cache des modèles (characters.js) et l'ensemble des ressources déjà libérées
@@ -35,7 +39,7 @@ async function load({ models = true } = {}) {
   characters = await import('../../src/characters.js')
   ;({ NPC } = await import('../../src/npc.js'))
   ;({ isShared } = await import('../../src/gfx/dispose.js'))
-  ;({ MAP_BUILDERS } = await import('../../src/maps.js'))
+  ;({ MAP_BUILDERS } = await import('../../src/maps/index.js'))
   ;({ withSeed } = await import('../../src/gfx/memtest.js'))
   if (models) await characters.preloadCharacters()
   scene.clear()
@@ -52,8 +56,14 @@ const KINDS = {
   'cible marquée': () => new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: BOUNDS }),
   'garde': () => new NPC({ isGuard: true, color: 0x334433, x: 3, z: -2, bounds: BOUNDS }),
   'civil teinté': () => civilian(),
+  // Comme mountLevel en M6 (tâche A6 du lot 3) : son modèle imposé, le polo sombre teint sur son seul maillage (ici
+  // Shirt, le nom de ce maillage dans le faux modèle), l'ombre des civils
   'commanditaire au téléphone': () => new NPC({ isTarget: true, color: 0xcc4422, x: 4, z: 4, bounds: BOUNDS,
-    hideMarker: true, lockState: 'phone', onPhone: true, modelType: 'civilian' }),
+    hideMarker: true, lockState: 'phone', telephone: true, assise: 0.2, shadowRole: 'civil',
+    casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0x3a3f4a } } }),
+  // Marc (M2) : son polo beige sur une copie du seul matériau de ce maillage
+  'cible au polo teinté': () => new NPC({ isTarget: true, color: 0xcc4422, x: -4, z: 4, bounds: BOUNDS,
+    casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: { Shirt: 0xd9c19a } } }),
 }
 
 // Ressources de tous les modèles chargés : aucune ne doit émettre 'dispose'.
@@ -109,12 +119,12 @@ describe('modelResources : ressources des modèles chargés, gardées pour la se
     const geometries = new Set(res.filter(r => r.isBufferGeometry)).size
     const textures = new Set(res.filter(r => r.isTexture)).size
     expect([geometries, textures]).toEqual([7 * 2, 7 * 3])   // faux modèle : deux maillages, trois textures
-    expect(characters.modelResources()).toEqual({ geometries, textures })
+    expect(characters.modelResources()).toMatchObject({ geometries, textures })
   })
 
   it('aucun modèle chargé : rien', async () => {
     await load({ models: false })
-    expect(characters.modelResources()).toEqual({ geometries: 0, textures: 0 })
+    expect(characters.modelResources()).toMatchObject({ geometries: 0, textures: 0 })
   })
 
   // Chaque modèle dessiné (teinte blanche, qui garde les matériaux du modèle, ou copiée), puis tous les PNJ libérés :
@@ -133,7 +143,8 @@ describe('modelResources : ressources des modèles chargés, gardées pour la se
     r.render(scene)
     for (const npc of npcs) npc.dispose()
     r.render(scene)
-    expect(r.info()).toEqual(characters.modelResources())
+    const { geometries, textures } = characters.modelResources()   // (et octets, champ du memtest : lot 5, G3)
+    expect(r.info()).toEqual({ geometries, textures })
   })
 })
 
@@ -182,17 +193,39 @@ describe('NPC.dispose, niveau 1 : tout ce que le PNJ possède est libéré, rien
     expect(glb.labels).toEqual([])
   })
 
+  // Teinte par maillage (casting, tâche A6 du lot 3) : la copie du matériau du polo est à l'instance et part avec elle ;
+  // le matériau du corps reste celui du modèle. Témoin : une copie qui garderait la marque « partagé » recopiée par
+  // Material.clone ne serait jamais libérée (ce test rougit) ; sur le characters.js d'avant la tâche, aucune copie (vu
+  // rouge).
+  it('cible au polo teinté : la copie du matériau du polo émet dispose au NPC.dispose, le corps garde celui du modèle', () => {
+    const npc = KINDS['cible au polo teinté']()
+    const source = gltf.loaded.find(g => g.url.endsWith(npc.character.cfg.url)).scene
+    const [corps, polo] = ['Body', 'Shirt'].map(n => npc.character.model.getObjectByName(n).material)
+    expect(corps).toBe(source.getObjectByName('Body').material)
+    expect(polo).not.toBe(source.getObjectByName('Shirt').material)
+    expect(polo.color.getHex()).toBe(0xd9c19a)
+    let libere = 0
+    polo.addEventListener('dispose', () => { libere++ })
+    const glb = countDisposals(glbResources())
+    npc.dispose()
+    expect(libere).toBe(1)
+    expect(glb.labels).toEqual([])
+  })
+
+  // Le téléphone du commanditaire (tâche 3b.5 du lot 3, src/gfx/phonePose.js) : coque, écran et halo, trois maillages à
+  // lui, sous l'os de sa main droite.
   it('marqueurs de la cible et téléphone du commanditaire : possédés, donc libérés', () => {
     const target = KINDS['cible marquée']()
     const boss = KINDS['commanditaire au téléphone']()
     const marker = target.mesh.userData.marker, ring = target.mesh.userData.ring
-    let phone = null
-    boss.mesh.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) phone = o })
-    expect([marker, ring, phone].every(Boolean)).toBe(true)
+    const phone = []
+    boss.mesh.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) phone.push(o) })
+    expect([marker, ring].every(Boolean)).toBe(true)
+    expect(phone.map(o => o.parent === boss.telephone)).toEqual([true, true, true])
     const freed = []
-    for (const o of [marker, ring, phone]) for (const r of [o.geometry, o.material]) r.addEventListener('dispose', () => freed.push(r))
+    for (const o of [marker, ring, ...phone]) for (const r of [o.geometry, o.material]) r.addEventListener('dispose', () => freed.push(r))
     target.dispose(); boss.dispose()
-    expect(freed).toHaveLength(6)
+    expect(freed).toHaveLength(10)
   })
 
   it('PNJ procédural (modèles absents) : tout est à lui, tout est libéré', async () => {
@@ -233,34 +266,38 @@ describe('corps d\'un PNJ abattu', () => {
 })
 
 describe('NPC.dispose, niveau 2 : faux renderer', () => {
-  // Montage de M6 comme mountLevel : la fête, le commanditaire au téléphone (pool des civils), 2 gardes, 24 civils
-  // qui dansent, soit 27 PNJ ; hasard à graine (même foule, mêmes modèles à chaque montage). Démontage comme
-  // unmountLevel : chaque PNJ libéré ; la carte, elle, est libérée par la carte suivante (maps.js, tâche L2).
+  // Montage de M6 comme mountLevel depuis la fête à rôles fixes (tâche 3b.12 du lot 3) : le commanditaire au téléphone à
+  // la place que la fête lui tire (son modèle et son polo sombre, tâche A6 : ici sur Shirt, le nom de ce maillage dans
+  // le faux modèle), et ses 23 invités (src/campaign/party.js : 10 danseurs, 13 immobiles, dont deux leurres à son polo),
+  // soit 24 PNJ, sans garde ; hasard à graine (même fête, mêmes modèles à chaque montage). Démontage comme unmountLevel :
+  // chaque PNJ libéré ; la carte, elle, est libérée par la carte suivante (src/maps/, tâche L2).
   function mountM6() {
     return withSeed(1006, () => {
-      const info = MAP_BUILDERS[5]()
-      const b = info.spawnBounds
-      const at = () => ({ x: b.minX + Math.random() * (b.maxX - b.minX), z: b.minZ + Math.random() * (b.maxZ - b.minZ) })
-      const npcs = [new NPC({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: b, hideMarker: true, lockState: 'phone',
-        onPhone: true, modelType: 'civilian' })]
-      for (let i = 0; i < 2; i++) npcs.push(new NPC({ isGuard: true, color: 0x334433, ...at(), bounds: b }))
-      for (let i = 0; i < 24; i++) npcs.push(new NPC({ isCivilian: true, color: 0x7a6aaa, ...at(), bounds: b, partyMode: true }))
+      const { places } = MAP_BUILDERS[5]().ancres
+      const polo = { Shirt: 0x3a3f4a }
+      const fete = invitesDeLaFete(places, { random: Math.random, fete: M6.casting.fete, cible: { ...M6.casting.cibles[0], teinteMaillage: polo } })
+      const p = places[fete.cible]
+      const npcs = [new NPC({ isTarget: true, color: 0xcc4422, x: p.x, z: p.z, hideMarker: true, lockState: 'phone',
+        telephone: true, assise: p.assise ?? null, standUp: p.debout ?? null, cap: p.cap, shadowRole: 'civil',
+        casting: { model: 'gangster_man_02', strict: true, teinte: 0xffffff, teinteMaillage: polo } })]
+      const commun = { groundY: 0, allure: M6.allure, sideFlee: true, civilColors: [0x7a6aaa] }
+      for (const [i, invite] of fete.invites.entries()) npcs.push(new NPC(optionsDInvite(invite, places[invite.place], commun, i)))
       return npcs
     })
   }
 
-  it('10 montages de M6 (27 PNJ) : Δ = 0 entre le 1er et le 10e', () => {
+  it('10 montages de la fête de M6 (24 PNJ) : Δ = 0 entre le 1er et le 10e', () => {
     const r = createFakeRenderer()
     const counts = []
     for (let k = 0; k < 10; k++) {
       const npcs = mountM6()
-      expect(npcs).toHaveLength(27)
+      expect(npcs).toHaveLength(24)
       r.render(scene)
       counts.push(r.info())
       for (const npc of npcs) npc.dispose()
       r.render(scene)
     }
-    expect(counts[0].textures).toBeGreaterThanOrEqual(27 * 2)   // une texture d'os par maillage animé
+    expect(counts[0].textures).toBeGreaterThanOrEqual(24 * 2)   // une texture d'os par maillage animé
     for (const c of counts) expect(c).toEqual(counts[0])
   })
 })

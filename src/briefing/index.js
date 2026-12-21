@@ -1,6 +1,6 @@
 // Point d'entrée des cinématiques : monte une scène dans #briefing-root (au-dessus du canvas),
 // la joue avec le kit, la fait passer (Échap/Entrée/Espace/clic) et la démonte proprement.
-import kitCss from './kit.css?raw'
+import kitCss from './kit.css?inline'   // le texte de la feuille, minifié au build (?raw le gardait tel quel)
 import { createKit } from './kit.js'
 
 const SCENES = {

@@ -2,7 +2,7 @@
 // Pur, sans DOM ni three : la table des préréglages, l'ombre des personnages selon leur rôle et le contrôleur de
 // résolution dynamique du préréglage Auto. scene.js applique le préréglage au renderer (applyRenderQuality), npc.js
 // l'ombre des personnages, main.js enchaîne le tout (applyQuality).
-import { frameStats } from './stats.js'
+import { frameStats } from './statsCalcul.js'   // pas du panneau, chargé seulement une fois demandé (plan du lot 5, J2)
 
 export const PRESETS = ['auto', 'bas', 'moyen', 'haut']
 
