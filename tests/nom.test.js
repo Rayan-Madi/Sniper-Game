@@ -33,4 +33,15 @@ describe('le nom du jeu : LINE', () => {
     expect(pkg.build.nsis.shortcutName).toBe('Line')
     expect(pkg.build.appId).toBe('com.sniper.game')
   })
+
+  // Dossier des données du jeu (localStorage : sauvegarde sniper-save, réglages sniper-settings). Electron le nomme
+  // d'après app.getName() : productName en tête du package.json, sinon name. electron-builder retire le bloc build du
+  // package.json qu'il range dans app.asar et n'y remet pas build.productName : le jeu installé, comme electron . --dev,
+  // range donc ses données dans %APPDATA%\\sniper-game, et le renommage en Line n'y change rien. Changer name, ou
+  // ajouter un productName en tête, déplacerait ce dossier : les joueurs repartiraient de zéro.
+  it('dossier des sauvegardes : name reste sniper-game et aucun productName en tête du package.json (%APPDATA%\\sniper-game)', () => {
+    const pkg = JSON.parse(lire('package.json'))
+    expect(pkg.name).toBe('sniper-game')
+    expect(Object.hasOwn(pkg, 'productName')).toBe(false)
+  })
 })

@@ -36,7 +36,7 @@ const nodeRequire = createRequire(import.meta.url)
 // require lève au chargement (« Cannot find module », comme un module absent du paquet) ; l'exception va alors, comme
 // dans Electron 42.5.0 (lib/browser/init.ts, lu dans node_modules/electron/dist/electron.exe), au gestionnaire
 // « uncaughtException » de l'application, et sans lui à celui d'Electron, qui ouvre sa boîte de dialogue (vu.boite).
-function lancerMain({ argv = ['electron', '.'], page = null, sortieDifferee = false, modules = {}, absent = null, empaquete = false, appData = null } = {}) {
+function lancerMain({ argv = ['electron', '.'], page = null, sortieDifferee = false, modules = {}, absent = null } = {}) {
   const vu = { fenetres: [], gardes: [], chemins: {}, codes: [], lignes: [], vidages: [], muet: null, ralenti: null, gestionnaires: {}, requis: [], boite: null }
   class WebContents extends EventEmitter {
     constructor() {
@@ -66,8 +66,6 @@ function lancerMain({ argv = ['electron', '.'], page = null, sortieDifferee = fa
       on() {},
       quit() {},
       exit: code => { vu.codes.push(code) },
-      isPackaged: empaquete,
-      getPath: n => { if (n === 'appData' && appData) return appData; throw new Error(`getPath(${n}) non simulé`) },
       setPath: (nom, chemin) => {
         if (!/^([A-Za-z]:[\\/]|[\\/]{2})/.test(chemin)) throw new Error('Path must be absolute')
         if (!existsSync(chemin)) throw new Error(`dossier inexistant : ${chemin}`)
@@ -222,16 +220,6 @@ const FUMEE = ['electron', '.', '--fumee', `--profil=${PROFIL}`]
 afterAll(() => { rmSync(PROFIL, { recursive: true, force: true }) })
 
 describe('electron/main.js --fumee : fenêtre cachée, profil jetable, réseau bloqué', () => {
-  it('--fumee du jeu empaqueté : le profil jetable, jamais le dossier des sauvegardes du joueur (ni créé, ni pris)', async () => {
-    const appData = mkdtempSync(join(tmpdir(), 'fumee-appdata-'))
-    try {
-      const vu = lancerMain({ argv: FUMEE, empaquete: true, appData })
-      await fenetre(vu)
-      expect(vu.chemins).toEqual({ userData: PROFIL, sessionData: PROFIL })
-      expect(existsSync(join(appData, 'Sniper'))).toBe(false)
-    } finally { rmSync(appData, { recursive: true, force: true }) }
-  })
-
   it('--fumee : la fenêtre est cachée (show: false), sans son, et la page tourne comme au premier plan', async () => {
     const vu = lancerMain({ argv: FUMEE })
     await fenetre(vu)
