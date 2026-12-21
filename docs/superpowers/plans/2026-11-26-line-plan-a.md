@@ -140,7 +140,7 @@ Le message du commit cite les témoins rouges du step 2.
 - Modify: `scripts/fumee.mjs` (exemples `Sniper.exe`)
 - Modify: `tests/electron.test.js`, `tests/electron.fumee.test.js`, `tests/nom.test.js`
 
-- [ ] **Step 1 : les tests**
+- [x] **Step 1 : les tests**
 
 Dans `tests/nom.test.js`, ajouter au `describe` :
 
@@ -201,7 +201,7 @@ Dans `tests/electron.fumee.test.js` :
   })
 ```
 
-- [ ] **Step 2 : les voir rouges**
+- [x] **Step 2 : les voir rouges**
 
 Run : `npx vitest run tests/nom.test.js tests/electron.test.js tests/electron.fumee.test.js --maxWorkers=2`
 Expected rouges :
@@ -211,7 +211,7 @@ Expected rouges :
 
 Restent verts : le développement et la fumée. Leurs témoins viennent au step 4.
 
-- [ ] **Step 3 : le changement**
+- [x] **Step 3 : le changement**
 
 `package.json` : `"productName": "Line"`, `"shortcutName": "Line"` ; `appId` inchangé.
 
@@ -238,7 +238,7 @@ grep -c "Sniper\.exe" scripts/fumee.mjs tests/electron.fumee.test.js
 ```
 Expected : `0` pour les deux.
 
-- [ ] **Step 4 : vert, et les deux témoins**
+- [x] **Step 4 : vert, et les deux témoins**
 
 Run : `npx vitest run tests/nom.test.js tests/electron.test.js tests/electron.fumee.test.js --maxWorkers=2` : tout vert.
 
@@ -248,7 +248,7 @@ Témoins, chacun le temps d'une passe puis remis :
 
 Noter les messages.
 
-- [ ] **Step 5 : suite complète, build, commit**
+- [x] **Step 5 : suite complète, build, commit**
 
 ```bash
 bash C:/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "line electron" -- npx vitest run --maxWorkers=2
@@ -256,6 +256,10 @@ bash C:/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "line b
 git add package.json electron/main.js scripts/fumee.mjs tests/nom.test.js tests/electron.test.js tests/electron.fumee.test.js
 git commit -m "feat(nom): Line.exe et sa fenêtre, les sauvegardes du jeu installé gardées dans %APPDATA%\\Sniper"
 ```
+**Fait le 21 déc. 2026** (branche `line-renommage`, partie de `main` 32ebb4f, le lot 5 déjà dedans : pas de `git merge main`). La tâche 2 y est arrivée par cherry-pick, verte sur `main`. Écarts au plan :
+- le test du développement reçoit aussi `getPath` (et vérifie qu'aucun dossier n'est créé) : sans lui, le témoin 2 rougissait sur `app.getPath is not a function`, pas sur l'assertion ;
+- `Sniper.exe` devient aussi `Line.exe` dans le commentaire de la fumée (`electron/main.js`) et dans celui de `tests/paquet.test.js` ; les documents du lot 5 (spec, plan, annexes) restent tels quels, ce sont des comptes rendus datés ;
+- la fumée réelle (`scripts/fumee.mjs`) n'a pas été lancée : le plan ne la demande pas, et aucun paquet n'a été construit.
 
 ### Task 4 : le carton final LINE du trailer
 
