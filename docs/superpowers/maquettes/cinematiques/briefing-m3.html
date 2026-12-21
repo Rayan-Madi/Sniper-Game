@@ -254,7 +254,10 @@
      passe entre le dernier R et le bord du papier, que le texte serre (le trait ne touche ni l'un ni l'autre) */
   .m3 .reg .rgn b { position: relative; }
   .m3 .reg .m3-cerc { position: absolute; left: -.9cqw; top: -.55cqw; width: calc(100% + 1.6cqw); height: calc(100% + 1.05cqw); overflow: visible; pointer-events: none; }
-  .m3 .m3-cerc path { fill: none; stroke: #e04848; stroke-width: .2cqw; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  /* tracé à l'échelle du svg (C13) : en non-scaling-stroke, Chrome posait les tirets à l'échelle de l'écran et le trait
+     se montrait en partie avant son heure ; viewBox aux proportions de la boîte, épaisseur en unités du svg (attribut),
+     intervalle de 1,02 et décalage de repos de 1,01 : aucun point rond avant le tracé, ni au départ ni au bout du chemin */
+  .m3 .m3-cerc path { fill: none; stroke: #e04848; stroke-linecap: round; stroke-dasharray: 1 1.02; stroke-dashoffset: 1.01; }
   .m3 .reg .rgn b.on .m3-cerc path { stroke-dashoffset: 0; transition: stroke-dashoffset .32s cubic-bezier(.4,0,.2,1) .18s; }
 
   /* ── D. le duo : deux fiches lisibles côte à côte, photos face à face ── */
@@ -290,8 +293,10 @@
   .m3 .tq3 { font-size: 1.45cqw; color: var(--heat); letter-spacing: .14em; margin-top: 1.6cqw; min-height: 2cqw; white-space: nowrap; }
 
   /* ── E. la seule pièce à conviction : l'extrait du manifeste ── */
+  /* listing réel (C13) : les fibres du papier (--k-papier) par-dessus les bandes vertes et les marges de la v1 */
   .m3 .mx { position: absolute; left: 22cqw; top: 29cqw; width: 56cqw; padding: .9cqw 3.8cqw .8cqw; z-index: 4; text-shadow: none;
       background:
+        var(--k-papier) 0 0 / 18cqw 18cqw,
         linear-gradient(90deg, #e9eee0 0 2.4cqw, transparent 2.4cqw calc(100% - 2.4cqw), #e9eee0 0) 0 0 / 100% 100% no-repeat,
         repeating-linear-gradient(180deg, #cfe2c6 0 2.5cqw, #eef2e7 2.5cqw 5cqw) 0 .9cqw / 100% 100%;
       box-shadow: 0 .9cqw 1.8cqw rgba(0,0,0,.7); opacity: 0; --r: -1.2deg; transform: rotate(var(--r)); }
@@ -358,6 +363,88 @@
   /* ── carton-titre aux couleurs de la mission ── */
   .m3 .title .t1 { color: var(--ice); }
   .m3 .title .ln { background: linear-gradient(90deg, var(--ice), var(--heat)); }
+
+  /* ── C13 : T6 à T10 ── */
+  /* étiquettes neuves des svg (tactique, coupe) : sans l'ombre rouge et cyan de .scene sous 1,3 cqw (audit CIN-6) ;
+     encre du papier sur la tactique, glace sur la coupe (le camp de Viktor tient la glace dans M3, depuis la v1) */
+  .m3 .m3-et { text-shadow: none; font-family: 'Courier New', Courier, monospace; font-weight: bold; }
+  .m3 .tac .m3-et { fill: #f1f4ea; }
+  .m3 .elev .m3-et { fill: #6cc8ff; }
+  /* T6 : le front de l'onde du premier tir part de la cabine de la grue (K.anim, 'lineaire' : le son va à vitesse
+     constante, 155 m en 0,45 s) et passe Mira ; la cote « 0,45 s » se trace avec lui ; rien ne court en atténué */
+  .m3 .m3-front { opacity: 0; }
+  .m3 .m3-front path { fill: none; stroke: #e04848; }
+  .m3 .m3-cote45l { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  /* ce qui ne se voit plus ne tourne plus : ALERTE, une fois la tactique sortie */
+  .m3 .tac.out .blinkr { animation: none; }
+
+  /* ★ T7 : caméra thermique CAM 4, dans la zone libre à droite du listing. Elle s'allume comme une caméra (la ligne
+     s'ouvre, parasites), le conteneur se trace en contour, puis 14 taches rondes (K.graine(1407)) s'allument une à une
+     de 2 300 à 3 450 ms, en léger dépassement ; la chaleur pulse par deux groupes décalés tant que la caméra est ouverte (rien sous la caméra fermée),
+     pas en atténué ; elle se replie comme les caméras A et B quand le plan de la grue arrive. Palette du thermique de
+     la v1 (l'orange de --heat, blanc au cœur), encre du papier pour le contour et l'incrustation. */
+  .m3 .m3-therm { position: absolute; left: 79.2cqw; top: 27.6cqw; width: 17.6cqw; height: 16.6cqw; z-index: 4; overflow: hidden;
+      background-color: #07080c; background-image: radial-gradient(ellipse at 50% 62%, rgba(255,138,42,.08), transparent 70%);
+      border: 1px solid rgba(255,138,42,.45); opacity: 0; transform: scaleY(.02); transition: opacity .2s, transform .35s cubic-bezier(.2,.8,.2,1); }
+  .m3 .m3-therm.on { opacity: 1; transform: none; }
+  .m3 .m3-therm.out { opacity: 0; transform: scaleY(.02); transition: opacity .3s, transform .5s cubic-bezier(.7,0,.2,1); }
+  .m3 .m3-therm::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,.3) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.6) 100%); }
+  .m3 .m3-therm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .m3 .m3-thl { fill: none; stroke: rgba(215,220,207,.55); stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .m3 .m3-taches { position: absolute; left: 9.1%; top: 27.7%; width: 65.9%; height: 57.8%; }   /* l'intérieur, portes exclues */
+  .m3 .m3-tg { position: absolute; inset: 0; }
+  .m3 .m3-therm.on:not(.out) .m3-tg { animation: m3-chaleur 1.7s ease-in-out infinite alternate; }
+  .m3 .m3-therm.on:not(.out) .m3-tg + .m3-tg { animation-delay: -.85s; }
+  .m3.k-reduced .m3-therm.on:not(.out) .m3-tg { animation: none; }
+  @keyframes m3-chaleur { from { opacity: .72; } to { opacity: 1; } }
+  .m3 .m3-tache { position: absolute; width: var(--t, 2cqw); height: var(--t, 2cqw); margin: calc(var(--t, 2cqw) / -2) 0 0 calc(var(--t, 2cqw) / -2); border-radius: 50%;
+      background: radial-gradient(circle, #fffbe8 0 9%, #ffd27a 24%, rgba(255,138,42,.9) 42%, rgba(255,138,42,.32) 60%, rgba(255,138,42,0) 74%);
+      opacity: 0; transform: scale(.3); transition: opacity .16s, transform .32s cubic-bezier(.2,.9,.3,1.3); }
+  .m3 .m3-therm .m3-tache.on { opacity: 1; transform: none; }
+  .m3 .m3-thb { position: absolute; right: .6cqw; top: 3cqw; bottom: 1.4cqw; width: .45cqw; opacity: .8;
+      background: linear-gradient(0deg, #07080c, rgba(255,138,42,.9) 60%, #fff6e2); }
+  .m3 .m3-thh { position: absolute; top: .7cqw; left: .9cqw; z-index: 1; font-size: 1.05cqw; letter-spacing: .12em; color: #f1f4ea; text-shadow: none; white-space: nowrap; }
+
+  /* listing réel (C13) : la pliure perforée du papier en continu, en haut de la feuille (les fibres sont posées sur le
+     fond de .mx) ; barré ondulé : le trait droit de la v1 devient une vague tracée à la main, à l'encre du fixeur, au
+     repère de la v1 (2 500 ms, .35 s) */
+  .m3 .mx .m3-perfo { position: absolute; left: 2.4cqw; right: 2.4cqw; top: .35cqw; border-top: .14cqw dashed rgba(40,70,40,.4); }
+  .m3 .mx .stk { top: 18%; height: 64%; background: none; transform: none; transition: none; }
+  .m3 .mx .stk svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  /* tracé à l'échelle du svg (C13) : en non-scaling-stroke, Chrome posait les tirets à l'échelle de l'écran et le trait
+     se montrait en partie avant son heure ; viewBox aux proportions de la boîte, épaisseur en unités du svg (attribut),
+     intervalle de 1,02 et décalage de repos de 1,01 : aucun point rond avant le tracé, ni au départ ni au bout du chemin */
+  .m3 .mx .stk path { fill: none; stroke: #e04848; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.02; stroke-dashoffset: 1.01; }
+  .m3 .mx .stk.on path { stroke-dashoffset: 0; transition: stroke-dashoffset .35s cubic-bezier(.4,0,.2,1); }
+
+  /* T8 : coupe à l'échelle (1,05 unité par mètre, en largeur comme en hauteur) : la cabine 41 m au-dessus de la
+     poitrine de Vosko, 155 m plus loin, la visée descend de 14,8° ; les deux cibles et le conteneur en pictogrammes,
+     hors d'échelle. Visée, arc de l'angle et arc de la balle se tracent (K.anim), « 15° » puis « ZÉRO 155 m ». */
+  .m3 .elev .m3-tr { fill: none; stroke: #6cc8ff; stroke-dasharray: 1; stroke-dashoffset: 1; }
+
+  /* T9 : le cadenas dessiné près de son étiquette, tracé avec « LE CADENAS », un éclat qui passe une fois ; les 14
+     traits du registre de Mira, à 10 %, sur le conteneur du détail ; la pluie redouble sur « C'est toi qui vois » */
+  .m3 .m3-cadenas path { fill: none; stroke: #6cc8ff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.02; stroke-dashoffset: 1.01; }
+  .m3 .m3-eclat { opacity: 0; }
+  .m3 .m3-traits { opacity: 0; transition: opacity 1.2s; }
+  .m3 .m3-traits.on { opacity: .1; }
+  .m3 .rain.fort { opacity: 1; }
+  .m3 .rain.fort .m3-p3 { opacity: .34; transition: opacity 1.5s; }
+
+  /* T10 : le titre se reflète dans l'eau du port (« LE PORT » renversé sous lui, rayé de rides, qui s'efface vers le
+     bas) et le reflet se pose (K.anim, 'sortie') ; feux des grues 300 ms dans le noir, au-dessus du noir du kit
+     (z-index 31, hors de #scene), aux places des trois portiques du premier plan : la dernière image répond à la
+     première */
+  .m3 .title .t2 { position: relative; }
+  .m3 .title .m3-reflet { position: absolute; left: 0; right: 0; top: calc(100% - 2.6cqw); padding-left: .4em; text-align: center; pointer-events: none;
+      transform: scaleY(-1); color: transparent; text-shadow: none;
+      background: repeating-linear-gradient(180deg, rgba(241,244,234,.75) 0 .3cqw, rgba(241,244,234,.16) .3cqw .62cqw); -webkit-background-clip: text; background-clip: text;
+      -webkit-mask-image: linear-gradient(0deg, rgba(0,0,0,.7), transparent 80%); mask-image: linear-gradient(0deg, rgba(0,0,0,.7), transparent 80%); }
+  .m3 .m3-feux { position: absolute; inset: 0; z-index: 31; pointer-events: none; }
+  .m3 .m3-feux i { position: absolute; width: .5cqw; height: .5cqw; margin: -.25cqw 0 0 -.25cqw; border-radius: 50%; background: #ff3b3b;
+      box-shadow: 0 0 .8cqw .25cqw rgba(255,59,59,.55); opacity: 0; transition: opacity .08s; }
+  .m3 .m3-feux.on i { opacity: 1; }
 </style>
 </head>
 <body>
@@ -489,7 +576,7 @@
         <div class="kv" data-reset data-k="TÂCHE ..... " data-v="COMPTE LES TÊTES · TIENT LE REGISTRE"></div>
         <div class="reg" id="regB">
           <div class="rgh">REGISTRE · QUAI 4 · CETTE NUIT</div>
-          <div class="rgr"><svg viewBox="0 0 190 32" id="tally"></svg><span class="rgn"><span id="rgn" data-reset></span> <b id="rge">· 0 ERREUR<svg class="m3-cerc" id="m3-cerc" viewBox="0 0 100 40" preserveAspectRatio="none"><path pathLength="1" d="M10 13 C24 2 80 -.5 93.5 8.2 C97 10.5 98.6 15 98.4 20 C99 31 90 39 45 37 C17 35 -1 27 5 16 C8 10 17 6 27 5"/></svg></b></span></div>
+          <div class="rgr"><svg viewBox="0 0 190 32" id="tally"></svg><span class="rgn"><span id="rgn" data-reset></span> <b id="rge">· 0 ERREUR<svg class="m3-cerc" id="m3-cerc" viewBox="0 0 100 26.1" preserveAspectRatio="none"><path pathLength="1" stroke-width="1.89" d="M10 8.49 C24 1.31 80 -.33 93.5 5.35 C97 6.86 98.6 9.79 98.4 13.06 C99 20.24 90 25.47 45 24.16 C17 22.86 -1 17.63 5 10.45 C8 6.53 17 3.92 27 3.27"/></svg></b></span></div>
         </div>
         <div class="kv hot" data-reset data-k="SIGNE ..... " data-v="T-SHIRT CLAIR · CHIGNON"></div>
         <div class="kv" data-reset data-k="ROUTINE ... " data-v="TOUJOURS À DEUX PAS DE VOSKO"></div>
@@ -523,6 +610,11 @@
         <svg viewBox="0 0 460 150">
           <defs><clipPath id="m3tc"><circle r="17"/></clipPath></defs>
           <path d="M10 132 H450" stroke="rgba(215,220,207,.28)" stroke-width="1.2" stroke-dasharray="6 4" fill="none"/>
+          <!-- T6 (C13) : la grue 3, pictogramme hors d'échelle, et sa cabine, d'où part le premier tir -->
+          <g id="m3-grue" fill="none" stroke="rgba(215,220,207,.45)" stroke-width="1.1">
+            <path d="M18 132 V46 M32 132 V46 M18 46 H32 M18 104 H32 M18 104 L32 76 M18 76 H32 M4 40 H70 M4 44 H70 M25 40 V20 L4 40 M25 20 L70 40"/>
+            <rect id="m3-cabine" x="34" y="44.5" width="10" height="7" fill="rgba(108,200,255,.3)" stroke="#6cc8ff" stroke-width="1.1"/>
+          </g>
           <g transform="translate(150 76)"><g class="pop" id="tvV">
             <image href="img/portrait-passeur-cam.png" x="-34" y="-24" width="56" height="70" clip-path="url(#m3tc)" style="filter: grayscale(1) brightness(1.6) contrast(1.2)"/>
             <circle r="18" fill="none" stroke="#ff8a2a" stroke-width="2.4"/>
@@ -545,6 +637,18 @@
             <path d="M24 -16 A29 29 0 0 1 24 16" stroke-width="2"/><path d="M33 -24 A41 41 0 0 1 33 24" stroke-width="1.8" stroke-opacity=".7"/><path d="M42 -32 A53 53 0 0 1 42 32" stroke-width="1.5" stroke-opacity=".45"/>
             <text class="blinkr" x="62" y="6" font-size="16" fill="#e04848" stroke="none" font-family="Courier New" font-weight="bold" letter-spacing="2">ALERTE</text>
           </g></g>
+          <!-- T6 (C13) : le front de l'onde (arcs tirés par le script au rayon de Mira), la cote « 0,45 s », le téléphone -->
+          <g class="m3-front" id="m3-front" transform="translate(39 48) scale(.001)"></g>
+          <path class="m3-cote45l" id="m3-cote45l" pathLength="1" d="M39 12 H290" fill="none" stroke="rgba(215,220,207,.7)" stroke-width="1.2"/>
+          <g class="pop" id="m3-cote45" fill="none" stroke="rgba(215,220,207,.7)" stroke-width="1.2">
+            <path d="M39 7 V17 M290 7 V17"/>
+            <text class="m3-et" x="164.5" y="28" text-anchor="middle" font-size="13" stroke="none" letter-spacing="1">0,45 s</text>
+          </g>
+          <g class="pop" id="m3-tel">
+            <circle cx="306" cy="94" r="10" fill="#9db8ff" opacity=".16"/>
+            <rect x="302.5" y="88" width="7" height="12" rx="1.3" fill="#0a0c12" stroke="rgba(215,220,207,.85)" stroke-width=".9"/>
+            <rect x="303.6" y="89.4" width="4.8" height="8" fill="#9db8ff"/>
+          </g>
         </svg>
         <div class="tx">
           <div class="tq1" id="tq1" data-reset></div>
@@ -555,12 +659,22 @@
 
       <!-- E. l'extrait du manifeste -->
       <div class="mx" id="mx">
+        <i class="m3-perfo" id="m3-perfo"></i>
         <div class="ln"><span>MANIFESTE · NAVIRE KALINA · QUAI 4</span></div>
         <div class="ln"><span>CONT. MSKU 441907-3 · </span><span class="red">ROUGE</span></div>
-        <div class="ln"><span>CONTENU : </span><span class="lie">PIÈCES DÉTACHÉES<i class="stk" id="stk"></i></span><span>  </span><span class="red" id="tru" data-reset></span><i class="mk" id="mk"></i></div>
+        <div class="ln"><span>CONTENU : </span><span class="lie">PIÈCES DÉTACHÉES<i class="stk" id="stk"><svg viewBox="0 0 100 7.2" preserveAspectRatio="none"><path pathLength="1" stroke-width="1.63" d="M-1.5 4.18 Q3 1.15 8 3.31 Q13 5.98 18 3.53 Q23.5 1.01 28.5 3.6 Q34 6.2 39 3.75 Q44 1.22 49.5 3.6 Q55 6.05 60 3.67 Q65.5 1.3 70.5 3.75 Q75.5 6.12 81 3.6 Q86 1.37 91 3.67 Q96 5.48 101.5 3.03"/></svg></i></span><span>  </span><span class="red" id="tru" data-reset></span><i class="mk" id="mk"></i></div>
         <div class="ln"><span>CONTRÔLE DOUANE : CONFORME</span></div>
         <div class="ln"><span>CHARGEMENT VÉRIFIÉ PAR : </span><span class="red">VOSKO</span></div>
         <div class="stamp" id="fst">FALSIFIÉ</div>
+      </div>
+
+      <!-- ★ T7 (C13) : la caméra thermique, dans la zone libre à droite du listing (taches posées par le script) -->
+      <div class="m3-therm" id="m3-therm">
+        <svg viewBox="0 0 176 166"><path class="m3-thl" id="m3-thl" pathLength="1" d="M12 36 H156 V146 H12 Z M12 43 H156 M136 43 V146 M146 43 V146"/></svg>
+        <div class="m3-taches" id="m3-taches"><b class="m3-tg"></b><b class="m3-tg"></b></div>
+        <i class="m3-thb"></i>
+        <div class="m3-par" id="m3-parT"></div>
+        <div class="m3-thh">CAM 4 · THERMIQUE</div>
       </div>
 
       <!-- F. plan du port -->
@@ -599,13 +713,13 @@
             <rect x="474" y="250" width="52" height="14" fill="rgba(224,72,72,.35)" stroke="#e04848" stroke-width="1.4"/>
             <path d="M487 253 V261 M500 253 V261 M513 253 V261" stroke="#e04848" stroke-width=".8"/>
           </g>
-          <g transform="translate(600 254)"><g class="pop" id="pv">
+          <g id="m3-nav-v" transform="translate(600 254)"><g class="pop" id="pv">
             <circle class="pulse" r="12" fill="none" stroke="#ff8a2a" stroke-width="1"/>
             <image href="img/portrait-passeur-cam.png" x="-26.6" y="-18.8" width="44" height="55" clip-path="url(#m3pc)" style="filter: grayscale(1) brightness(1.6) contrast(1.2)"/>
             <circle r="11" fill="none" stroke="#ff8a2a" stroke-width="2"/>
             <text x="-15" y="4" text-anchor="end" font-size="12" fill="#ff8a2a" font-family="Courier New" font-weight="bold" stroke="#0a0c12" stroke-width="3" paint-order="stroke">VOSKO</text>
           </g></g>
-          <g transform="translate(632 270)"><g class="pop" id="pm">
+          <g id="m3-nav-m" transform="translate(632 270)"><g class="pop" id="pm">
             <circle class="pulse" r="12" fill="none" stroke="#ff8a2a" stroke-width="1"/>
             <image href="img/portrait-seconde-cam.png" x="-26.6" y="-21.6" width="44" height="55" clip-path="url(#m3pc)" style="filter: grayscale(1) brightness(1.6) contrast(1.2)"/>
             <circle r="11" fill="none" stroke="#ff8a2a" stroke-width="2"/>
@@ -641,6 +755,8 @@
               <circle r="30" fill="none" stroke="#ff8a2a" stroke-width="2.6"/>
               <text y="48" text-anchor="middle" font-size="13" fill="#ff8a2a" font-family="Courier New" font-weight="bold" letter-spacing="1.5">MIRA</text>
             </g>
+            <!-- T9 (C13) : les 14 traits du registre de Mira (copiés par le script), à 10 %, sur le conteneur rouge -->
+            <g class="m3-traits" id="m3-traits" transform="translate(248 145) scale(.42)" fill="none" stroke="#f1f4ea" stroke-width="2.6" stroke-linecap="round"></g>
           </g>
           <g class="pop" id="db1"><circle cx="428" cy="104" r="10" fill="#ff8a2a"/><text x="428" y="109" text-anchor="middle" font-size="14" fill="#140800" font-family="Courier New" font-weight="bold">1</text></g>
           <g class="pop" id="db2"><circle cx="514" cy="116" r="10" fill="#ff8a2a"/><text x="514" y="121" text-anchor="middle" font-size="14" fill="#140800" font-family="Courier New" font-weight="bold">2</text></g>
@@ -650,6 +766,12 @@
             <text y="5.5" text-anchor="middle" font-size="15" fill="#6cc8ff" font-family="Courier New" font-weight="bold">?</text>
             <text x="-42" y="40" text-anchor="middle" font-size="11.5" fill="#6cc8ff" font-family="Courier New" letter-spacing="1">CADENAS</text>
           </g></g>
+          <!-- T9 (C13) : le cadenas dessiné à côté de son étiquette, et l'éclat qui passe une fois sur l'anse -->
+          <g class="pop m3-cadenas" id="m3-cadenas">
+            <path pathLength="1" d="M243 191 V186.5 A4 4 0 0 1 251 186.5 V191"/>
+            <path pathLength="1" d="M240.5 191 H253.5 V202 H240.5 Z M247 194.5 V198.5"/>
+            <polygon class="m3-eclat" id="m3-eclat" transform="translate(251 184) scale(.2)" points="0,-6 1.1,-1.1 6,0 1.1,1.1 0,6 -1.1,1.1 -6,0 -1.1,-1.1" fill="#f1f4ea"/>
+          </g>
           <g transform="translate(526 257)"><g class="pop" id="lockmk">
             <circle class="pulse" r="9" fill="none" stroke="#6cc8ff" stroke-width="1"/>
             <circle r="8" fill="#0a0c12" stroke="#6cc8ff" stroke-width="1.4"/>
@@ -678,19 +800,32 @@
       </div>
       <div class="elev" id="elev">
         <div class="eh">COUPE · GRUE 3</div>
+        <!-- coupe à l'échelle (C13) : 1,05 unité par mètre ; cabine à 41 m au-dessus de la poitrine de Vosko, 155 m plus
+             loin (14,8°) ; la grue à la même échelle (flèche à 54 m), cibles et conteneur en pictogrammes -->
         <svg viewBox="0 0 245 150">
           <g fill="none" stroke="rgba(215,220,207,.5)" stroke-width="1.2">
             <path class="draw" pathLength="100" d="M4 140 H241"/>
-            <path class="draw" pathLength="100" d="M30 140 V50 M72 140 V50 M30 50 H72 M30 92 H72 M30 92 L72 50 M4 42 H150 M4 47 H150 M51 42 L51 8 L6 42 M51 8 L90 42"/>
+            <path class="draw" pathLength="100" d="M14 140 V83 M46 140 V83 M14 112 H46 M14 112 L46 83 M2 83 H128 M2 87 H128 M24 83 V56 L2 83 M24 56 L70 83"/>
           </g>
           <g class="fadein">
-            <rect x="208" y="126" width="30" height="14" fill="rgba(224,72,72,.4)" stroke="#e04848" stroke-width="1.2"/>
-            <g fill="#ff8a2a"><circle cx="186" cy="128.5" r="2.6"/><rect x="183.2" y="131.5" width="5.6" height="8.5" rx="1.5"/><circle cx="197" cy="128.5" r="2.6"/><rect x="194.2" y="131.5" width="5.6" height="8.5" rx="1.5"/></g>
-            <path d="M103 57 L190 126" stroke="#6cc8ff" stroke-width="1.2" stroke-dasharray="4 3" fill="none"/>
+            <rect x="219" y="128" width="22" height="12" fill="rgba(224,72,72,.4)" stroke="#e04848" stroke-width="1.2"/>
+            <g fill="#ff8a2a"><g id="m3-cvosko"><circle cx="205" cy="129.6" r="2.4"/><rect x="202.4" y="132.4" width="5.2" height="7.6" rx="1.4"/></g><circle cx="213" cy="129.6" r="2.4"/><rect x="210.4" y="132.4" width="5.2" height="7.6" rx="1.4"/></g>
+          </g>
+          <path class="m3-tr" id="m3-visee" pathLength="1" d="M42.25 92.95 L205 136" stroke-width="1.1"/>
+          <g class="pop" id="m3-angle">
+            <path d="M42.25 92.95 H152" fill="none" stroke="rgba(108,200,255,.45)" stroke-width=".9" stroke-dasharray="3 3"/>
+            <text class="m3-et" x="139" y="104" font-size="11.5">15°</text>
+          </g>
+          <path class="m3-tr" id="m3-arc15" pathLength="1" d="M134.25 92.95 A92 92 0 0 1 131.19 116.48" stroke-width=".9"/>
+          <path class="m3-tr" id="m3-balle" pathLength="1" d="M42.25 92.95 Q118 98.5 205 136" stroke-width="1.4"/>
+          <g class="pop" id="m3-zero">
+            <path d="M205 115 V125.5" fill="none" stroke="#6cc8ff" stroke-width=".9" stroke-dasharray="2 2"/>
+            <text class="m3-et" x="240" y="112" text-anchor="end" font-size="11.5">ZÉRO 155 m</text>
           </g>
           <g class="pop" id="ecab">
-            <rect x="97" y="47" width="12" height="10" fill="rgba(108,200,255,.35)" stroke="#6cc8ff" stroke-width="1.2"/>
-            <text x="94" y="36" font-size="12" fill="#6cc8ff" font-family="Courier New" font-weight="bold">TON POSTE</text>
+            <rect x="36.25" y="87.95" width="12" height="10" fill="rgba(108,200,255,.35)" stroke="#6cc8ff" stroke-width="1.2"/>
+            <path d="M47 88 L55 70" fill="none" stroke="#6cc8ff" stroke-width=".8" stroke-dasharray="2 2"/>
+            <text x="54" y="66" font-size="12" fill="#6cc8ff" font-family="Courier New" font-weight="bold">TON POSTE</text>
           </g>
         </svg>
         <div class="ef">
@@ -702,8 +837,10 @@
       <div class="rain" id="rain"><i class="m3-p3" id="m3-pluie3"></i></div>
       <div class="radio" id="radio"></div>
       <div class="sub" id="sub"></div>
-      <div class="title" id="title"><div class="t1">MISSION 03</div><div class="ln"></div><div class="t2">LE PORT</div></div>
+      <div class="title" id="title"><div class="t1">MISSION 03</div><div class="ln"></div><div class="t2">LE PORT<span class="m3-reflet" id="m3-reflet" aria-hidden="true">LE PORT</span></div></div>
     </div>
+    <!-- T10 (C13) : feux des grues dans le noir, au-dessus du noir du kit, aux places des portiques du premier plan -->
+    <div class="m3-feux" id="m3-feux"><i style="left:18cqw;top:13.025cqw"></i><i style="left:36cqw;top:11.9cqw"></i><i style="left:67cqw;top:11.9cqw"></i></div>
   </div>
 </div>
 <script src="kit.js"></script>
@@ -824,6 +961,45 @@
     }
   })()
 
+  // les 14 traits du registre, copiés sur le conteneur rouge du détail (C13)
+  ;(function buildTraits() {
+    const g = $id('m3-traits')
+    document.querySelectorAll('#tally .tk').forEach(t => mk('path', { d: t.getAttribute('d') }, g))
+  })()
+
+  // onde du premier tir (C13) : le front et deux traînes, arcs tracés au rayon de Mira autour de la cabine de la grue ;
+  // le groupe est mis à l'échelle (1 : le front est chez Mira), et l'épaisseur de chaque arc compense cette échelle :
+  // 1,7, 1,25 et 0,85 unité du svg à l'écran tout au long de la course (pas de non-scaling-stroke, compté en pixels
+  // de l'écran : le front s'amincirait sur un grand écran)
+  const CABINE = [39, 48], R_ONDE = Math.hypot(290 - CABINE[0], 76 - CABINE[1]), ONDE_DEPART = .001
+  const FRONT = []
+  const echelleOnde = s => {
+    $id('m3-front').setAttribute('transform', `translate(${CABINE[0]} ${CABINE[1]}) scale(${f3(s)})`)
+    FRONT.forEach(([p, w]) => p.setAttribute('stroke-width', f3(w / +f3(s))))
+  }
+  ;(function buildOnde() {
+    const g = $id('m3-front'), a0 = -14 * Math.PI / 180, a1 = 28 * Math.PI / 180
+    ;[[1, 1.7, 1], [.94, 1.25, .55], [.88, .85, .3]].forEach(([f, w, o]) => {
+      const r = R_ONDE * f
+      FRONT.push([mk('path', { d: `M${f1(r * Math.cos(a0))} ${f1(r * Math.sin(a0))} A${f1(r)} ${f1(r)} 0 0 1 ${f1(r * Math.cos(a1))} ${f1(r * Math.sin(a1))}`, 'stroke-opacity': o }, g), w])
+    })
+    echelleOnde(ONDE_DEPART)
+  })()
+
+  // taches de chaleur (C13) : 14 personnes assises en deux rangs dans le conteneur, places tirées par K.graine(1407) ;
+  // allumées dans l'ordre de la frappe, de gauche à droite, un rang puis l'autre ; un groupe par rang pour la pulsation
+  const TACHES = []
+  ;(function buildTaches() {
+    const g = K.graine(1407), rangs = [...document.querySelectorAll('#m3-taches .m3-tg')]
+    for (let i = 0; i < 14; i++) {
+      const j = Math.floor(i / 2), r = i % 2, t = document.createElement('i')
+      t.className = 'm3-tache'
+      t.style.left = `${f1(8 + j * 14 + (g() - .5) * 5)}%`; t.style.top = `${f1((r ? 72 : 28) + (g() - .5) * 12)}%`
+      t.style.setProperty('--t', `${f2(1.75 + g() * .55)}cqw`)
+      rangs[r].appendChild(t); TACHES.push(t)
+    }
+  })()
+
   // ── mise en scène ──
   const F = sel => [...document.querySelectorAll(sel)]
   const typeKV = (K, f, dur = 300) => { f.innerHTML = '<span class="k"></span><span class="v"></span>'; f.querySelector('.k').textContent = f.dataset.k; K.type(f.querySelector('.v'), f.dataset.v, dur, true) }
@@ -835,6 +1011,35 @@
     const e = $id('m3-par' + s)
     e.style.opacity = f3(.6 * (1 - k))
     e.style.transform = k < 1 ? `translateY(${f2(((Math.floor(k * 13) * 7) % 5 - 2) * 1.1)}cqw)` : ''
+  }
+  // onde du premier tir (C13) : le front court à la vitesse du son (K.anim 'lineaire' : un temps vrai, 450 ms jusqu'à
+  // Mira), la passe et s'efface en 300 ms ; la cote « 0,45 s » se trace avec lui ; en atténué (attenue 'fin'), rien ne
+  // court, la cote est tracée d'emblée
+  const ONDE = 750, CHEZ_MIRA = 450
+  const onde = k => {
+    const t = k * ONDE, s = t / CHEZ_MIRA
+    echelleOnde(Math.max(s, ONDE_DEPART))
+    $id('m3-front').style.opacity = f3(t <= CHEZ_MIRA ? 1 : Math.max(0, 1 - (t - CHEZ_MIRA) / (ONDE - CHEZ_MIRA)))
+    $id('m3-cote45l').style.strokeDashoffset = f3(Math.max(0, 1 - s))
+  }
+  // tracés (C13) : stroke-dashoffset de 1 à 0 sur des chemins de pathLength 1 (contour du conteneur, coupe, cadenas)
+  const trace = (...els) => k => els.forEach(e => { (typeof e === 'string' ? $id(e) : e).style.strokeDashoffset = f3(1 - k) })
+  // navette (C13) : Vosko va au conteneur vérifier le chargement et revient, Mira à deux pas derrière lui. Aller et
+  // retour en arc (l'aller par-dessus, le retour par-dessous), u = sin(πk) sur la courbe 'douce' : élan, arrêt au
+  // conteneur, retour, posé chez lui ; en atténué (attenue 'fin', k = 1), il ne bouge pas
+  const quad = (a, c, b, u) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * c + u * u * b
+  const navette = (id, h, d, aller, retour) => k => {
+    const u = Math.sin(Math.PI * k), c = k < .5 ? aller : retour
+    $id(id).setAttribute('transform', `translate(${f2(quad(h[0], c[0], d[0], u))} ${f2(quad(h[1], c[1], d[1], u))})`)
+  }
+  // éclat du cadenas (C13) : une étoile qui grandit, tourne d'un huitième de tour et s'éteint, une fois
+  const eclat = k => {
+    const v = Math.sin(Math.PI * k), e = $id('m3-eclat')
+    e.setAttribute('transform', `translate(251 184) rotate(${f1(45 * k)}) scale(${f3(.2 + .9 * v)})`); e.style.opacity = f3(v)
+  }
+  // reflet du titre (C13) : l'eau se calme, ses rides s'apaisent, le reflet se pose ; posé d'emblée en atténué
+  const reflet = k => {
+    $id('m3-reflet').style.transform = k < 1 ? `scaleY(-1) translateX(${f2(Math.sin(k * 5 * Math.PI) * (1 - k) * .8)}cqw) skewX(${f1(Math.sin(k * 3 * Math.PI) * (1 - k) * 8)}deg)` : 'scaleY(-1)'
   }
   // aiguille du cadran (C12) : un coup d'horloge la fait sauter de 45 min (22,5°), avec un léger dépassement
   const aiguille = a0 => k => $id('m3-aiguille').setAttribute('transform', `rotate(${f2(a0 + 22.5 * (k + .6 * Math.sin(Math.PI * k) * k))})`)
@@ -853,10 +1058,16 @@
 
   K.run({
     music: 'somber',
-    stateClasses: ['act', 'push', 'zoom', 'soft', 'tight', 'enh', 'mini', 'dim'],
+    stateClasses: ['act', 'push', 'zoom', 'soft', 'tight', 'enh', 'mini', 'dim', 'fort'],
     reset: K => {
       $id('m3-aiguille').setAttribute('transform', 'rotate(-90)')
-      for (const s of ['A', 'B']) { const e = $id('m3-par' + s); e.style.opacity = ''; e.style.transform = '' }
+      for (const s of ['A', 'B', 'T']) { const e = $id('m3-par' + s); e.style.opacity = ''; e.style.transform = '' }
+      // C13 : ce que K.anim mène revient à son départ
+      echelleOnde(ONDE_DEPART); $id('m3-front').style.opacity = '0'
+      ;['m3-cote45l', 'm3-thl', 'm3-visee', 'm3-arc15', 'm3-balle', ...F('#m3-cadenas path')].forEach(e => { (typeof e === 'string' ? $id(e) : e).style.strokeDashoffset = '' })
+      const ec = $id('m3-eclat'); ec.setAttribute('transform', 'translate(251 184) scale(.2)'); ec.style.opacity = ''
+      $id('m3-nav-v').setAttribute('transform', 'translate(600 254)'); $id('m3-nav-m').setAttribute('transform', 'translate(632 270)')
+      $id('m3-reflet').style.transform = ''
     },
     beats: [
       { label: 'le port', min: 900, cues: [
@@ -925,8 +1136,9 @@
           [1950, K => { K.on('tvV'); K.on('tvM'); K.snd.ping() }],
           [2250, K => K.on('tvD')],
           [2650, K => K.type('tq1', 'TU EN TOUCHES UN ▸', 450, true)],
-          [2900, K => { K.on('tvR'); K.snd.beep(1400); K.snd.beep(1400, .1) }],
-          [3550, K => { K.on('tvA'); K.snd.alarm(); K.glitch(180, .55) }],
+          [2900, K => { K.on('tvR'); K.snd.beep(1400); K.snd.beep(1400, .1); K.anim(onde, ONDE, { courbe: 'lineaire', attenue: 'fin' }) }],
+          [3350, K => { K.on('m3-cote45'); K.snd.tick() }],
+          [3550, K => { K.on('tvA'); K.on('m3-tel'); K.snd.alarm(); K.glitch(180, .55) }],
           [3600, K => K.type('tq2', 'L\'AUTRE DONNE L\'ALERTE', 600, true)],
           [4450, K => K.type('tq3', '→ DEUX TIRS · SANS TEMPS MORT', 600)] ] },
       { label: 'le conteneur', say: 'Sur le papier : pièces détachées. En vrai, quatorze personnes dans le conteneur rouge.', post: 250,
@@ -934,33 +1146,45 @@
           [0, K => { K.glitch(320, .8); K.on('tac', 'out'); chan(K, 4); ['dA', 'dB', 'camA', 'camB', 'dl'].forEach(id => K.on(id, 'dim')) }],
           [300, K => { K.on('mx'); K.snd.paper(); K.snd.slap() }],
           [1000, K => { K.on('mk'); K.snd.marker() }],
+          [1700, K => { K.on('m3-therm'); K.snd.crt(); K.anim(parasites('T'), 420, { courbe: 'sortie', attenue: 'fin' }) }],
+          [1950, K => K.anim(trace('m3-thl'), 300, { courbe: 'douce', attenue: 'fin' })],
+          ...TACHES.map((t, i) => [2300 + Math.round(i * 1150 / 13), K => { K.on(t); if (!i) K.snd.sweep() }]),
           [2500, K => { K.on('stk'); K.glitch(200, .6); K.snd.marker() }],
           [2800, K => K.type('tru', '14 PERSONNES', 650, true)],
           [3800, K => { K.on('fst'); K.snd.stamp(); K.shake() }] ] },
       { label: 'plan : la grue', say: 'J\'ai payé le grutier. Sa cabine est à toi pour la nuit.', post: 250,
         cues: [
-          [0, K => { K.glitch(420, .95); ['camA', 'camB', 'dA', 'dB', 'dl', 'mx'].forEach(id => K.on(id, 'out')); chan(K, 5) }],
+          [0, K => { K.glitch(420, .95); ['camA', 'camB', 'dA', 'dB', 'dl', 'mx', 'm3-therm'].forEach(id => K.on(id, 'out')); chan(K, 5) }],
           [250, K => { K.on('plan'); K.snd.sweep() }],
           [450, K => { K.on('rc'); K.snd.slap(); K.snd.paper() }],
           [800, K => K.on('zone')],
           [950, K => { K.on('pv'); K.on('pm'); K.snd.ping() }],
           [1250, K => { K.on('rstamp'); K.snd.stamp(); K.shake() }],
+          [1350, K => K.anim(navette('m3-nav-v', [600, 254], [542, 251], [571, 236], [571, 268]), 1350, { courbe: 'douce', attenue: 'fin' })],
+          [1500, K => K.anim(navette('m3-nav-m', [632, 270], [566, 276], [599, 292], [599, 282]), 1350, { courbe: 'douce', attenue: 'fin' })],
           [1750, K => { K.on('poste'); K.snd.beep(1400); K.snd.beep(1800, .08) }],
           [2050, K => K.on('sight')],
-          [2400, K => { K.on('pdist'); K.on('elev'); K.on('ecab'); K.counter('eh', 0, 41, 700, ' m', 4); K.counter('ed', 0, 155, 900, ' m', 15) }] ] },
+          [2400, K => { K.on('pdist'); K.on('elev'); K.on('ecab'); K.counter('eh', 0, 41, 700, ' m', 4); K.counter('ed', 0, 155, 900, ' m', 15) }],
+          [2550, K => K.anim(trace('m3-visee'), 500, { courbe: 'douce', attenue: 'fin' })],
+          [3050, K => K.anim(trace('m3-arc15'), 200, { courbe: 'sortie', attenue: 'fin' })],
+          [3100, K => { K.on('m3-angle'); K.snd.beep(1200) }],
+          [3250, K => K.anim(trace('m3-balle'), 350, { courbe: 'douce', attenue: 'fin' })],
+          [3650, K => { K.on('m3-zero'); K.snd.marker() }] ] },
       { label: 'le choix', say: 'Eux deux d\'abord. Le cadenas… ça, personne ne me le paie. C\'est toi qui vois.', post: 600,
         cues: [
           [0, K => { K.on('rc', 'out'); K.on('ord'); K.on('det'); K.snd.slap(); K.snd.sweep() }],
           [250, K => { K.on('or1'); K.on('b1'); K.on('db1'); K.snd.beep(1400) }],
           [650, K => { K.on('or2'); K.on('b2'); K.on('db2'); K.snd.beep(1700) }],
-          [1600, K => { K.on('or3'); K.on('lockmk'); K.on('dlk'); K.snd.ping() }],
+          [1600, K => { K.on('or3'); K.on('lockmk'); K.on('dlk'); K.on('m3-cadenas'); K.on('m3-traits'); K.snd.ping(); K.anim(trace(...F('#m3-cadenas path')), 300, { courbe: 'sortie', attenue: 'fin' }) }],
+          [1950, K => K.anim(eclat, 500, { courbe: 'douce', attenue: 'fin' })],
           [2800, K => { K.on('pz'); K.snd.stamp() }],
-          [4000, K => { K.on('tch'); K.snd.heart() }],
+          [4000, K => { K.on('tch'); K.snd.heart(); K.on('rain', 'fort') }],
           [4900, K => K.snd.heart()] ] },
       { label: 'carton-titre', min: 2700, cues: [
           [0, K => { K.$('sub').textContent = ''; K.off('radio'); K.music(null); K.lost(400) }],
           [400, K => ['plan', 'elev', 'ord', 'chans'].forEach(id => K.on(id, 'out'))],
-          [600, K => K.title()], [1900, K => K.black()]] },
+          [600, K => { K.title(); K.anim(reflet, 1300, { courbe: 'sortie', attenue: 'fin' }) }], [1900, K => K.black()],
+          [2350, K => K.on('m3-feux')], [2650, K => K.off('m3-feux')]] },
     ],
   })
 </script>
