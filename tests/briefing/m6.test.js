@@ -412,6 +412,30 @@ describe('M6, couleurs, étiquettes et fabrication', () => {
     expect(lire(m)).toEqual(premiere)
     m.handle.cancel()
   })
+  // Empreinte figée des poses des 16 grains à 6 000 ms de la première lecture, relevée sur 8b8dfcc (avant que
+  // « rejouer » ne reprenne les graines) : un décalage des tirages dans repos(), qui sert aussi au montage, change la
+  // première lecture et casse cet essai, même quand le rejeu reste égal à elle.
+  const EMPREINTE_6000 = {
+    normal: ['463.73 0.775 0.72', '446.66 0.775 0.98', '138.22 0.811 0.9', '362.86 0.671 0.4', '279.74 0.838 0.73', '489.92 0.711 0.99',
+      '546.08 0.737 0.9', '115.6 0.898 0.82', '309.45 0.777 0.73', '348.03 0.818 1', '442.98 0.806 0.91', '122.69 0.847 0.83',
+      '377.44 0.706 0.74', '264.89 0.868 0.66', '491.57 0.746 0.92', '530.65 0.779 0.83'],
+    attenue: ['422.76 0.74 0.72', '332.67 0.943 0.98', '56.82 0.933 0.9', '141.38 0.923 0.81', '226.32 0.913 0.73', '311.63 0.903 0.99',
+      '397.28 0.893 0.9', '123.25 0.883 0.82', '209.54 0.873 0.73', '296.12 0.863 1', '382.99 0.853 0.91', '110.14 0.843 0.83',
+      '197.56 0.833 0.74', '285.25 0.822 0.66', '373.18 0.812 0.92', '461.36 0.802 0.83']
+  }
+  for (const [mode, reducedMotion] of [['normal', false], ['attenue', true]]) {
+    it(`la première lecture des grains n'a pas bougé depuis 8b8dfcc (empreinte à 6 000 ms, ${mode})`, async () => {
+      const m = await monter({ reducedMotion })
+      await vi.advanceTimersByTimeAsync(6000)
+      const poses = m.$$('#m6-grains .m6-grain').map(e => {
+        const r = /^rotate\(([-\d.]+)deg\) scale\(([-\d.]+)\)$/.exec(e.style.transform)
+        return r ? `${r[1]} ${r[2]} ${e.style.opacity}` : `? ${e.style.transform} ${e.style.opacity}`
+      })
+      expect(m.handle.kit.errors).toEqual([])
+      expect(poses).toEqual(EMPREINTE_6000[mode])
+      m.handle.cancel()
+    })
+  }
   it('le svg superposé au plan a son viewBox ; les grains sont des calques à part ; la maquette n\'a plus de tiret cadratin', () => {
     expect(scene.html).toMatch(/<svg class="m6-sur" viewBox="0 0 157 100">/)
     expect(declaree('.m6 .m6-grain', 'will-change')).toBe('transform, opacity')
