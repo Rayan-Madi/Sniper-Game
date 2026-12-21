@@ -184,6 +184,9 @@
    long dont la capture doit montrer la vraie position passe par K.anim (pause CSS au gel écartée, spec §3.2, point 6) */
 .st.k-preload, .st.k-preload * { transition: none !important; }
 .st.k-frozen, .st.k-frozen * { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }
+/* les pseudo-éléments aussi (la pluie de m3, le trait de la fente de m2) : sans eux, leurs animations et leurs
+   transitions continuaient sous le gel et deux captures du même instant différaient (constats de C0 et de C5, tâche C17) */
+.st.k-frozen *::before, .st.k-frozen *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 /* ── fin du commun : gel ── */
 
 /* ── conteneur des cinématiques dans le jeu ── */
