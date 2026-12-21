@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Briefing M6 — Le commanditaire</title>
+<title>Briefing M6 · Le commanditaire</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  /* M6 — Le commanditaire, la fête : « le trou noir » (noir et or + rouge) */
+  /* M6 · Le commanditaire, la fête : « le trou noir » (noir et or + rouge) */
   .m6 .bg { background:
       radial-gradient(ellipse at 50% 50%, rgba(70,52,18,.22) 0%, transparent 62%),
       linear-gradient(rgba(212,175,55,.035) 1px, transparent 1px) 0 0 / 3.2cqw 3.2cqw,
@@ -95,7 +95,7 @@
   .m6 .rb.on { transform: none; }
   .m6 .fl.hl .rb { box-shadow: 0 0 0 .2cqw #e04848, 0 0 1.2cqw rgba(224,72,72,.6); }
   .m6 .stamp { left: 1.2cqw; top: 13.4cqw; font-size: 2.5cqw; }
-  .m6 .src { display: flex; gap: .8cqw; }
+  .m6 .src { display: flex; gap: .8cqw; position: relative; }
   .m6 .src span { position: relative; font-size: 1.15cqw; letter-spacing: .12em; padding: .35cqw .7cqw; border: 1px solid rgba(215,220,207,.3); color: rgba(215,220,207,.8);
       opacity: 0; transition: opacity .2s calc(var(--i) * 90ms), color .2s, border-color .2s; }
   .m6 .src.on span { opacity: 1; }
@@ -186,6 +186,92 @@
   .m6 .title .t1 { color: #d4af37; letter-spacing: .7em; padding-left: .7em; }
   .m6 .title .ln { background: linear-gradient(90deg, transparent, #d4af37 20%, #e04848 50%, #d4af37 80%, transparent); }
   .m6 .title .t2 { font-family: 'Bodoni MT', Didot, Georgia, 'Times New Roman', serif; color: #f6ecd0; letter-spacing: .35em; }
+  /* ── v2 (tâche C15), style « art déco, or sur noir » : tout tombe vers le trou noir, en arcs ──
+     ★ le trou noir vivant : des grains d'or et de rouge spiralent vers le disque (rotation et échelle seulement, autour
+     de son centre : le grain rapetisse en tombant) ; menés par K.anim, figés en atténué, avalés avec lui au carton */
+  .m6 .m6-grains { position: absolute; left: 20cqw; top: -1.9cqw; width: 60cqw; height: 60cqw; pointer-events: none; }
+  .m6 .m6-grain { position: absolute; border-radius: 50%; opacity: 0; will-change: transform, opacity;
+      background: radial-gradient(circle closest-side, #fbeab0 0 30%, rgba(243,220,138,.55) 55%, rgba(243,220,138,0)); }
+  .m6 .m6-grain.r { background: radial-gradient(circle closest-side, #ff8a7a 0 25%, rgba(224,72,72,.6) 55%, rgba(224,72,72,0)); }
+
+  /* écoute : VOIX 1 et VOIX 2 entre l'en-tête et l'onde ; l'onde de VOIX 2 à l'écran froid ; la durée d'appel */
+  .m6 .m6-voix { position: absolute; left: 0; top: 2.75cqw; height: 1.4cqw; width: 12cqw; }
+  .m6 .m6-voix span { position: absolute; left: 0; top: 0; font-size: 1.1cqw; letter-spacing: .3em; color: #d7dccf; text-shadow: none;
+      opacity: 0; }
+  /* un voyant de relevé : il bascule d'une voix à l'autre sans transition (aucune animation de plus sous l'onde) */
+  .m6 .m6-voix span.on { opacity: 1; }
+  .m6 #m6-v2 { color: #9db8ff; }
+  .m6 .icpt.voix2 .wave i { background: #9db8ff; opacity: .85; }
+  .m6 #m6-duree { color: rgba(243,220,138,.9); font-variant-numeric: tabular-nums; }
+  .m6 #m6-duree::before { content: '· '; color: rgba(215,220,207,.7); }
+
+  /* dossier : les onglets 01 à 05, barrés, sortent de derrière le bord gauche ; leurs fils vers le « ? » */
+  .m6 .m6-onglets { position: absolute; left: -2.7cqw; top: 2.2cqw; width: 2.7cqw; overflow: hidden; }
+  .m6 .m6-onglets span { display: block; position: relative; height: 2.3cqw; margin-bottom: .7cqw; font-size: 1.05cqw; line-height: 2.3cqw;
+      text-align: center; letter-spacing: .1em; font-weight: bold; background: #a8893a; color: #0b0c10; text-shadow: none;
+      transform: translateX(2.7cqw); transition: transform .26s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 60ms); }
+  .m6 .m6-onglets.on span { transform: none; }
+  .m6 .m6-onglets span::after { content: ''; position: absolute; left: .25cqw; right: .25cqw; top: 50%; height: .16cqw; background: #e04848; transform: rotate(-14deg); }
+  .m6.k-reduced .m6-onglets span { transform: none; opacity: 0; transition: opacity .3s; }
+  .m6.k-reduced .m6-onglets.on span { opacity: 1; }
+  .m6 .m6-fils { position: absolute; left: 0; top: 0; width: 60cqw; height: 25cqw; overflow: visible; pointer-events: none; }
+  .m6 .m6-fils path { fill: none; stroke: rgba(224,72,72,.75); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  /* recherche faciale : un balayage à l'écran froid, cinq repères qui s'allument à son passage, éteints à l'échec */
+  .m6 .m6-scan { position: absolute; left: 0; right: 0; top: 0; height: .22cqw; opacity: 0; will-change: transform, opacity;
+      background: linear-gradient(90deg, transparent, #9db8ff 18% 82%, transparent); box-shadow: 0 0 .8cqw rgba(157,184,255,.7); }
+  .m6 .m6-reperes { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .m6 .m6-reperes circle { fill: none; stroke: #9db8ff; stroke-width: .7; opacity: 0; }
+  /* télex : un ruban de papier sous les sources, « NÉANT » imprimé sous chacune à l'instant où elle est barrée */
+  .m6 .m6-ruban { position: absolute; left: -.4cqw; right: -.4cqw; top: calc(100% + .35cqw); height: 1.75cqw; background-color: #e6dcc2; background-image: var(--k-papier); background-size: 18cqw 18cqw;
+      transform: scaleX(0); transform-origin: left center; transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .m6 .m6-ruban.on { transform: none; }
+  .m6.k-reduced .m6-ruban { transform: none; opacity: 0; transition: opacity .3s; }
+  .m6.k-reduced .m6-ruban.on { opacity: 1; }
+  .m6 .m6-neant { position: absolute; left: 0; right: 0; top: calc(100% + .55cqw); font-style: normal; font-size: 1cqw; letter-spacing: .12em; text-align: center;
+      color: #1a1712; text-shadow: none; white-space: nowrap; }
+
+  /* invitation : la dorure accroche la lumière une fois ; la liste des invités sort de sous le carton et se noircit */
+  .m6 .m6-dor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .m6 .m6-reflet { position: absolute; top: -30%; bottom: -30%; left: 0; width: 6cqw; opacity: 0; will-change: transform, opacity;
+      background: linear-gradient(90deg, rgba(255,214,150,0), rgba(255,214,150,.45) 50%, rgba(255,214,150,0)); }
+  .m6 .m6-liste { position: absolute; left: 78cqw; top: 17.5cqw; width: 14cqw; padding: 1.3cqw 1.1cqw; z-index: 3; opacity: 0; transition: opacity .2s;
+      display: grid; grid-template-columns: 1fr 1fr; gap: .62cqw 1cqw; will-change: transform;
+      background-color: #efe6cf; background-image: var(--k-papier); background-size: 18cqw 18cqw; border: 1px solid rgba(201,163,63,.7);
+      box-shadow: 0 .8cqw 1.8cqw rgba(0,0,0,.7); transform: translateX(-8cqw) rotate(-3deg); }
+  .m6 .m6-liste.on { opacity: 1; }
+  .m6 .m6-liste.out { opacity: 0; transition: opacity .3s; }
+  .m6 .m6-ligne { position: relative; height: .62cqw; background: rgba(60,48,30,.32); }
+  .m6 .m6-ligne b { position: absolute; inset: -.14cqw -.18cqw; background: #0b0a08; transform-origin: left center; }
+
+  /* la fête : la piste pulse et les enceintes du DJ battent (moins de 2 Hz), à l'ambre de la ville ; le réticule cherche */
+  .m6 .m6-sur { pointer-events: none; }
+  .m6 .m6-sur text { font-family: Georgia, 'Times New Roman', serif; text-shadow: none; }
+  .m6 .m6-piste { fill: #f2b36b; opacity: 0; }
+  .m6 #plan.on .m6-piste { animation: m6-piste .94s ease-in-out infinite alternate; }
+  .m6 .m6-onde { fill: none; stroke: #f2b36b; stroke-width: .5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .m6 #plan.on .m6-onde { animation: m6-onde 1.6s ease-out infinite; }
+  .m6 #plan.on .m6-onde + .m6-onde { animation-delay: -.8s; }
+  .m6 #plan.out .m6-piste, .m6 #plan.out .m6-onde { animation: none; }
+  @keyframes m6-piste { from { opacity: .04 } to { opacity: .2 } }
+  @keyframes m6-onde { from { transform: scale(1); opacity: .55 } to { transform: scale(3.2); opacity: 0 } }
+  /* atténué : la piste allumée fixe, les ondes posées à mi-course */
+  .m6.k-reduced #plan.on .m6-piste { animation: none; opacity: .12; }
+  .m6.k-reduced #plan.on .m6-onde { animation: none; transform: scale(2); opacity: .25; }
+  .m6 .m6-sur .m6-ret { fill: none; stroke: #f0c040; stroke-width: .45; }
+  .m6 .m6-sur .m6-q { fill: #e04848; font-size: 3.2px; font-weight: bold; text-anchor: middle; }
+  .m6 .m6-sur .m6-entree { fill: none; stroke: #e04848; stroke-width: .5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  /* le téléphone à lueur d'écran (le signe de jeu), sur « TÉLÉPHONE ... OUI » */
+  .m6 .m6-tel { position: absolute; left: 17.6cqw; top: 5.55cqw; width: 1.3cqw; height: 2.15cqw; opacity: 0; will-change: transform, opacity;
+      filter: drop-shadow(0 0 .45cqw rgba(157,184,255,.85)); }
+  .m6 .m6-tel .corps { fill: #0a0907; stroke: #d4af37; stroke-width: 1; }
+  .m6 .m6-tel .ecran { fill: #9db8ff; }
+
+  /* traçage : la barre devient une chaîne de nœuds, qui rougissent avec le compteur */
+  .m6 .trace .tb { position: relative; }
+  .m6 .trace .m6-noeud { position: absolute; top: 50%; width: .85cqw; height: .85cqw; margin: -.425cqw 0 0 -.425cqw; background: #26080a;
+      border: .12cqw solid rgba(224,72,72,.6); transform: rotate(45deg); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+  .m6 .trace .m6-noeud.rouge { background: #e04848; transform: rotate(45deg) scale(1.3); box-shadow: 0 0 .6cqw rgba(224,72,72,.8); }
+  .m6.k-reduced .trace .m6-noeud.rouge { transform: rotate(45deg); }
 </style>
 </head>
 <body>
@@ -195,9 +281,11 @@
     <div class="scene" id="scene">
 
       <div class="void" id="void"></div>
+      <div class="m6-grains" id="m6-grains"></div>
 
       <div class="icpt" id="icpt">
-        <div class="ih"><span class="rec">●</span><span>INTERCEPTION · LIGNE ?? · 22:58</span></div>
+        <div class="ih"><span class="rec">●</span><span>INTERCEPTION · LIGNE ?? · 22:58</span><span class="m6-duree" id="m6-duree">00:00</span></div>
+        <div class="m6-voix" id="m6-voix"><span id="m6-v1">VOIX 1</span><span id="m6-v2">VOIX 2</span></div>
         <div class="wave" id="wave"></div>
         <div class="trans" id="trans"></div>
         <div class="who">SOURCE : <b>██████</b> · NUMÉRO MASQUÉ · TRAÇAGE : <b>ÉCHEC</b></div>
@@ -205,6 +293,7 @@
       </div>
 
       <div class="dossier" id="dossier">
+        <div class="m6-onglets" id="m6-onglets"><span style="--i:0">01</span><span style="--i:1">02</span><span style="--i:2">03</span><span style="--i:3">04</span><span style="--i:4">05</span></div>
         <div class="dtab">DOSSIER 06 · LE COMMANDITAIRE</div>
         <div class="drow">
           <div class="vph" id="vph">
@@ -214,6 +303,8 @@
             </div>
             <div class="tear a"></div><div class="tear b"></div><div class="tear c"></div>
             <div class="nz"></div><div class="lines"></div>
+            <div class="m6-scan" id="m6-scan"></div>
+            <svg class="m6-reperes" id="m6-reperes" viewBox="0 0 80 100" preserveAspectRatio="none"><circle cx="33" cy="34" r="1.8"/><circle cx="47" cy="34" r="1.8"/><circle cx="40" cy="42" r="1.8"/><circle cx="40" cy="49" r="1.8"/><circle cx="40" cy="56" r="1.8"/></svg>
             <div class="vtag" id="vtag">0 CORRESPONDANCE</div>
             <div class="cam"><b>●</b> AUCUNE IMAGE</div>
           </div>
@@ -226,9 +317,14 @@
             <div class="fl"><span class="k" data-reset data-k="FORTUNE ..... "></span><span class="rb" style="--w:7cqw"></span></div>
           </div>
         </div>
+        <!-- v2 : les fils des onglets vers le « ? » (dixièmes de cqw, depuis le coin du dossier) -->
+        <svg class="m6-fils" id="m6-fils" viewBox="0 0 600 250">
+          <path pathLength="1" d="M0 33.5 Q34.6 53.3 69.2 63"/><path pathLength="1" d="M0 63.5 Q33.6 72.2 67.2 70.9"/><path pathLength="1" d="M0 93.5 Q33.8 91.6 67.6 79.6"/>
+          <path pathLength="1" d="M0 123.5 Q35.1 110.2 70.2 86.9"/><path pathLength="1" d="M0 153.5 Q36.8 127.7 73.5 92"/>
+        </svg>
         <div class="stamp" id="stamp">INCONNU</div>
         <div class="ev-h" id="srch">SOURCES : 6 · RÉPONSES : <b id="srcn" data-reset></b></div>
-        <div class="src" id="src"><span style="--i:0">PORT</span><span style="--i:1">DOUANES</span><span style="--i:2">MORGUE</span><span style="--i:3">POLICE</span><span style="--i:4">BANQUES</span><span style="--i:5">CASINOS</span></div>
+        <div class="src" id="src"><div class="m6-ruban" id="m6-ruban"></div><span style="--i:0">PORT<em class="m6-neant" data-reset></em></span><span style="--i:1">DOUANES<em class="m6-neant" data-reset></em></span><span style="--i:2">MORGUE<em class="m6-neant" data-reset></em></span><span style="--i:3">POLICE<em class="m6-neant" data-reset></em></span><span style="--i:4">BANQUES<em class="m6-neant" data-reset></em></span><span style="--i:5">CASINOS<em class="m6-neant" data-reset></em></span></div>
       </div>
 
       <div class="invit" id="invit">
@@ -238,7 +334,9 @@
         <div class="rl"></div>
         <div class="dt">Ce soir · 23 h</div>
         <div class="dr">Tenue de soirée</div>
+        <div class="m6-dor"><i class="m6-reflet" id="m6-reflet"></i></div>
       </div>
+      <div class="m6-liste" id="m6-liste"></div>
       <div class="gtag" id="gtag">LISTE : <b id="gtn" data-reset></b> INVITÉS · AUCUN NOM</div>
 
       <div class="panel" id="plan">
@@ -301,6 +399,14 @@
           <g class="pop" id="distg"><rect x="108.8" y="41.6" width="11.4" height="4.8" fill="#0a0c12" stroke="rgba(243,220,138,.5)" stroke-width=".3"/>
             <text id="dist" x="114.5" y="45.1" font-size="3" fill="#f3dc8a" text-anchor="middle" data-reset></text></g>
         </svg>
+        <!-- v2 : le svg superposé au plan (même viewBox) : la salle qui vit, le réticule qui cherche et ses « ? », la porte -->
+        <svg class="m6-sur" viewBox="0 0 157 100">
+          <rect class="m6-piste" id="m6-piste" x="32" y="30" width="38" height="32"/>
+          <circle class="m6-onde" cx="12.5" cy="40" r="3.5"/><circle class="m6-onde" cx="12.5" cy="40" r="3.5"/>
+          <path class="m6-entree" id="m6-entree" pathLength="1" d="M57.6 85.2 C57.6 87.3 54 88.6 50 88.6 C45.9 88.6 42.4 87.2 42.4 85 C42.4 82.8 45.9 81.5 50 81.5 C54.3 81.5 57.9 82.9 57.5 85.9"/>
+          <g id="m6-qs"></g>
+          <g class="m6-ret" id="m6-ret" opacity="0" transform="translate(103.5 47)"><circle r="3.4"/><path d="M-5.4 0H-2.1M2.1 0H5.4M0 -5.4V-2.1M0 2.1V5.4"/></g>
+        </svg>
       </div>
 
       <div class="prof" id="prof">
@@ -310,6 +416,7 @@
         <div class="fl r" data-reset data-k="VISAGE ...... " data-v="????"></div>
         <div class="fl g" data-reset data-k="TON POSTE ... " data-v="VERRIÈRE"></div>
         <div class="fl g" data-reset data-k="DISTANCE .... " data-v="38 m"></div>
+        <svg class="m6-tel" id="m6-tel" viewBox="0 0 12 20"><rect class="corps" x=".5" y=".5" width="11" height="19" rx="2"/><rect class="ecran" x="2.2" y="2.6" width="7.6" height="12.4" rx=".6"/></svg>
       </div>
 
       <div class="trace" id="trace"><span class="tw">●</span> TRAÇAGE EN COURS · ILS REMONTENT LA LIGNE · <b id="tp" data-reset></b><div class="tb"><i></i></div></div>
@@ -326,7 +433,7 @@
   // ── préparation : tranches de la silhouette « ? », 24 invités du plan ──
   const vl = document.querySelector('.m6 .vl')
   document.querySelectorAll('.m6 .tear').forEach(t => t.appendChild(vl.cloneNode(true)))
-  const GUESTS = [                                   // [x, y, danse ?] — même apparence pour tous : la cible n'est pas désignée
+  const GUESTS = [                                   // [x, y, danse ?] : même apparence pour tous : la cible n'est pas désignée
     [20, 23], [30, 23], [42, 23], [53, 23],                                  // bar
     [21.5, 35], [22, 45],                                                    // près du DJ
     [38, 35, 1], [47, 33.5, 1], [58, 36, 1], [65, 34, 1], [41, 46, 1],       // piste
@@ -350,17 +457,153 @@
   const G = (ms, p) => K => K.glitch(ms, p)
   const H = K => K.snd.heart()
 
+  // ── v2 (tâche C15) : dessins menés par K.anim (le style de base est la pose de repos) ──
+  const $id = id => K.$(id)
+  const reduit = () => K.$('st').classList.contains('k-reduced')
+  const f2 = n => +n.toFixed(2)
+  const borne = n => Math.max(0, Math.min(1, n))
+
+  // ★ le trou noir vivant : chaque grain part du bord du disque (rayon R0, en cqw depuis son centre) et tombe en spirale
+  // jusqu'à l'horizon (10,6 cqw), plus vite à mesure qu'il approche ; la courbe douce le fait naître lentement du disque
+  // et le fige à l'horizon, où il s'éteint (vu de loin, ce qui tombe semble s'arrêter au bord du trou). Un tour par
+  // K.anim, le suivant enchaîné ; une graine par grain. Rotation et échelle seulement, autour du centre du disque.
+  const NGRAINS = 16, HORIZON = 10.6
+  const grains = []
+  for (let i = 0; i < NGRAINS; i++) {
+    const g = K.graine(6100 + i), e = document.createElement('i')
+    const R0 = 16 + g() * 9, d = 0.5 + g() * 0.5
+    e.className = i % 3 === 1 ? 'm6-grain r' : 'm6-grain'
+    Object.assign(e.style, { left: f2(30 + R0 - d / 2) + 'cqw', top: f2(30 - d / 2) + 'cqw', width: f2(d) + 'cqw', height: f2(d) + 'cqw', transformOrigin: `${f2(d / 2 - R0)}cqw ${f2(d / 2)}cqw` })
+    $id('m6-grains').appendChild(e)
+    grains.push({ e, g, sh: HORIZON / R0, base: 0.65 + g() * 0.35, attente: g() * 2600, th: g() * 360, s: 1, o: 0, gen: 0 })
+  }
+  // les grains vivent pendant l'écoute, où le disque est seul à l'image : à l'arrivée du dossier, aucun tour de plus
+  // (chacun finit le sien, éteint à l'horizon) ; ils renaissent à « Termine ça » pour être avalés au carton. Seize
+  // grains menés par K.anim coûtent une écriture de style chacun par image : pas tout le long de la scène
+  let genGrains = 0, grainsEnChaine = false
+  // l'opacité n'est réécrite que si elle change (tenue du grain entre sa naissance et son extinction : aucune écriture),
+  // pour alléger chaque image ; au gel, la valeur écrite reste celle de l'instant
+  const poseGrain = (G, th, s, o) => {
+    G.th = th; G.s = s; G.o = o; G.e.style.transform = `rotate(${f2(th)}deg) scale(${+s.toFixed(3)})`
+    const v = String(f2(o)); if (G.e.style.opacity !== v) G.e.style.opacity = v
+  }
+  const tourGrain = G => {
+    const gen = genGrains, th0 = G.th, balaye = 260 + G.g() * 200, duree = 6000 + G.g() * 3500
+    let fini = false
+    K.anim(k => {
+      if (gen !== genGrains || fini) return
+      poseGrain(G, th0 + balaye * k ** 1.5, 1 - (1 - G.sh) * k, G.base * Math.min(1, k / 0.06, (1 - k) / 0.15))
+      if (k >= 1 && !K.frozen) { fini = true; if (grainsEnChaine) setTimeout(() => { if (gen === genGrains) tourGrain(G) }, 0) }
+    }, duree, { courbe: 'douce' })
+  }
+  const naissent = () => {
+    const gen = ++genGrains
+    grainsEnChaine = true
+    // atténué : chaque grain posé une fois sur sa spirale, immobile
+    if (reduit()) { grains.forEach(G => { const k = 0.15 + G.g() * 0.6; poseGrain(G, G.th + 300 * k ** 1.5, 1 - (1 - G.sh) * k, G.base) }); return }
+    grains.forEach(G => setTimeout(() => { if (gen === genGrains) tourGrain(G) }, G.attente))
+  }
+  // au carton, avalés avec le disque : ils plongent vers son centre et s'éteignent ; en fondu sur place en atténué
+  const avales = () => {
+    genGrains++
+    grains.forEach(G => {
+      const { th, s, o } = G
+      if (reduit()) K.anim(k => poseGrain(G, th, s, o * (1 - k)), 300, { courbe: 'douce' })
+      else K.anim(k => poseGrain(G, th + 150 * k, s + (0.06 - s) * k, o * (1 - k)), 900, { courbe: 'douce' })
+    })
+  }
+
+  // l'écoute : durée d'appel, de l'interception à la voix qui se tait (temps vrai : 'lineaire') ; VOIX 1 et VOIX 2
+  // le texte n'est réécrit qu'au changement de seconde (une mise en page par seconde, pas une par image)
+  const duree = k => { const t = '00:0' + Math.floor(7190 * k / 1000), e = $id('m6-duree'); if (e.textContent !== t) e.textContent = t }
+  const voix = n => K => { K.off('m6-v' + (3 - n)); K.on('m6-v' + n); if (n === 2) K.on('icpt', 'voix2'); else K.off('icpt', 'voix2') }
+
+  // recherche faciale : le balayage descend la photo (18,75 cqw), chaque repère s'allume à son passage ; en atténué,
+  // aucun balayage, les repères en fondu
+  const reperes = [...document.querySelectorAll('.m6 .m6-reperes circle')]
+  const balayage = (k, o) => {
+    const sc = $id('m6-scan')
+    if (reduit()) { sc.style.opacity = 0; reperes.forEach(c => { c.style.opacity = f2(o) }); return }
+    sc.style.transform = `translateY(${f2(18.75 * k)}cqw)`; sc.style.opacity = f2(borne(Math.min(k / 0.05, (1 - k) / 0.05)))
+    reperes.forEach(c => { c.style.opacity = 100 * k >= +c.getAttribute('cy') ? 1 : 0 })
+  }
+  const echec = k => reperes.forEach(c => { if (+c.style.opacity) c.style.opacity = f2(1 - k) })
+  const fils = [...document.querySelectorAll('.m6 .m6-fils path')]
+  const tracerFils = k => fils.forEach(p => { p.style.strokeDashoffset = f2(1 - k) })
+
+  // l'invitation : le reflet traverse la dorure ; la liste glisse de sous le carton (en arrivée qui se pose, elle
+  // bascule de -3 à 2°) ; chaque ligne se noircit pendant que le compteur passe à son rang (même temps vrai que lui)
+  const reflet = k => { const e = $id('m6-reflet'); e.style.transform = `translateX(${f2(-7 + 40 * k)}cqw) skewX(-20deg)`; e.style.opacity = f2(Math.sin(Math.PI * k)) }
+  const liste = $id('m6-liste'), traits = []
+  { const g = K.graine(2424)
+    for (let i = 0; i < 24; i++) { const l = document.createElement('div'); l.className = 'm6-ligne'; l.style.width = Math.round(55 + g() * 45) + '%'; const b = document.createElement('b'); b.style.transform = 'scaleX(0)'; l.appendChild(b); liste.appendChild(l); traits.push(b) } }
+  const sortListe = k => { liste.style.transform = `translateX(${f2(-8 * (1 - k))}cqw) rotate(${f2(-3 + 5 * k)}deg)` }
+  const noircir = k => traits.forEach((b, i) => { b.style.transform = `scaleX(${f2(borne(2 * (24 * k - i)))})` })
+
+  // la fête : le réticule cherche parmi les non-danseurs, 7 sauts (graine fixe), en arc et en arrivée qui décélère,
+  // sans dépassement ; un « ? » à chaque arrivée ; puis il repart vers la baie vitrée et s'efface sans verrouiller
+  const NON_DANSEURS = GUESTS.filter(x => !x[2])
+  const cherches = (() => { const g = K.graine(2377), t = [...NON_DANSEURS]; for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(g() * (i + 1));[t[i], t[j]] = [t[j], t[i]] } return t.slice(0, 7) })()
+  const DEPART = [103.5, 47], ATTENTES = [120, 130, 140, 150, 160, 180, 220], VOL = 220, T0 = 2530
+  const qs = cherches.map(([x, y]) => {
+    const q = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+    q.setAttribute('class', 'm6-q'); q.setAttribute('opacity', '0'); q.setAttribute('transform', `translate(${x + 2.6} ${y - 2.2})`); q.textContent = '?'
+    $id('m6-qs').appendChild(q); return q
+  })
+  let ici = DEPART
+  const posRet = (p, o) => { ici = p; const r = $id('m6-ret'); r.setAttribute('transform', `translate(${f2(p[0])} ${f2(p[1])})`); if (o !== undefined) r.setAttribute('opacity', f2(o)) }
+  const saut = (B, premier) => K => {
+    const A = ici, L = Math.hypot(B[0] - A[0], B[1] - A[1]), h = Math.max(1, Math.min(0.25 * L, 5))
+    // point de contrôle au milieu de la corde, décalé vers le haut de l'image : flèche de h / 2
+    let nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L; if (ny > 0) { nx = -nx; ny = -ny }
+    const C = [(A[0] + B[0]) / 2 + nx * h, (A[1] + B[1]) / 2 + ny * h]
+    K.anim(k => posRet([(1 - k) ** 2 * A[0] + 2 * k * (1 - k) * C[0] + k * k * B[0], (1 - k) ** 2 * A[1] + 2 * k * (1 - k) * C[1] + k * k * B[1]], premier && reduit() ? 1 : undefined), VOL, { courbe: 'sortie', attenue: 'fin' })
+  }
+  const parait = K => { if (!reduit()) K.anim(k => posRet(DEPART, k), 150, { courbe: 'douce' }) }
+  const marque = q => K => K.anim((k, o) => { q.setAttribute('opacity', f2(Math.min(1, k * 1.5) * o)) }, 180, { courbe: 'sortie', attenue: 'fondu' })
+  const repart = K => {
+    const A = ici, E = [103.5, Math.max(20, Math.min(80, A[1]))]
+    K.anim(k => { posRet(reduit() ? A : [A[0] + (E[0] - A[0]) * k, A[1] + (E[1] - A[1]) * k], 1 - k); qs.forEach(q => q.setAttribute('opacity', f2(1 - k))) }, 300, { courbe: 'douce' })
+  }
+  const recherche = []
+  { let t = T0; cherches.forEach((p, j) => { recherche.push([t, saut(p, j === 0)], [t + VOL, marque(qs[j])]); t += VOL + ATTENTES[j] }); recherche.push([t, repart]) }
+  // le téléphone à lueur d'écran, posé en arrivée sur « OUI »
+  const tel = (k, o) => { const e = $id('m6-tel'); e.style.transform = `scale(${f2(0.6 + 0.4 * k)})`; e.style.opacity = f2(Math.min(1, k * 3) * o) }
+  const entree = k => { $id('m6-entree').style.strokeDashoffset = f2(1 - k) }
+
+  // le traçage : 8 nœuds sur la barre, chacun rougit quand le compteur passe sa part (même temps vrai que le compteur)
+  const noeuds = Array.from({ length: 8 }, (_, i) => { const n = document.createElement('span'); n.className = 'm6-noeud'; n.style.left = 12.5 * (i + 1) + '%'; document.querySelector('.m6 .trace .tb').appendChild(n); return n })
+  const tracage = (de, a) => k => { const v = Math.round(de + (a - de) * k); noeuds.forEach((n, i) => n.classList.toggle('rouge', v >= 12.5 * (i + 1))) }
+
+  // « rejouer » : les poses de repos
+  const repos = () => {
+    genGrains++
+    grains.forEach(G => { G.e.style.transform = ''; G.e.style.opacity = ''; G.th = G.g() * 360 })
+    $id('m6-duree').textContent = '00:00'
+    for (const id of ['m6-scan', 'm6-reflet', 'm6-tel']) { $id(id).style.transform = ''; $id(id).style.opacity = '' }
+    reperes.forEach(c => { c.style.opacity = '' }); fils.forEach(p => { p.style.strokeDashoffset = '' })
+    liste.style.transform = ''; traits.forEach(b => { b.style.transform = 'scaleX(0)' })
+    qs.forEach(q => q.setAttribute('opacity', '0')); posRet(DEPART, 0)
+    $id('m6-entree').style.strokeDashoffset = ''
+  }
+
   K.run({
     music: 'dread',
-    stateClasses: ['hl', 'dim', 'x', 'comp', 'big', 'full'],
+    stateClasses: ['hl', 'dim', 'x', 'comp', 'big', 'full', 'voix2', 'rouge'],
+    reset: () => repos(),
     beats: [
-      { label: 'interception', min: 900, cues: [[100, K => K.crt()], [300, K => K.on('void')], [550, K => K.on('icpt')], [700, G(260, .7)]] },
+      { label: 'interception', min: 900, cues: [[100, K => K.crt()], [300, K => K.on('void')], [550, K => K.on('icpt')], [700, G(260, .7)],
+          // v2 : les grains naissent avec le disque ; la durée d'appel court depuis l'interception
+          [300, K => naissent()], [550, K => K.anim(duree, 7190, { courbe: 'lineaire' })]] },
       // deux voix sur deux lignes, sans tiret (décision D2 de la spec cinématiques v2) : deux caractères de moins que la
       // v1 (124 ms d'estimation), rendus à post (250 ms dans la v1) ; le temps dure exactement autant
       { who: 'PHONE', say: '« Ils sont tous morts ?\nOui. Il ne reste que vous. »', post: 374,
-        cues: [[500, G(140, .6)], [1300, H], [1700, G(220, .85)], [2500, G(90, .5)], [2900, H], [3400, G(160, .7)]] },
+        cues: [[500, G(140, .6)], [1300, H], [1700, G(220, .85)], [2500, G(90, .5)], [2900, H], [3400, G(160, .7)],
+          // v2 : VOIX 1, puis VOIX 2 et son onde à l'écran froid quand le « O » de « Oui » se tape
+          [0, voix(1)], [1320, voix(2)]] },
       { who: 'PHONE', say: '« Alors trouvez-moi ce sniper. CE SOIR. »', post: 400,
-        cues: [[0, K => K.lost(180)], [900, G(120, .6)], [2050, K => { K.shake(); K.glitch(300, 1); H(K) }], [2700, G(140, .7)]] },
+        cues: [[0, K => K.lost(180)], [900, G(120, .6)], [2050, K => { K.shake(); K.glitch(300, 1); H(K) }], [2700, G(140, .7)],
+          [0, voix(1)]] },
       { label: 'le dossier', pre: 350, say: 'C\'est lui. Celui qui paie tous les autres. Et pour la première fois… je n\'ai rien.', post: 300,
         cues: [
           [0, G(520, 1)], [150, K => K.on('icpt', 'off')], [400, K => { K.on('dossier'); K.snd.paper() }],
@@ -370,6 +613,9 @@
           [2200, K => { K.on('vtag'); K.snd.beep(320); K.snd.beep(260, .12) }], [2500, H], [3500, H], [3900, G(180, .7)],
           [4000, K => { K.on('srch'); K.on('src'); K.type('srcn', '…', 200); K.snd.paper() }],
           [4900, K => { K.on('stamp'); K.snd.stamp(); K.shake(); K.glitch(220, .85) }],
+          // v2 : les onglets des dossiers fermés sortent avec le dossier ; la recherche faciale balaie la photo et échoue
+          [0, K => { grainsEnChaine = false }], [450, K => K.on('m6-onglets')],
+          [1000, K => K.anim(balayage, 1150, { courbe: 'douce', attenue: 'fondu' })], [2200, K => K.anim(echec, 200, { courbe: 'douce' })],
         ] },
       { say: 'Pas de nom. Pas de visage. Même mes meilleures sources se taisent.', post: 300,
         cues: [
@@ -378,31 +624,49 @@
           [1800, K => K.off('vph', 'hl')],
           ...chips.map((s, i) => [2000 + i * 330, K => { K.on(s, 'x'); K.snd.marker() }]), [3000, H],
           [3900, K => { K.type('srcn', '0', 60); K.snd.beep(260); K.snd.beep(200, .1) }],
+          // v2 : sur « Pas de visage », les fils des dossiers fermés vers le « ? » ; le télex imprime NÉANT sous chaque
+          // source barrée
+          [900, K => K.anim(tracerFils, 450, { courbe: 'douce' })], [2000, K => K.on('m6-ruban')],
+          ...chips.map((s, i) => [2000 + i * 330, K => K.type(s.querySelector('.m6-neant'), 'NÉANT', 200)]),
         ] },
       { label: 'l\'invitation', say: 'Juste ça : une invitation. Une fête, ce soir. Vingt-quatre invités.', post: 300,
         cues: [[0, K => { K.glitch(300, .8); K.on('dossier', 'side') }], [250, K => { K.on('invit'); K.snd.paper(); K.snd.slap() }], [800, H], [1900, G(120, .5)],
-          [2950, K => { K.on('gtag'); K.counter('gtn', 0, 24, 900, '', 4) }]] },
+          [2950, K => { K.on('gtag'); K.counter('gtn', 0, 24, 900, '', 4) }],
+          // v2 : le carton posé, la dorure accroche la lumière (jamais en atténué) ; avec le compteur, la liste sort de
+          // sous le carton et se noircit ligne à ligne
+          [1350, K => { if (!reduit()) K.anim(reflet, 900, { courbe: 'douce' }) }],
+          [2950, K => { K.on('m6-liste'); K.anim(sortListe, 450, { courbe: 'sortie', attenue: 'fondu' }); K.anim(noircir, 900, { courbe: 'lineaire' }) }]] },
       // pre : le plan et la piste vivent ~1 s avant que les danseurs ne s'éteignent sur « Il ne danse pas »
       { label: 'la fête', pre: 900, say: 'Il ne danse pas. Il téléphone. C\'est tout ce que je sais.', post: 300,
         cues: [[0, G(450, .95)], [150, K => { K.on('dossier', 'out'); K.on('gtag', 'out'); K.on('invit', 'side') }],
           [400, K => { K.on('plan'); K.snd.sweep() }], [700, K => { K.on('guests'); K.counter('gn', 0, 24, 700, '', 4) }],
           [2000, K => K.on('prof')], [2150, K => typeField(K, pl[0])], [2300, K => K.on('guests', 'dim')],
-          [2800, K => { typeField(K, pl[1]); K.snd.beep(1200) }], [3600, K => { typeField(K, pl[2]); H(K) }], [4200, G(150, .6)]] },
+          [2800, K => { typeField(K, pl[1]); K.snd.beep(1200) }], [3600, K => { typeField(K, pl[2]); H(K) }], [4200, G(150, .6)],
+          // v2 : la liste part avec le carton ; le réticule cherche parmi ceux qui ne dansent pas ; le téléphone sur « OUI »
+          [150, K => K.on('m6-liste', 'out')], [2380, parait], ...recherche,
+          [3100, K => K.anim(tel, 300, { courbe: 'sortie', attenue: 'fondu' })]] },
       { label: 'la verrière', say: 'Je t\'ai trouvé la verrière d\'en face. Vue sur toute la salle.', post: 300,
         cues: [[0, G(300, .8)], [300, K => { K.on('verr'); K.snd.ping() }], [650, K => { K.on('post'); K.snd.beep(1400) }],
           [1000, K => typeField(K, pl[3])], [2450, K => { K.on('cone'); K.snd.sweep() }],
-          [2750, K => { K.on('distg'); K.counter('dist', 0, 38, 900, ' m', 4) }], [2900, K => typeField(K, pl[4])]] },
+          [2750, K => { K.on('distg'); K.counter('dist', 0, 38, 900, ' m', 4) }], [2900, K => typeField(K, pl[4])],
+          // v2 : la distance posée, la porte ENTRÉE cerclée de rouge
+          [3800, K => K.anim(entree, 500, { courbe: 'douce' })]] },
       { label: 'traçage', say: 'Ils sont remontés jusqu\'à moi, Viktor. Je quitte la ville cette nuit.', post: 300,
         cues: [[0, K => { K.glitch(650, 1); K.snd.alarm() }],
           [100, K => { K.on('radio', 'comp'); K.on('trace'); K.on('hb'); K.counter('tp', 0, 87, 4200, ' %', 10) }],
           ...[300, 1000, 1650, 2250, 2800, 3300, 3750, 4150].map(t => [t, H]),
-          [2200, K => { K.shake(); K.glitch(300, .9) }], [3500, G(220, .75)]] },
+          [2200, K => { K.shake(); K.glitch(300, .9) }], [3500, G(220, .75)],
+          // v2 : la chaîne de nœuds rougit avec le compteur
+          [100, K => K.anim(tracage(0, 87), 4200, { courbe: 'lineaire' })]] },
       { say: '… Termine ça. Pour ta femme. Pour ta fille.', post: 400,
         cues: [[0, K => { K.on('plan', 'dim'); K.on('prof', 'dim'); K.on('trace', 'full'); K.counter('tp', 87, 100, 2600, ' %') }],
-          [300, H], [1500, H], [2000, G(120, .5)], [2700, H]] },
+          [300, H], [1500, H], [2000, G(120, .5)], [2700, H],
+          [0, K => K.anim(tracage(87, 100), 2600, { courbe: 'lineaire' })],
+          // v2 : le disque revient, les grains renaissent pour être avalés au carton
+          [0, K => { if (!reduit()) naissent() }]] },
       { label: 'carton-titre', min: 3200, cues: [
           [0, K => { K.$('sub').textContent = ''; K.off('radio'); K.music(null); K.lost(1300); H(K) }],
-          [1300, K => { ['plan', 'invit', 'prof', 'trace'].forEach(id => K.on(id, 'out')); K.off('hb'); K.on('void', 'big') }],
+          [1300, K => { ['plan', 'invit', 'prof', 'trace'].forEach(id => K.on(id, 'out')); K.off('hb'); K.on('void', 'big'); avales() }],
           [1600, K => K.title()], [2800, K => K.black()]] },
     ],
   })

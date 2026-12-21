@@ -61,6 +61,7 @@ const FAMILLES = {
   'files de points du flux': ['m3-flux'],
   'chaleur du conteneur': ['m3-chaleur'],
   'fente qui respire': ['m2-souffle'],
+  'salle de la fête': ['m6-piste', 'm6-onde'],
   'M6 : tremblés, parasites, danse, cœur': ['m6-jit', 'm6-txj', 'm6-tl', 'm6-ta', 'm6-tb', 'm6-tc', 'k-grain', 'm6-dance', 'm6-hb'],
 }
 const familleDe = nom => Object.keys(FAMILLES).find(f => FAMILLES[f].includes(nom)) || 'autres'
