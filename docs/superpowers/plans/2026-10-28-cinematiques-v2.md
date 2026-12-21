@@ -197,17 +197,17 @@ Lignes recopiées telles quelles de l'audit (`audit-base-design.md`, section 1, 
 ### Tâche C11 : M2
 
 **Fichiers :** `MQ/briefing-m2.html` (ajouter `stateClasses`) ; scène régénérée ; `tests/briefing/m2.test.js`.
-- [ ] Spec §3.4 « M2 » : ★ un seul visage (surimpression de l'autre frère à 30 % pendant 600 ms) et échantillons de polo ; acier, carrelage ; fibres, néon, laser de caisse ; lumière de la vitrine et néon BOUCHERIE ; balle fantôme ; paire qui glisse et revient ; anneau de 2 s ; auréole du verre ; fermeture.
-- [ ] Tests rouges puis verts : surimpression présente au gel à 7 700 ms et absente à 8 500 ms (témoin : absente) ; en atténué, aucune surimpression et anneau plein ; la paire revenue à sa place avant le temps 7 (positions au gel à 25 400 ms égales à celles de la v1) ; G1 à G7.
-- [ ] Vérification réelle : captures à 1 000, 4 000, 8 000, 13 000, 19 000, 24 000, 28 000, 31 500, 35 000, normal et `attenue=1` ; `cine-perf m2` ; envoyées à Rayan.
-- [ ] Commit : `feat(cinematiques): M2, un seul visage pour deux frères, la vitrine éclaire la place`
+- [x] Spec §3.4 « M2 » : ★ un seul visage (surimpression de l'autre frère à 30 % pendant 600 ms) et échantillons de polo ; acier, carrelage ; fibres, néon, laser de caisse ; lumière de la vitrine et néon BOUCHERIE ; balle fantôme ; paire qui glisse et revient ; anneau de 2 s ; auréole du verre ; fermeture.
+- [x] Tests rouges puis verts : surimpression présente au gel à 7 700 ms et absente à 8 500 ms (témoin : absente) ; en atténué, aucune surimpression et anneau plein ; la paire revenue à sa place avant le temps 7 (positions au gel à 25 400 ms égales à celles de la v1) ; G1 à G7.
+- [x] Vérification réelle : captures à 1 000, 4 000, 8 000, 13 000, 19 000, 24 000, 28 000, 31 500, 35 000, normal et `attenue=1` ; `cine-perf m2` ; envoyées à Rayan.
+- [x] Commit : `feat(cinematiques): M2, un seul visage pour deux frères, la vitrine éclaire la place`
 
 #### Audit de design (24 novembre 2026)
 
 Lignes recopiées telles quelles de l'audit (`audit-base-design.md`, section 1, dans le dossier des conceptions, hors dépôt) : elles se font dans la tâche, avant son commit, et se relisent avec elle.
-- [ ] Code couleur tenu. Rouge #e04848 : la cible, le danger et l'encre du fixeur (tampons, croix, fils). Jaune #f0c040 : le camp de Viktor (poste, ligne de tir, distances, radio d'Anton). Tout autre ajout prend l'encre du papier ou l'une des quatre lumières nommées, jamais une troisième couleur d'accent.
-- [ ] Toute étiquette neuve tient 4,5:1 au moins sur son fond, qu'elle serve à jouer ou non. Sous 1,3 cqw, elle prend text-shadow: none (comme .stamp, .dtab et les textes SVG du prologue B) : à cette taille, l'aberration de .scene double le trait.
-- [ ] Le `<title>` et les commentaires de la maquette perdent leur tiret cadratin (modèle : « Prologue B · L'appel »).
+- [x] Code couleur tenu. Rouge #e04848 : la cible, le danger et l'encre du fixeur (tampons, croix, fils). Jaune #f0c040 : le camp de Viktor (poste, ligne de tir, distances, radio d'Anton). Tout autre ajout prend l'encre du papier ou l'une des quatre lumières nommées, jamais une troisième couleur d'accent.
+- [x] Toute étiquette neuve tient 4,5:1 au moins sur son fond, qu'elle serve à jouer ou non. Sous 1,3 cqw, elle prend text-shadow: none (comme .stamp, .dtab et les textes SVG du prologue B) : à cette taille, l'aberration de .scene double le trait.
+- [x] Le `<title>` et les commentaires de la maquette perdent leur tiret cadratin (modèle : « Prologue B · L'appel »).
 
 ### Tâche C12 : M3, le panorama (T1 à T5)
 

@@ -419,25 +419,32 @@ describe('noms, classes d\'état et maquette', () => {
     m.handle.cancel()
     expect([...vus].filter(a => !['transform', 'opacity', 'class', 'style'].includes(a)).sort()).toEqual([])
   })
-  it('dans les svg superposés, aucun élément dont le script écrit l\'attribut transform n\'est visé par une règle qui déclare transform (une propriété CSS l\'emporte sur l\'attribut, le mouvement serait perdu dans le navigateur)', async () => {
-    const qui = [...lireCss(KITS[0].css).regles, ...regles]
-      .filter(r => r.declarations.some(([p]) => p === 'transform')).flatMap(r => r.selecteurs)
-    expect(qui).toContain('.st .pop.on')
-    const m = await monter()
-    await vi.advanceTimersByTimeAsync(PLAN)
-    const fautes = new Set()
-    const obs = new MutationObserver(recs => {
-      for (const r of recs) {
-        const el = r.target
-        if (r.attributeName !== 'transform' || !el.closest || !el.closest('.m2-sur')) continue
-        for (const sel of qui) { let ok = false; try { ok = el.matches(sel) } catch { /* sélecteur hors de jsdom */ } if (ok) fautes.add(`${el.id || el.localName} ← ${sel}`) }
-      }
-    })
+  // Règles qui posent transform sur un élément : celles qui le déclarent, et celles qui lancent une animation dont
+  // les @keyframes (du kit ou de la scène) l'animent. Une telle règle l'emporte sur l'attribut transform.
+  const feuilleKit = lireCss(KITS[0].css)
+  const keyframesTransform = new Set([...feuilleKit.keyframes, ...keyframes]
+    .filter(k => k.etapes.some(e => e.declarations.some(([p]) => p.replace(/^-webkit-/, '') === 'transform'))).map(k => k.nom))
+  const reglesTransform = [...feuilleKit.regles, ...regles].filter(r => r.declarations.some(([p]) => p.replace(/^-webkit-/, '') === 'transform')
+    || (animationsDe(r.declarations) || []).some(a => keyframesTransform.has(a.nom))).flatMap(r => r.selecteurs)
+  it.each([['normal', false], ['atténué', true]])('dans toute la scène (%s), aucun élément dont le script écrit l\'attribut transform n\'est visé par une règle qui déclare transform ou l\'anime par ses @keyframes (une propriété CSS l\'emporte sur l\'attribut, le mouvement serait perdu dans le navigateur)', async (_, reducedMotion) => {
+    expect(reglesTransform).toContain('.st .pop.on')
+    expect(keyframesTransform.size).toBeGreaterThan(0)
+    const m = await monter({ reducedMotion })
+    const ecrits = new Set(), fautes = new Set()
+    const obs = new MutationObserver(recs => { for (const r of recs) if (r.target.matches) ecrits.add(r.target) })
     obs.observe(m.root, { subtree: true, attributes: true, attributeFilter: ['transform'] })
-    for (let t = PLAN; t < TITRE; t += 16) await vi.advanceTimersByTimeAsync(16)
-    await flush(); obs.disconnect()
+    // Vérifié à chaque pas, pas seulement à l'écriture : une classe posée après l'attribut peut amener la règle.
+    const verifier = () => {
+      for (const el of ecrits) for (const sel of reglesTransform) {
+        let ok = false; try { ok = el.matches(sel) } catch { /* sélecteur hors de jsdom */ }
+        if (ok) fautes.add(`${el.id || el.localName} ← ${sel}`)
+      }
+    }
+    for (let t = 0; t < FIN + 500; t += 16) { await vi.advanceTimersByTimeAsync(16); verifier() }
+    await flush(); verifier(); obs.disconnect()
     expect(m.handle.kit.errors).toEqual([])
     m.handle.cancel()
+    expect(ecrits.size).toBeGreaterThan(0)
     expect([...fautes].sort()).toEqual([])
   })
   it('la maquette n\'a plus de tiret cadratin (titre de l\'onglet, commentaires)', () => {
