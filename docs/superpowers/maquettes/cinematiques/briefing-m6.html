@@ -215,7 +215,9 @@
   .m6.k-reduced .m6-onglets span { transform: none; opacity: 0; transition: opacity .3s; }
   .m6.k-reduced .m6-onglets.on span { opacity: 1; }
   .m6 .m6-fils { position: absolute; left: 0; top: 0; width: 60cqw; height: 25cqw; overflow: visible; pointer-events: none; }
-  .m6 .m6-fils path { fill: none; stroke: rgba(224,72,72,.75); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  /* tracé par stroke-dashoffset (pathLength 1) : motif « 1 2 », un trou plus long que le tracé, pour qu'au repos (décalage 1)
+     aucun tiret de longueur nulle ne pose un point au bout rond ; même motif pour la porte ENTRÉE */
+  .m6 .m6-fils path { fill: none; stroke: rgba(224,72,72,.75); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
   /* recherche faciale : un balayage à l'écran froid, cinq repères qui s'allument à son passage, éteints à l'échec */
   .m6 .m6-scan { position: absolute; left: 0; right: 0; top: 0; height: .22cqw; opacity: 0; will-change: transform, opacity;
       background: linear-gradient(90deg, transparent, #9db8ff 18% 82%, transparent); box-shadow: 0 0 .8cqw rgba(157,184,255,.7); }
@@ -259,7 +261,7 @@
   .m6.k-reduced #plan.on .m6-onde { animation: none; transform: scale(2); opacity: .25; }
   .m6 .m6-sur .m6-ret { fill: none; stroke: #f0c040; stroke-width: .45; }
   .m6 .m6-sur .m6-q { fill: #e04848; font-size: 3.2px; font-weight: bold; text-anchor: middle; }
-  .m6 .m6-sur .m6-entree { fill: none; stroke: #e04848; stroke-width: .5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .m6 .m6-sur .m6-entree { fill: none; stroke: #e04848; stroke-width: .5; stroke-linecap: round; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
   /* le téléphone à lueur d'écran (le signe de jeu), sur « TÉLÉPHONE ... OUI » */
   .m6 .m6-tel { position: absolute; left: 17.6cqw; top: 5.55cqw; width: 1.3cqw; height: 2.15cqw; opacity: 0; will-change: transform, opacity;
       filter: drop-shadow(0 0 .45cqw rgba(157,184,255,.85)); }
@@ -578,7 +580,9 @@
   // « rejouer » : les poses de repos
   const repos = () => {
     genGrains++
-    grains.forEach(G => { G.e.style.transform = ''; G.e.style.opacity = ''; G.th = G.g() * 360 })
+    // chaque grain reprend sa graine du début et refait les cinq tirages de sa pose (rayon, taille, éclat, attente,
+    // angle) avant celui de son angle de départ : la première lecture reste celle d'avant, et « rejouer » la redonne
+    grains.forEach((G, i) => { G.e.style.transform = ''; G.e.style.opacity = ''; G.g = K.graine(6100 + i); for (let j = 0; j < 5; j++) G.g(); G.th = G.g() * 360 })
     $id('m6-duree').textContent = '00:00'
     for (const id of ['m6-scan', 'm6-reflet', 'm6-tel']) { $id(id).style.transform = ''; $id(id).style.opacity = '' }
     reperes.forEach(c => { c.style.opacity = '' }); fils.forEach(p => { p.style.strokeDashoffset = '' })

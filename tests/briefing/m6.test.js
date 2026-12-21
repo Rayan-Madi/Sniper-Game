@@ -313,6 +313,29 @@ describe('M6, la fête et la verrière', () => {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length
     expect(Math.abs(cx - 50)).toBeLessThan(2); expect(Math.abs(cy - 85)).toBeLessThan(2)
   })
+  it('rien du trait avant son tracé : au décalage de repos (1), le motif ne pose aucun tiret sur le tracé, pas même un point au bout rond (porte et fils)', async () => {
+    // tiret [a, a + d[ du motif (Chrome commence un tiret de longueur nulle au point exact où le trou s'achève, et le
+    // bout rond le dessine) : la position s du tracé (pathLength 1) est encrée si (s + décalage) mod période tombe dans un tiret
+    const encre = (motif, decalage) => {
+      let m = String(motif).trim().split(/[\s,]+/).map(Number)
+      if (m.length % 2) m = [...m, ...m]
+      const periode = m.reduce((a, b) => a + b, 0), vus = []
+      for (let i = 0; i <= 1000; i++) {
+        const s = i / 1000, p = ((s + decalage) % periode + periode) % periode
+        let a = 0
+        for (let j = 0; j < m.length; a += m[j], j++) if (j % 2 === 0 && p >= a - 1e-9 && p < a + m[j] - 1e-9) vus.push(s)
+      }
+      return vus
+    }
+    for (const sel of ['.m6 .m6-sur .m6-entree', '.m6 .m6-fils path']) {
+      const motif = declaree(sel, 'stroke-dasharray'), decalage = +declaree(sel, 'stroke-dashoffset')
+      expect(decalage, sel).toBe(1)
+      expect(encre(motif, decalage), `${sel} { stroke-dasharray: ${motif} } au repos`).toEqual([])
+      expect(encre(motif, 0).filter(s => s < 1).length, `${sel} tracé en entier`).toBe(1000)
+    }
+    // et le décalage reste au repos (style vide ou 1) jusqu'au tracé, sur tout le plan de la fête et la verrière
+    for (const t of [FETE + 500, VERR + 2000, VERR + 3790]) expect(await lireGele(t, m => m.$('#m6-entree').style.strokeDashoffset), `${t} ms`).toMatch(/^(1?)$/)
+  })
 })
 
 describe('M6, le traçage', () => {
@@ -375,6 +398,19 @@ describe('M6, couleurs, étiquettes et fabrication', () => {
     m2.$('#k-replay').click(); await flush()
     expect(m2.$('#icpt').classList.contains('voix2')).toBe(false)
     m2.handle.cancel()
+  })
+  it('« rejouer » redonne aux grains les trajectoires de la première lecture (mêmes tirages de la graine)', async () => {
+    const lire = m => m.$$('#m6-grains .m6-grain').map(e => e.style.transform + '|' + e.style.opacity)
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(6000)
+    const premiere = lire(m)
+    expect(premiere.filter(x => x !== '|').length).toBeGreaterThan(8)
+    // clic qui ne remonte pas à la racine : dans le jeu, un clic sur la racine passe la scène (« rejouer » sert la maquette)
+    m.$('#k-replay').dispatchEvent(new MouseEvent('click', { bubbles: false })); await flush()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(m.handle.kit.errors).toEqual([])
+    expect(lire(m)).toEqual(premiere)
+    m.handle.cancel()
   })
   it('le svg superposé au plan a son viewBox ; les grains sont des calques à part ; la maquette n\'a plus de tiret cadratin', () => {
     expect(scene.html).toMatch(/<svg class="m6-sur" viewBox="0 0 157 100">/)
