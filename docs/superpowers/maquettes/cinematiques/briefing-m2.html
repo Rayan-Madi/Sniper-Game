@@ -221,7 +221,9 @@
   .m2 .m2-fond { transition: opacity .6s; }
   .m2 .panel.baisse .m2-fond { opacity: .7; }
   /* T7 : l'anneau de 2 s autour de « < 2 s », qui se vide au temps vrai (K.anim) ; plein en atténué */
-  .m2 #m2-anneau { fill: none; stroke: #e04848; stroke-width: 1.8; stroke-dasharray: 1 1.01; opacity: 0; transition: opacity .25s; }
+  .m2 #m2-anneau { fill: none; stroke: #e04848; stroke-width: 1.8; opacity: 0; transition: opacity .25s; }
+  /* les tirets seulement pendant qu'il se vide : plein, en atténué, il se ferme sans encoche */
+  .m2 #m2-anneau.m2-vide { stroke-dasharray: 1 1.01; }
   .m2 #m2-anneau.on { opacity: 1; }
 
   /* T9 : les estampilles 02-A et 02-B en filigrane derrière le titre, qui s'écartent en miroir (K.anim) */
@@ -397,7 +399,7 @@
           </defs>
           <polygon id="m2-vitrine" points="158,113 292,113 326,214 124,214" fill="url(#m2-vitr)" opacity="0"/>
           <g id="m2-neonB" opacity="0" font-size="14" font-family="Courier New" letter-spacing="2" font-weight="bold">
-            <text x="182" y="73" fill="none" stroke="rgba(224,72,72,.45)" stroke-width="4" stroke-linejoin="round">BOUCHERIE</text>
+            <text x="182" y="73" fill="none" stroke="rgba(224,72,72,.3)" stroke-width="2.5" stroke-linejoin="round">BOUCHERIE</text>
             <text x="182" y="73" fill="#ef3b3b" stroke="rgba(255,226,220,.85)" stroke-width=".5">BOUCHERIE</text>
           </g>
           <!-- les deux cibles -->
@@ -422,7 +424,7 @@
           <text class="pop" id="fleeT" x="333" y="34" font-size="10" fill="#ef3b3b" font-family="Courier New" letter-spacing="1">FUITE PROBABLE</text>
           <g class="pop" id="b1"><circle cx="191" cy="137" r="7" fill="#ef3b3b"/><text x="191" y="141" text-anchor="middle" font-size="11" fill="#fff" font-family="Courier New" font-weight="bold">1</text></g>
           <g class="pop" id="b2"><circle cx="261" cy="137" r="7" fill="#ef3b3b"/><text x="261" y="141" text-anchor="middle" font-size="11" fill="#fff" font-family="Courier New" font-weight="bold">2</text></g>
-          <g id="m2-balle" opacity="0"><line x1="300" y1="342" x2="300" y2="342" stroke="#f0c040" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/><circle cx="300" cy="342" r="2.4" fill="#fff4cf"/></g>
+          <g id="m2-balle" opacity="0"><g transform="translate(300 342) rotate(-112.71)"><line x1="0" y1="0" x2="186.46" y2="0" transform="scale(0 1)" stroke="#f0c040" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/></g><circle cx="300" cy="342" r="2.4" transform="translate(0 0)" fill="#fff4cf"/></g>
         </svg>
       </div>
 
@@ -529,7 +531,7 @@
             <linearGradient id="m2-vitrc" x1="110" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#f2b36b" stop-opacity=".3"/><stop offset="1" stop-color="#f2b36b" stop-opacity="0"/></linearGradient>
           </defs>
           <polygon id="m2-vitrinec" points="110,300 110,340 220,340 132,318" fill="url(#m2-vitrc)" opacity="0"/>
-          <g id="m2-ballec" opacity="0"><line x1="396" y1="232" x2="396" y2="232" stroke="#f0c040" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/><circle cx="396" cy="232" r="2.4" fill="#fff4cf"/></g>
+          <g id="m2-ballec" opacity="0"><g transform="translate(396 232) rotate(158.93)"><line x1="0" y1="0" x2="247.55" y2="0" transform="scale(0 1)" stroke="#f0c040" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/></g><circle cx="396" cy="232" r="2.4" transform="translate(0 0)" fill="#fff4cf"/></g>
           <path id="m2-anneau" pathLength="1" d="M86 77 H133 A23 23 0 0 1 133 123 H39 A23 23 0 0 1 39 77 Z"/>
           <g id="m2-aureole" opacity="0" transform="translate(262 96) scale(1.12)" fill="none">
             <circle r="28" stroke="rgba(241,237,227,.16)" stroke-width="2.4"/>
@@ -579,28 +581,31 @@
   const neonFroid = (k, o) => { $id('m2-neon').style.opacity = f2(ACOUPS(k) * o) }
   // le néon BOUCHERIE et la lumière de sa vitrine, sur le plan et sur la coupe, du même circuit
   const vitrine = (k, o) => ['m2-neonB', 'm2-vitrine', 'm2-vitrinec'].forEach(id => $id(id).setAttribute('opacity', f2(ACOUPS(k) * o)))
-  // la balle fantôme : une tête et sa traînée, du poste (a) à la cible (b), qui s'éteint en arrivant
+  // la balle fantôme : une tête et sa traînée, du poste (a) à la cible (b), qui s'éteint en arrivant ; tout en transform
+  // (spec §3.3) : la tête translatée, la traînée tracée sur la visée (groupe tourné du poste vers la cible) et étirée
   const balle = (id, [ax, ay], [bx, by]) => k => {
-    const g = $id(id), q = Math.max(0, k - 0.16), l = g.querySelector('line'), c = g.querySelector('circle')
-    l.setAttribute('x1', f2(ax + (bx - ax) * q)); l.setAttribute('y1', f2(ay + (by - ay) * q))
-    l.setAttribute('x2', f2(ax + (bx - ax) * k)); l.setAttribute('y2', f2(ay + (by - ay) * k))
-    c.setAttribute('cx', f2(ax + (bx - ax) * k)); c.setAttribute('cy', f2(ay + (by - ay) * k))
+    const g = $id(id), q = Math.max(0, k - 0.16), l = g.querySelector('line'), c = g.querySelector('circle'), L = Math.hypot(bx - ax, by - ay)
+    l.setAttribute('transform', `translate(${f2(L * q)} 0) scale(${f2(k - q)} 1)`)
+    c.setAttribute('transform', `translate(${f2((bx - ax) * k)} ${f2((by - ay) * k)})`)
     g.setAttribute('opacity', f2(k < 0.8 ? Math.min(1, k / 0.08) : (1 - k) / 0.2))
   }
   // la paire : Luc s'écarte le long de la boucherie et revient en boucle (l'aller par-dessous, le retour par-dessus) ;
-  // Marc fait la même boucle depuis sa place, un temps derrière lui, et garde son écart. Les noms et le lien suivent.
+  // Marc fait la même boucle depuis sa place, un temps derrière lui, et garde son écart. Les noms et le lien suivent, en
+// transform (spec §3.3) : les noms translatés depuis leur place de la v1, le lien de la v1 (17 unités) posé sur ses deux
+// bouts, tourné et étiré.
   const PAIRE = { L: { g: 'm2-gL', x: 205, lb: 'lbL', dlb: -33 }, M: { g: 'm2-gM', x: 247, lb: 'lbM', dlb: 33 } }
   const ici = { L: [205, 152], M: [247, 152] }
   const flane = q => k => {
     const p = PAIRE[q], phi = 2 * Math.PI * k, x = p.x - 16 * (1 - Math.cos(phi)), y = 152 + 7 * Math.sin(phi)
     ici[q] = [f2(x), f2(y)]
     $id(p.g).setAttribute('transform', `translate(${ici[q][0]} ${ici[q][1]})`)
-    $id(p.lb).setAttribute('x', f2(ici[q][0] + p.dlb)); $id(p.lb).setAttribute('y', f2(ici[q][1] + 4))
-    const l = $id('plink')
-    l.setAttribute('x1', f2(ici.L[0] + 12.5)); l.setAttribute('y1', ici.L[1]); l.setAttribute('x2', f2(ici.M[0] - 12.5)); l.setAttribute('y2', ici.M[1])
+    $id(p.lb).setAttribute('transform', `translate(${f2(ici[q][0] - p.x)} ${f2(ici[q][1] - 152)})`)
+    const [x1, y1, x2, y2] = [ici.L[0] + 12.5, ici.L[1], ici.M[0] - 12.5, ici.M[1]]
+    $id('plink').setAttribute('transform', `translate(${f2(x1)} ${f2(y1)}) rotate(${+(Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI).toFixed(3)}) scale(${+(Math.hypot(x2 - x1, y2 - y1) / 17).toFixed(4)} 1) translate(-217.5 -152)`)
   }
   // l'anneau de 2 s : il se vide depuis son haut, dans le sens des aiguilles d'une montre
-  const anneau = k => { $id('m2-anneau').style.strokeDashoffset = f2(-k) }
+  // vidé, il s'éteint : aucun reste au point de départ
+  const anneau = k => { const e = $id('m2-anneau'); e.style.strokeDashoffset = f2(-k); if (k >= 1) e.style.opacity = '0' }
   // l'auréole du verre : posée d'un coup, elle se resserre en touchant le papier
   const aureole = (k, o) => { const g = $id('m2-aureole'); g.setAttribute('transform', `translate(262 96) scale(${f2(1.12 - 0.12 * k)})`); g.setAttribute('opacity', f2(Math.min(1, k * 2.5) * o)) }
   // les estampilles en filigrane, qui s'écartent en miroir sous le titre
@@ -610,12 +615,12 @@
     for (const id of ['m2-acier', 'm2-suspA', 'm2-suspB', 'm2-influx', 'm2-sosieA', 'm2-sosieB', 'm2-neon', 'm2-filA', 'm2-filB']) { $id(id).style.transform = ''; $id(id).style.opacity = '' }
     for (const id of ['m2-neonB', 'm2-vitrine', 'm2-vitrinec', 'm2-balle', 'm2-ballec', 'm2-aureole']) $id(id).setAttribute('opacity', '0')
     $id('m2-aureole').setAttribute('transform', 'translate(262 96) scale(1.12)')
-    $id('m2-anneau').style.strokeDashoffset = ''
+    $id('m2-anneau').style.strokeDashoffset = ''; $id('m2-anneau').style.opacity = ''
     flane('L')(1); flane('M')(1)
   }
   K.run({
     music: 'somber',
-    stateClasses: ['baisse'],
+    stateClasses: ['baisse', 'm2-vide'],
     reset: () => repos(),
     beats: [
       { label: 'le couperet', min: 1500, cues: [
@@ -690,7 +695,7 @@
         cues: [
           [100, K => { K.on('retL'); K.snd.beep(1400); K.snd.beep(1400, .1) }], [350, K => K.on('b1')],
           [1100, K => { K.on('flee'); K.snd.sweep() }], [1350, K => K.on('fleeT')], [1550, K => { K.on('b2'); K.snd.beep(1800) }],
-          [2200, K => { K.on('timer'); K.snd.heart(); K.on('m2-anneau'); if (!reduit()) K.anim(anneau, 2000, { courbe: 'lineaire' }) }]] },
+          [2200, K => { K.on('timer'); K.snd.heart(); K.on('m2-anneau'); if (!reduit()) { K.on('m2-anneau', 'm2-vide'); K.anim(anneau, 2000, { courbe: 'lineaire' }) } }]] },
       { label: 'un verre', say: '… Je te paie un verre après. Tu en auras besoin.', post: 900,
         cues: [
           // v2 : l'auréole du verre mouillé, une fois « verre » tapé

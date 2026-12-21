@@ -100,6 +100,16 @@ const translateY = el => { const m = (el.style.transform || '').match(/translate
 const translateX = el => { const m = (el.style.transform || '').match(/translateX\((-?[\d.]+)cqw\)/); return m ? +m[1] : 0 }
 const rotation = el => { const m = (el.style.transform || '').match(/rotate\((-?[\d.]+)deg\)/); return m ? +m[1] : 0 }
 const attr = (el, a) => +el.getAttribute(a)
+// attribut transform d'un élément svg (translate, rotate, scale) appliqué à un point, comme le navigateur le compose
+const appliquer = (el, [x, y]) => {
+  const ops = [...(el.getAttribute('transform') || '').matchAll(/(translate|rotate|scale)\(([^)]*)\)/g)].map(m => [m[1], m[2].trim().split(/[\s,]+/).map(Number)])
+  for (const [op, v] of ops.reverse()) {
+    if (op === 'translate') { x += v[0]; y += v[1] || 0 }
+    else if (op === 'scale') { x *= v[0]; y *= v.length > 1 ? v[1] : v[0] }
+    else { const a = v[0] * Math.PI / 180;[x, y] = [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] }
+  }
+  return [+x.toFixed(2), +y.toFixed(2)]
+}
 const translateSvg = el => { const m = (el.getAttribute('transform') || '').match(/translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)/); return m ? [+m[1], +m[2]] : null }
 // distance d'un point à la droite (a, b), dans les unités du svg
 const aLaDroite = ([x, y], [ax, ay], [bx, by]) => Math.abs((bx - ax) * (ay - y) - (ax - x) * (by - ay)) / Math.hypot(bx - ax, by - ay)
@@ -277,7 +287,7 @@ describe('M2, la place (T5) : la vitrine, le néon, la balle fantôme', () => {
     expect(att.at(-1)).toBe(1)
   })
   it('la balle fantôme parcourt une fois les deux lignes de visée, du poste aux cibles, après leur tracé ; jamais en atténué', async () => {
-    const lire = m => ['#m2-balle', '#m2-ballec'].map(s => { const g = m.$(s); return g ? [+g.getAttribute('opacity'), attr(g.querySelector('circle'), 'cx'), attr(g.querySelector('circle'), 'cy')] : null })
+    const lire = m => ['#m2-balle', '#m2-ballec'].map(s => { const g = m.$(s); return g ? [+g.getAttribute('opacity'), ...appliquer(g.querySelector('circle'), [attr(g.querySelector('circle'), 'cx'), attr(g.querySelector('circle'), 'cy')])] : null })
     const r = await suivre(PLAN + 4800, PLAN + 6466, lire, { pas: 20 })
     expect(r.every(([, v]) => v[0] && v[1]), 'balles').toBe(true)
     const vis = r.filter(([, v]) => v[0][0] > 0)
@@ -300,8 +310,8 @@ describe('M2, la paire (T6), enchaîner (T7), le verre (T8)', () => {
   const V1 = { gL: [205, 152], gM: [247, 152], lbL: [172, 156], lbM: [280, 156], plink: [217.5, 152, 234.5, 152] }
   const paire = m => ({
     gL: translateSvg(m.$('#m2-gL')), gM: translateSvg(m.$('#m2-gM')),
-    lbL: [attr(m.$('#lbL'), 'x'), attr(m.$('#lbL'), 'y')], lbM: [attr(m.$('#lbM'), 'x'), attr(m.$('#lbM'), 'y')],
-    plink: ['x1', 'y1', 'x2', 'y2'].map(a => attr(m.$('#plink'), a)),
+    lbL: appliquer(m.$('#lbL'), [attr(m.$('#lbL'), 'x'), attr(m.$('#lbL'), 'y')]), lbM: appliquer(m.$('#lbM'), [attr(m.$('#lbM'), 'x'), attr(m.$('#lbM'), 'y')]),
+    plink: [...appliquer(m.$('#plink'), [attr(m.$('#plink'), 'x1'), attr(m.$('#plink'), 'y1')]), ...appliquer(m.$('#plink'), [attr(m.$('#plink'), 'x2'), attr(m.$('#plink'), 'y2')])],
   })
   it('la paire, ses noms et son lien passent au calque du plan (svg superposé), dans l\'ordre de peinture de la v1', async () => {
     const lu = await lireGele(POLO + 500, m => [...m.$('#m2-sur').children].map(e => e.id || e.localName))
@@ -320,7 +330,7 @@ describe('M2, la paire (T6), enchaîner (T7), le verre (T8)', () => {
     for (const [, p] of r) {
       expect(Math.abs(p.gM[0] - p.gL[0] - 42), 'écart').toBeLessThan(8)
       expect(p.lbL).toEqual([+(p.gL[0] - 33).toFixed(2), +(p.gL[1] + 4).toFixed(2)])
-      expect(p.plink).toEqual([+(p.gL[0] + 12.5).toFixed(2), p.gL[1], +(p.gM[0] - 12.5).toFixed(2), p.gM[1]])
+      p.plink.forEach((v, i) => expect(v, 'lien').toBeCloseTo([p.gL[0] + 12.5, p.gL[1], p.gM[0] - 12.5, p.gM[1]][i], 1))
     }
     // Marc suit : il part après Luc
     const partL = r.find(([, p]) => p.gL[0] < 204.5)[0], partM = r.find(([, p]) => p.gM[0] < 246.5)[0]
@@ -355,6 +365,13 @@ describe('M2, la paire (T6), enchaîner (T7), le verre (T8)', () => {
     expect((await lireGele(t + 500, lire))[0]).toBeCloseTo(-0.25, 1)   // linéaire : un temps vrai
     expect((await lireGele(t + 2100, lire))[0]).toBe(-1)
     expect(await lireGele(t + 1000, lire, true)).toEqual([0, 1])
+    // vidé, il s'éteint (aucun reste au point de départ) ; en atténué, il reste plein, sans tirets (aucune encoche)
+    expect((await lireGele(t + 2400, lire))[1]).toBe(0)
+    expect(await lireGele(t + 2400, lire, true)).toEqual([0, 1])
+    expect(await lireGele(t + 1000, m => m.$('#m2-anneau').classList.contains('m2-vide'))).toBe(true)
+    expect(await lireGele(t + 1000, m => m.$('#m2-anneau').classList.contains('m2-vide'), true)).toBe(false)
+    expect(declaree('.m2 #m2-anneau.m2-vide', 'stroke-dasharray')).toBe('1 1.01')
+    expect(regles.filter(x => x.selecteurs.includes('.m2 #m2-anneau')).flatMap(x => x.declarations).filter(([p]) => p === 'stroke-dasharray')).toEqual([])
     expect(declaree('.m2 #m2-anneau', 'stroke')).toBe('#e04848')
     expect(scene.html).toMatch(/<path id="m2-anneau" pathLength="1"/)
   })
@@ -387,6 +404,18 @@ describe('noms, classes d\'état et maquette', () => {
     expect(m.$('#m2-neonB').getAttribute('opacity')).toBe('0')
     expect(m.$('#m2-aureole').getAttribute('opacity')).toBe('0')
     m.handle.cancel()
+  })
+  it('dans les svg superposés, ce qui bouge n\'anime que transform et opacité (et le tracé de l\'anneau), aucun attribut de géométrie (spec §3.3)', async () => {
+    const m = await monter()
+    await vi.advanceTimersByTimeAsync(PLAN)
+    const vus = new Set()
+    const obs = new MutationObserver(recs => { for (const r of recs) if (r.target.closest && r.target.closest('.m2-sur')) vus.add(r.attributeName) })
+    obs.observe(m.root, { subtree: true, attributes: true })
+    for (let t = PLAN; t < TITRE; t += 16) await vi.advanceTimersByTimeAsync(16)
+    await flush(); obs.disconnect()
+    expect(m.handle.kit.errors).toEqual([])
+    m.handle.cancel()
+    expect([...vus].filter(a => !['transform', 'opacity', 'class', 'style'].includes(a)).sort()).toEqual([])
   })
   it('la maquette n\'a plus de tiret cadratin (titre de l\'onglet, commentaires)', () => {
     const maquette = readFileSync(join(RACINE, 'docs/superpowers/maquettes/cinematiques/briefing-m2.html'), 'utf8')
