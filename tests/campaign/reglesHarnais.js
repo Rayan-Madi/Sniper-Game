@@ -24,7 +24,7 @@ export const NOMS_REGLES = [
   'enVueDuTireur', 'ligneDeVue', 'fuirVersLaSortie', 'avancerRegles', 'echeanceDeFenetre', 'direALaRadio',
   'killTarget', 'killCivilian', 'hitGuard', 'checkWin', 'lancerFin', 'startKillcam',
   'checkFledTargets', 'isInCameraFOV', 'fleeNearby', 'reactNearby', 'checkGuardAlert', 'pauseGame', 'resumeGame',
-  'couperLaFete',
+  'couperLaFete', 'signalerEvenementsDesPnj',
 ]
 
 // mission, lieux : la mission en cours et ses lieux (resoudreAncres) ; cibles, gardes, autres : ses PNJ ; camera : à
@@ -76,13 +76,15 @@ export function harnais({ mission, lieux, cibles = [], gardes = [], autres = [],
   }, source)
   if (s.fns.monterRegles) s.fns.monterRegles()
   else s.poser({ fuite: creerFuite(mission, lieux), fenetres: creerFenetres(mission.fenetres), radio: creerRadio(mission.radio), fin: creerFin(mission.fin) })
-  // Une image de la boucle (loop, main.js), dans son ordre : les PNJ, la fuite des cibles, le temps de la mission, la balle
-  // (aucune ici), les règles.
+  // Une image de la boucle (loop, main.js), dans son ordre : les PNJ, leurs événements pris juste après eux
+  // (signalerEvenementsDesPnj : 'fuite' coupe la fête, les autres des cibles sont signalés), la fuite des cibles, le temps
+  // de la mission, la balle (aucune ici), les règles.
   const image = (dt = 1 / 60) => {
     if (s.etat().gamePhase !== 'playing') return
     const { timeScale } = s.etat()
     const d = dt * timeScale
     for (const n of s.etat().npcs) n.update(d)
+    if (s.fns.signalerEvenementsDesPnj) s.fns.signalerEvenementsDesPnj()
     if (s.fns.checkFledTargets) s.fns.checkFledTargets(d)
     if (s.etat().gamePhase !== 'playing') return
     s.poser({ missionClock: s.etat().missionClock + d })

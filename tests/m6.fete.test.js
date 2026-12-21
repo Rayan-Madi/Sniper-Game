@@ -818,15 +818,27 @@ describe('M6 : l\'appel de 90 s, le commanditaire raccroche et s\'en va par la p
 // la cible en bar1, la réaction d'A8 planifiée au son du départ (le harnais des règles, comme fuiteDansLaFete) : dans les
 // 2 s, au moins un PNJ rend 'fuite' par prendreEvenements(), et la cible en est (elle fuit vers la porte au bout de sa
 // stupeur, par fuirVersLaSortie). Témoin : le src/npc.js de 3b.14, dont la fuite ne pousse rien (vu rouge).
-function fuitesDansLaFete(mission, placeCible, impact) {
+// La chaîne entière (relecture de 3b.15) : l'image du harnais prend ces événements comme la boucle
+// (signalerEvenementsDesPnj, juste après les PNJ), et la fête est coupée dans les 2 s (couperLaFete : feteCoupee vraie,
+// couperFete appelée, journal.feteCoupee). Les événements rendus sont relevés au passage (prendreEvenements enveloppé),
+// sans en prendre aucun à la place de la boucle. Témoin : main.js sans « if (e === 'fuite') couperLaFete() » (vu rouge).
+function fuitesDansLaFete(mission, placeCible, impact, source = MAIN_SRC) {
   return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
     const [cible] = targets
     const h = harnais({ mission, lieux: currentAnchors, cibles: targets, gardes: guards, autres: civilians,
-      camera: cameraM6(currentAnchors), objets: solidMeshes() })
+      camera: cameraM6(currentAnchors), objets: solidMeshes(), source })
     h.s.poser({ statShots: 1 })
     h.s.fns.coupEntendu({ silenced: false })
     const point = new THREE.Vector3(...impact)
     const fuites = []
+    for (const n of h.s.etat().npcs) {
+      const prendre = n.prendreEvenements.bind(n)
+      n.prendreEvenements = () => {
+        const evs = prendre()
+        for (const e of evs) if (e === 'fuite') fuites.push({ qui: n === cible ? 'cible' : placeDe.get(n).nom, t: h.s.etat().missionClock })
+        return evs
+      }
+    }
     let impacte = false
     for (let k = 1; k <= 2 * 60 && h.s.etat().gamePhase === 'playing'; k++) {
       if (!impacte && h.s.etat().missionClock + DT >= 0.06) {
@@ -835,19 +847,36 @@ function fuitesDansLaFete(mission, placeCible, impact) {
         h.s.fns.checkGuardAlert(point, { silenced: false })
       }
       h.image()
-      for (const n of h.s.etat().npcs) {
-        for (const e of n.prendreEvenements()) if (e === 'fuite') fuites.push({ qui: n === cible ? 'cible' : placeDe.get(n).nom, t: h.s.etat().missionClock })
-      }
+      // ce que la boucle n'a pas pris (un harnais sans signalerEvenementsDesPnj) est relevé ici
+      for (const n of h.s.etat().npcs) n.prendreEvenements()
     }
-    return fuites
+    return { fuites, coupures: h.journal.feteCoupee, coupee: h.s.etat().feteCoupee }
   }, { placeCibleDev: placeCible })
+}
+
+const casFeteCoupee = r => {
+  expect(r.fuites.length, 'au moins un PNJ entre en fuite').toBeGreaterThan(0)
+  expect(r.coupures, 'couperFete appelée dans les 2 s').toBeGreaterThanOrEqual(1)
+  expect(r.coupee, 'feteCoupee vraie').toBe(true)
 }
 
 describe('M6 : la panique se lit dans les événements des PNJ (tâche 3b.15)', () => {
   it('un tir manqué à 2 m de la cible en bar1 : des \'fuite\' dans les 2 s, la cible parmi eux, une fois chacun', () => {
-    const fuites = fuitesDansLaFete(M6, 'bar1', BAR1)
+    const { fuites } = fuitesDansLaFete(M6, 'bar1', BAR1)
     expect(fuites.length, 'au moins un PNJ entre en fuite').toBeGreaterThan(0)
     expect(fuites.filter(f => f.qui === 'cible').length, `la cible entre en fuite (${JSON.stringify(fuites)})`).toBe(1)
     expect(new Set(fuites.map(f => f.qui)).size, 'une fois chacun').toBe(fuites.length)
+  }, 60000)
+
+  it('la chaîne entière : la réaction d\'A8, le \'fuite\' pris par la boucle, la fête coupée dans les 2 s', () => {
+    casFeteCoupee(fuitesDansLaFete(M6, 'bar1', BAR1))
+  }, 60000)
+
+  it('témoin : main.js sans « if (e === \'fuite\') couperLaFete() » : la fête jamais coupée ; rouge', () => {
+    const avant = "if (e === 'fuite') couperLaFete()\n    else if (npc.isTarget)"
+    expect(MAIN_SRC.includes(avant), 'la ligne du témoin est dans main.js').toBe(true)
+    const r = fuitesDansLaFete(M6, 'bar1', BAR1, MAIN_SRC.replace(avant, 'if (npc.isTarget)'))
+    expect(r.fuites.length, 'les PNJ fuient toujours').toBeGreaterThan(0)
+    expect(rouge(() => casFeteCoupee(r))).toBe(true)
   }, 60000)
 })
