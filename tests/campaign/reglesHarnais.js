@@ -16,7 +16,8 @@ import { canFinish, canFail, canPause, creerFin } from '../../src/campaign/phase
 import { solidHit } from '../../src/shot/occlusion.js'
 import { bonusEnchainement } from '../../src/campaign/mentions.js'
 import { fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues } from '../../src/campaign/panique.js'
-import { FUITE, OCCLUSION, STRESS } from '../../src/shot/tuning.js'
+import { FUITE, OCCLUSION, STRESS, FETE } from '../../src/shot/tuning.js'
+import { raccrocherEtPartir } from '../../src/campaign/party.js'
 
 export const NOMS_REGLES = [
   'monterRegles', 'signaler', 'coupEntendu', 'surUneMort', 'garderLesCorps', 'planifierReactions', 'voitLaChute',
@@ -53,6 +54,8 @@ export function harnais({ mission, lieux, cibles = [], gardes = [], autres = [],
     reagir, creerFuite, fuiteParSorties, issueLaPlusProche, creerFenetres, creerRadio, creerFin, canFinish, creerAlarme,
     // la panique autour d'un coup (tâche 3b.10 : fleeNearby, reactNearby et killTarget passent par elle)
     fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues,
+    // l'appel de 90 s de M6 fini (tâche 3b.14 : echeanceDeFenetre)
+    raccrocherEtPartir, FETE,
     solidHit, missionSolids: () => objets,
     missionPhase: () => { const e = etat(); return { phase: e.gamePhase, killcam: e.killcamActive, failPending: e.failPending } },
     // le reste du jeu

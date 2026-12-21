@@ -119,3 +119,16 @@ export function optionsDInvite(invite, place, commun, i = 0) {
     female: invite.modele.includes('woman'),   // le personnage de secours, sans modèle chargé
   }
 }
+
+// L'appel de 90 s fini (tâche 3b.14 ; décision 8 de la spec du lot 3 : « l'écran s'éteint et il se lève ») : chaque cible
+// vivante qui téléphone encore (auTelephone du NPC, hors fuite : une cible en fuite a lâché son téléphone) raccroche
+// (l'écran éteint, le bras qui redescend ; assise, elle se lève devant son canapé), puis part en marchant vers la porte
+// (partirVers, à vitesseMS : FETE.departVitesse de src/shot/tuning.js). porte : l'ancre de la sortie, { x, z }
+// (lieux.sorties.porte). L'atteindre fait échouer la mission (src/campaign/escape.js), comme la fuite.
+export function raccrocherEtPartir(cibles, porte, vitesseMS) {
+  for (const c of cibles) {
+    if (!c.alive || c.state === 'flee' || !c.auTelephone) continue
+    c.raccrocher()
+    c.partirVers([porte.x, porte.z], vitesseMS)
+  }
+}

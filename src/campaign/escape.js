@@ -9,8 +9,9 @@
 // d'avant le lot 3 décide : une cible en fuite hors du cône de FUITE.coneDeg autour du regard, à plus de
 // FUITE.coneDistanceM de la caméra (main.js le mesure). Chaque sous-lot bascule ses missions une à une.
 //
-// Seule une cible EN FUITE (état 'flee') échoue en arrivant : une cible qui marche dans sa zone, ou que sa routine mène
-// près d'un abri, ne fait pas échouer la mission. La cible fuit vers l'issue la plus proche (fuirVersLaSortie, main.js),
+// Seule une cible EN FUITE (état 'flee'), ou qui PART à pied vers une issue (la routine 'depart' de NPC.partirVers : le
+// commanditaire de M6, son appel de 90 s fini, marche vers la porte ; tâche 3b.14 du lot 3), échoue en arrivant : une
+// cible qui marche dans sa zone, ou qu'une autre routine mène près d'un abri, ne fait pas échouer la mission. La cible fuit vers l'issue la plus proche (fuirVersLaSortie, main.js),
 // au bout de sa réaction (src/campaign/alarm.js).
 import { FUITE } from '../shot/tuning.js'
 
@@ -61,7 +62,8 @@ export function messageDeFuite(m, issue, cible = null) {
 // La fuite de la mission m, sur ses lieux. verifier(cibles, dt, { horsDuCone, enVue }), à chaque image : la première
 // cible qui fait échouer la mission, ou null.
 //   { cible, cause: 'cone' }                      sans sortie ni abri : en fuite et horsDuCone(cible)
-//   { cible, cause: 'sortie' | 'abri', issue, message }   une issue atteinte (message : messageDeFuite)
+//   { cible, cause: 'sortie' | 'abri', issue, message }   une issue atteinte, en fuite ou partie à pied (message :
+//                                                         messageDeFuite)
 //   { cible, cause: 'perteDeVue' }                 en fuite et hors de vue (enVue(cible) faux) plus de m.perteDeVueS s
 // Les cibles mortes ou à bord d'un véhicule ne fuient pas à pied : jamais comptées.
 export function creerFuite(m, lieux) {
@@ -73,7 +75,7 @@ export function creerFuite(m, lieux) {
     issues,
     verifier(cibles, dt, { horsDuCone, enVue }) {
       for (const c of cibles) {
-        if (!c.alive || c.onVehicle || c.state !== 'flee') continue
+        if (!c.alive || c.onVehicle || (c.state !== 'flee' && c.routineType !== 'depart')) continue
         if (!parSorties) {
           if (horsDuCone(c)) return { cible: c, cause: 'cone' }
           continue

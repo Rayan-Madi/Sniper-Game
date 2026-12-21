@@ -6,7 +6,7 @@ import { getStats, state as upgradeState, UPGRADES, saveProgress, loadProgress, 
 import { MAP_BUILDERS, buildMenuDecor, updateMapAmbient, makeJeep, isMapObject, solidMeshes, vitres, setSolidTint, clearMap, getObstacles } from './maps/index.js'
 import { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } from './campaign/missions/index.js'
 import { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } from './campaign/apparitions.js'
-import { invitesDeLaFete, optionsDInvite, roleDePlace } from './campaign/party.js'
+import { invitesDeLaFete, optionsDInvite, roleDePlace, raccrocherEtPartir } from './campaign/party.js'
 import { creerRoutine } from './campaign/routines.js'
 import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
 import { spawnTrail, retargetTrail, spawnImpact, spawnSpray, updateEffects, clearEffects, spawnBulletHole, clearBulletHoles } from './effects.js'
@@ -15,7 +15,7 @@ import { chargerModeles, TOUS_LES_MODELES, charactersReady, charactersProgress, 
 import { modelesDeLaMission, modelesDuPvp } from './campaign/modeles.js'
 import { initMultiplayerMenu, buildRoundScene, releaseRoundScene } from './pvp/index.js'
 import { aimAngles, stepStress, clampPitch, bornesDuZoom, zoomApresCran } from './aim.js'
-import { STRESS, APNEE, SILLAGE, BALLE, TELEMETRE, FUITE, OCCLUSION } from './shot/tuning.js'
+import { STRESS, APNEE, SILLAGE, BALLE, TELEMETRE, FUITE, OCCLUSION, FETE } from './shot/tuning.js'
 import { createRecoil } from './shot/recoil.js'
 import { createBolt } from './shot/bolt.js'
 import { impactSurSegment, solidHit } from './shot/occlusion.js'
@@ -1041,13 +1041,17 @@ function avancerRegles() {
 }
 
 // L'échéance d'une fenêtre de tir (window.js) : l'échec à son texte, une pénalité (le score et le fil), ou un événement
-// de la mission.
+// de la mission. L'événement raccroche (l'appel de 90 s de M6 fini ; tâche 3b.14) : signalé (« Il raccroche. Il s'en
+// va. » d'Anton), et la cible qui téléphone encore raccroche, se lève et part vers la porte (src/campaign/party.js).
 function echeanceDeFenetre({ echeance }) {
   if (echeance.echec) triggerGameOver(echeance.echec)
   else if (echeance.penalite) {
     score -= echeance.penalite
     addKillFeed(echeance.fil, true)
     updateHUD()
+  } else if (echeance.evenement === 'raccroche') {
+    signaler('raccroche')
+    raccrocherEtPartir(targets, currentAnchors.sorties.porte, FETE.departVitesse)
   } else if (echeance.evenement) signaler(echeance.evenement)
 }
 

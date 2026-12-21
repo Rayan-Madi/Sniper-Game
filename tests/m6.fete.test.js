@@ -40,6 +40,12 @@ import * as THREE from 'three'
 //   0,45 m), hanches contre hanches, et aucun pas de côté plus vif que PASSAGE.pasMaxMS ; témoins : le pas sans regarder
 //   les autres invités (danse3 et danse8 à 0,26 m depuis bar1, 0,06 m depuis bar4) et le pas sans plafond de vitesse.
 //
+// - l'appel de 90 s (tâche 3b.14) : la fenêtre appel ouverte au départ, son échéance raccroche ; assise en assis2, la
+//   cible téléphone jusqu'à 89,9 s, raccroche à 90 s (l'écran éteint, la ligne d'Anton), se lève devant son canapé et
+//   marche vers la porte à 1,3 m/s ; l'atteindre, l'échec avant 97 s ; abattue en chemin, la réussite. Témoin : la
+//   mission de 3b.13 (aucune fenêtre : à 120 s, elle téléphone encore). Le départ en marchant depuis les 14 places
+//   (casPassage, depart) : les invités s'écartent de sa marche ; témoin, le _course de 3b.13 (nul hors de la fuite).
+//
 // Faux modèles au squelette Mixamo complet (tests/shot/fakeMixamo.js), le maillage nommé comme le polo de chaque vrai
 // modèle (Ch01_Shirt pour gangster_man_02 : le polo des leurres et de la cible s'y pose), un clip de course, un clip de
 // danse de 21,4 s qui porte les hanches comme le vrai (1 m en 5 s, puis les y garde jusqu'à sa boucle ; troisième
@@ -85,7 +91,7 @@ const { withSeed } = await import('../src/gfx/memtest.js')
 const { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } = await import('../src/campaign/missions/index.js')
 const { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } = await import('../src/campaign/apparitions.js')
 const { invitesDeLaFete, optionsDInvite } = await import('../src/campaign/party.js')
-const { creerRoutine } = await import('../src/campaign/routines.js')
+const { creerRoutine, allerVers } = await import('../src/campaign/routines.js')
 const { fuirAutour, reactionsAuTirManque } = await import('../src/campaign/panique.js')
 const { fuiteParSorties } = await import('../src/campaign/escape.js')
 const { modelesDeLaMission } = await import('../src/campaign/modeles.js')
@@ -345,13 +351,17 @@ function cameraM6(lieux) {
 // ne fuient pas et ne sont pas à leur place 3 s après la fin, en clair), paires (pour chaque paire d'invités, nommée par
 // leurs places, leur plus petit écart au sol, hanches contre hanches : mesurerPaires), vitesse ({ v, nom } : le pas le
 // plus vif d'un invité qui ne fuit pas, m/s, et sa place) }
-function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuTirManque }, deps } = {}) {
+function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuTirManque }, deps, depart = false } = {}) {
   return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
     const [cible] = targets
     const h = harnais({ mission, lieux: currentAnchors, cibles: targets, gardes: guards, autres: civilians,
       camera: cameraM6(currentAnchors), objets: solidMeshes() })
-    h.s.poser({ statShots: 1 })
-    h.s.fns.coupEntendu({ silenced: false })
+    // depart (tâche 3b.14) : aucun coup ; l'échéance de l'appel tombe à 0 s (raccroche), la cible part en marchant
+    if (depart) h.s.fns.echeanceDeFenetre({ echeance: { evenement: 'raccroche' } })
+    else {
+      h.s.poser({ statShots: 1 })
+      h.s.fns.coupEntendu({ silenced: false })
+    }
     const son = cible.mesh.position.distanceTo(h.s.etat().camera.position) / 343
     const point = impact && new THREE.Vector3(...impact)
     const images = [], entrees = [], hesitations = []
@@ -366,7 +376,7 @@ function fuiteDansLaFete(mission, placeCible, impact, { panique = { reactionsAuT
     // Le pas le plus vif d'un invité qui ne fuit pas, son ancre d'une image à l'autre (m/s)
     const avant = new Map(invites.map(n => [n, { x: n.mesh.position.x, z: n.mesh.position.z }]))
     let vitesse = { v: 0 }
-    for (let k = 1; k <= 13 * 60 && h.s.etat().gamePhase === 'playing'; k++) {
+    for (let k = 1; k <= (depart ? 25 : 13) * 60 && h.s.etat().gamePhase === 'playing'; k++) {
       if (point && !impacte && h.s.etat().missionClock + DT >= 0.06) {
         impacte = true
         panique.reactionsAuTirManque(h.s.etat().npcs, point, mission)
@@ -566,20 +576,21 @@ const PAS_MAX_M = 1.5
 // danseurs dansent à chaque image, aucun ne s'éloigne de plus de PAS_MAX_M de sa place ni plus vite que
 // PASSAGE.pasMaxMS, et aucune paire d'invités ne se
 // rapproche sous min(son écart au calme, ECART_PAIRE_M), hanches contre hanches. → les défauts, place par place
-function casPassage(deps, { perdue = false } = {}) {
+function casPassage(deps, { perdue = false, depart = false } = {}) {
   const places = monte(M6, 1006, e => e.currentAnchors.places, { deps })
   const defauts = []
   for (const nom of NON_DANSEURS) {
-    const r = fuiteDansLaFete(M6, nom, perdue ? null : impactPres(places[nom]), { deps })
+    const r = fuiteDansLaFete(M6, nom, perdue || depart ? null : impactPres(places[nom]), { deps, depart })
     expect(r.echecs, `${nom} : la porte`).toEqual([MESSAGE_PORTE])
-    const course = r.images.slice(r.images.findIndex(i => i.etat === STATES.FLEE))
+    // Le départ en marchant (tâche 3b.14) : sa marche, de sa première image à la porte ; personne ne fuit (aucun coup)
+    const course = r.images.slice(r.images.findIndex(i => i.etat === (depart ? STATES.WALK : STATES.FLEE)))
     const pire = course.reduce((m, i) => i.proche.d < m.proche.d ? i : m)
     const sous = course.filter(i => i.proche.d < ECART_MIN_M).length
     if (sous) defauts.push(`${nom} : ${pire.proche.d.toFixed(2)} m de l'invité de ${pire.proche.nom} à ${pire.t.toFixed(2)} s, ${sous} images sous ${ECART_MIN_M} m`)
     for (const e of r.entrees) defauts.push(`${nom} : l'invité de ${e} dans un meuble ou un mur`)
     for (const v of r.hesitations) defauts.push(`${nom} : l'invité de ${v}`)
     for (const v of r.pasRevenus) defauts.push(`${nom} : l'invité de ${v}, 3 s après la fin`)
-    if (!perdue) continue
+    if (!perdue && !depart) continue
     if (r.fuyards) defauts.push(`${nom} : ${r.fuyards} invités en fuite`)
     if (r.images.some(i => i.danseurs !== 10)) defauts.push(`${nom} : les dix danseurs ne dansent pas à chaque image`)
     if (r.vitesse.v > PASSAGE.pasMaxMS + 1e-6) {
@@ -608,6 +619,13 @@ describe('M6 : la course du commanditaire vers la porte, à travers la foule qui
   it(`depuis les 14 places, la balle perdue (la foule ne fuit pas) : jamais à moins de ${ECART_MIN_M} m d'un invité, qui s'écarte d'un pas et revient`, () => {
     expect(casPassage(undefined, { perdue: true }), `écart au sol de la cible à l'invité le plus proche`).toEqual([])
   }, 120000)
+
+  // Le départ en marchant (tâche 3b.14) : l'appel fini, la cible raccroche et marche vers la porte à 1,3 m/s, à travers une
+  // foule qui ne fuit pas ; les invités sur sa ligne font un pas de côté (partirVers l'inscrit parmi les coureurs).
+  // Témoin : le _course de 3b.13, nul hors de la fuite (rejoué plus bas)
+  it(`depuis les 14 places, le départ en marchant au bout de l'appel : jamais à moins de ${ECART_MIN_M} m d'un invité, qui s'écarte d'un pas et revient`, () => {
+    expect(casPassage(undefined, { depart: true }), `écart au sol de la cible à l'invité le plus proche`).toEqual([])
+  }, 240000)
 })
 
 // ─── Témoins de src/npc.js rejoués ─────────────────────────────────
@@ -618,7 +636,7 @@ const DEPS_NPC = {
   THREE, scene, spawnCharacter: characters.spawnCharacter, animateRig: characters.animateRig, getObstacles, disposeObject,
   npcCastsShadow, zonesFromSkeleton: hz.zonesFromSkeleton, zonesFromProcedural: hz.zonesFromProcedural, boneKey: hz.boneKey,
   osDuTelephone: phonePose.osDuTelephone, poserTelephone: phonePose.poserTelephone, creerTelephone: phonePose.creerTelephone,
-  tenirTelephone: phonePose.tenirTelephone, allumerEcran: phonePose.allumerEcran, APPEL, PASSAGE,
+  tenirTelephone: phonePose.tenirTelephone, allumerEcran: phonePose.allumerEcran, APPEL, PASSAGE, allerVers,
 }
 function npcModifie(remplacement) {
   const { NPC: N, STATES: S } = moduleModifie('src/npc.js', remplacement, DEPS_NPC)
@@ -639,7 +657,14 @@ describe('témoins de src/npc.js rejoués (une copie modifiée, montée à la pl
     casFuiteAssise(r)
     expect(casPassage(deps)).toEqual([])
     expect(casPassage(deps, { perdue: true })).toEqual([])
-  }, 120000)
+    expect(casPassage(deps, { depart: true })).toEqual([])
+  }, 240000)
+
+  it('le _course de 3b.13, nul hors de la fuite : la cible qui part en marchant passe à travers des invités ; rouge', () => {
+    const defauts = casPassage(npcModifie(['const but = this.state === STATES.FLEE ? this.cibleFuite : depart ? this.routine.point : null',
+      'const but = this.state === STATES.FLEE ? this.cibleFuite : null']), { depart: true })
+    expect(defauts.filter(d => d.includes(' images sous ')).length, defauts.join('\n')).toBeGreaterThan(0)
+  }, 240000)
 
   it('sans le pas de côté (le code de la première relecture) : la balle perdue, la cible passe à travers des danseurs ; rouge', () => {
     // Vu rouge sur le src/npc.js de 5df82ef lui-même, les mêmes sept places : bar1 (0,05 m de danse1), bar2, bar4 (0,02 m
@@ -665,8 +690,8 @@ describe('témoins de src/npc.js rejoués (une copie modifiée, montée à la pl
   }, 120000)
 
   it('la course qui part de l\'assise pendant le lever, au lieu du point debout : la cible frôle un invité ; rouge', () => {
-    const defauts = casPassage(npcModifie(['return { x: p.x + (s ? s[0] * (1 - r.k) : 0), z: p.z + (s ? s[1] * (1 - r.k) : 0), ux',
-      'return { x: p.x, z: p.z, ux']))
+    const defauts = casPassage(npcModifie(['const x = p.x + (s ? s[0] * (1 - r.k) : 0), z = p.z + (s ? s[1] * (1 - r.k) : 0)',
+      'const x = p.x, z = p.z']))
     expect(defauts.filter(d => d.includes(' images sous ')).length, defauts.join('\n')).toBeGreaterThan(0)
   }, 120000)
 
@@ -693,5 +718,96 @@ describe('témoins de src/npc.js rejoués (une copie modifiée, montée à la pl
   it('le quart de tour d\'avant (toujours le même, sans regarder le nouveau cap) : des invités entrent dans un meuble ; rouge', () => {
     const defauts = casPassage(npcModifie([CAP_LIBRE, '        const [x, z] = caps[0]']))
     expect(defauts.filter(d => d.endsWith('dans un meuble ou un mur')).length, defauts.join('\n')).toBeGreaterThan(0)
+  }, 120000)
+})
+
+// ─── L'appel de 90 s (tâche 3b.14 ; décision 8 de la spec : « l'écran s'éteint et il se lève ») ─────────────────
+// La mission montée (graine 1006), la cible imposée à placeCible ; les règles de main.js en harnais, le départ signalé à
+// 0 s (startLevel : signaler('depart') ouvre la fenêtre appel), puis les images de la boucle : à l'échéance, la fenêtre
+// d'A8 (window.js) rend l'événement raccroche, qu'echeanceDeFenetre signale (la ligne d'Anton) et passe à
+// raccrocherEtPartir. tuerA : l'instant (horloge de la mission) où la cible est abattue (le dernier tir mortel, puis
+// killTarget), null sinon ; jusqua : la dernière seconde d'horloge menée. → { images (la cible après chaque image : t, x,
+// y, z, etat, auTelephone, ecran (le halo allumé), routine), echecs, t (l'horloge à l'échec), radio (les lignes d'Anton
+// dans le fil), killcam, place, porte }
+function appelDansLaFete(mission, placeCible, { tuerA = null, jusqua = 100, deps } = {}) {
+  return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
+    const [cible] = targets
+    const h = harnais({ mission, lieux: currentAnchors, cibles: targets, gardes: guards, autres: civilians,
+      camera: cameraM6(currentAnchors), objets: solidMeshes() })
+    h.s.fns.signaler('depart')
+    const images = []
+    let t = null, tue = false
+    for (let k = 1; k <= jusqua * 60 && h.s.etat().gamePhase === 'playing'; k++) {
+      if (tuerA !== null && !tue && h.s.etat().missionClock >= tuerA) {
+        tue = true
+        h.s.poser({ dernierTirMortel: { cible, cibleId: 0, derniere: true, fin: 'immediate' } })
+        h.s.fns.killTarget(cible)
+      }
+      h.image()
+      if (h.s.etat().gamePhase !== 'playing') { t = h.s.etat().missionClock; break }
+      const p = cible.mesh.position
+      images.push({ t: h.s.etat().missionClock, x: p.x, y: p.y, z: p.z, etat: cible.state, auTelephone: cible.auTelephone,
+        ecran: !!cible.telephone?.userData.halo.visible, routine: cible.routineType, alive: cible.alive })
+    }
+    return { images, echecs: h.journal.echecs, t, killcam: h.s.etat().killcamActive,
+      radio: [...h.killFeed.querySelectorAll('.kill-entry.radio')].map(e => e.lastChild.textContent),
+      place: placeDe.get(cible), porte: currentAnchors.sorties.porte }
+  }, { placeCibleDev: placeCible, deps })
+}
+const fmtA = i => `${i.t.toFixed(3)} s : (${i.x.toFixed(2)} ; ${i.y.toFixed(2)} ; ${i.z.toFixed(2)}), ${i.etat}, téléphone ${i.auTelephone}, écran ${i.ecran}`
+
+// Assise en assis2 : à 89,9 s, elle téléphone (à l'oreille, l'écran allumé, à sa place, assise) ; à la première image de
+// 90 s, l'événement raccroche : l'écran éteint, « Il raccroche. Il s'en va. » dans le fil ; au bout du fondu (0,25 s),
+// debout sur le parquet devant son canapé (son pas debout [0 ; 1,2] fait, moins la marche) ; puis elle marche (état walk,
+// routine depart) vers la porte à 1,3 m/s ; l'atteindre : l'échec « Le commanditaire a quitté la fête. », avant 97 s
+// (calcul : 4,1 s de marche, lever compris, depuis un canapé).
+function casAppel(r) {
+  expect(r.place.nom).toBe('assis2')
+  const avant = r.images.filter(i => i.t <= 89.9 + 1e-9)
+  expect(avant.filter(i => !i.auTelephone || !i.ecran || Math.hypot(i.x - r.place.x, i.z - r.place.z) > 0.05).slice(0, 3).map(fmtA),
+    'à sa place, au téléphone, l\'écran allumé, jusqu\'à 89,9 s').toEqual([])
+  // la première image où elle a raccroché : celle de 90 s (l'horloge, somme d'images de 1/60 s, peut y rester d'un
+  // cheveu sous 90 : l'échéance tombe alors à l'image suivante)
+  const k = r.images.findIndex(i => !i.auTelephone)
+  expect(k, 'elle raccroche').toBeGreaterThan(0)
+  const a90 = r.images[k]
+  expect(a90.t, `elle raccroche à 90 s (${fmtA(a90)})`).toBeGreaterThanOrEqual(90 - 1e-6)
+  expect(a90.t).toBeLessThanOrEqual(90 + DT + 1e-6)
+  expect([a90.auTelephone, a90.ecran, a90.routine], `à 90 s, raccroché, l'écran éteint, le départ (${fmtA(a90)})`).toEqual([false, false, 'depart'])
+  expect(r.radio, 'Anton au raccroché').toEqual(['Il raccroche. Il s\'en va.'])
+  // au bout du fondu : debout devant son canapé ; la marche, vers la porte depuis la position d'avant chaque image
+  const marche = new THREE.Vector3()
+  for (let j = k; j <= k + 15; j++) {
+    const a = r.images[j - 1]
+    marche.add(new THREE.Vector3(r.porte.x - a.x, 0, r.porte.z - a.z).normalize().multiplyScalar(1.3 * DT))
+  }
+  const leve = r.images[k + 15]
+  const pas = [leve.x - r.images[k - 1].x - marche.x, leve.z - r.images[k - 1].z - marche.z]
+  expect(leve.y, 'debout sur le parquet').toBeCloseTo(0, 6)
+  expect(Math.hypot(pas[0], pas[1] - 1.2), `levée devant son canapé : (${pas.map(v => v.toFixed(3)).join(' ; ')})`).toBeLessThanOrEqual(0.03)
+  const b = r.images[k + 30], c = r.images[k + 90]
+  expect([b.etat, b.routine]).toEqual([STATES.WALK, 'depart'])
+  const versLaPorte = i => Math.hypot(r.porte.x - i.x, r.porte.z - i.z)
+  expect((versLaPorte(b) - versLaPorte(c)) / (c.t - b.t), 'vers la porte à 1,3 m/s').toBeCloseTo(1.3, 1)
+  expect(r.echecs).toEqual([MESSAGE_PORTE])
+  expect(r.t, `l'échec à ${r.t?.toFixed(3)} s`).toBeLessThan(97)
+}
+
+describe('M6 : l\'appel de 90 s, le commanditaire raccroche et s\'en va par la porte (tâche 3b.14)', () => {
+  it('assise en assis2 : au téléphone jusqu\'à 89,9 s ; à 90 s, l\'écran éteint, levée, vers la porte à 1,3 m/s ; l\'échec à la porte avant 97 s', () => {
+    casAppel(appelDansLaFete(M6, 'assis2'))
+  }, 120000)
+
+  it('abattue en marchant vers la porte, à 92 s : la réussite (le ralenti), aucun échec', () => {
+    const r = appelDansLaFete(M6, 'assis2', { tuerA: 92, jusqua: 100 })
+    const k = r.images.findIndex(i => !i.alive)
+    expect(r.images[k - 1].routine, 'abattue pendant son départ').toBe('depart')
+    expect([r.killcam, r.echecs]).toEqual([true, []])
+  }, 120000)
+
+  it('témoin : sans fenêtre (la mission de 3b.13) : à 120 s, elle téléphone encore ; rouge', () => {
+    const r = appelDansLaFete({ ...M6, fenetres: [], radio: [] }, 'assis2', { jusqua: 120 })
+    expect([r.images.at(-1).auTelephone, r.images.at(-1).ecran, r.echecs], 'à 120 s, toujours au téléphone').toEqual([true, true, []])
+    expect(rouge(() => casAppel(r))).toBe(true)
   }, 120000)
 })

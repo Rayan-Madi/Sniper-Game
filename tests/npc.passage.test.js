@@ -104,12 +104,13 @@ const PAS_MAX_MS = 1.5
 // → pour chaque invité : { min (l'écart des corps le plus petit), loin (l'écart le plus grand à sa place), retour (son
 // écart à sa place à la fin), etats (ceux qu'il a eus), tourne (images où son cap a changé), dedans (images dans un
 // obstacle), vitesse (la plus grande de son ancre d'une image à l'autre, m/s), place }
-function mener(c, invites, { vers = 14, vitesse, calmeS = 1.5, apresS = 3, avantLaCourse, parImage } = {}) {
+function mener(c, invites, { vers = 14, vitesse, calmeS = 1.5, apresS = 3, avantLaCourse, parImage, partir = false } = {}) {
   for (let k = 0; k < calmeS * 60; k++) for (const n of [c, ...invites]) n.update(DT)
   if (avantLaCourse) avantLaCourse()
   const r = invites.map(g => ({ g, place: { ...ancre(g), cap: g.mesh.rotation.y }, min: Infinity, loin: 0, etats: new Set(),
     tourne: 0, dedans: 0, vitesse: 0, avant: ancre(g) }))
-  c.fuirVers([vers, 0], vitesse)
+  if (partir) c.partirVers([vers, 0], vitesse)   // le départ en marchant (tâche 3b.14)
+  else c.fuirVers([vers, 0], vitesse)
   const images = Math.round((vers / (vitesse ?? ALLURE.fuite) + apresS) * 60)
   for (let k = 1; k <= images; k++) {
     if (!c.disposed) c.update(DT)
@@ -132,11 +133,11 @@ function mener(c, invites, { vers = 14, vitesse, calmeS = 1.5, apresS = 3, avant
 // ─── Les cas, joués sur le NPC du jeu et sur ses copies ──────────────────────
 // Un invité immobile presque sur la ligne du coureur (à 0,1 m) : le coureur ne passe jamais à moins de 0,5 m de lui ; il
 // reste dans ses états calmes, sans se tourner, à moins d'un mètre de sa place, et y revient exactement.
-function casSurLaLigne({ NPC, STATES }, { vitesse, lat = 0.1 } = {}) {
+function casSurLaLigne({ NPC, STATES }, { vitesse, lat = 0.1, partir = false } = {}) {
   nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0)
-    const [i] = mener(c, [invite(NPC, 6, lat)], { vitesse })
+    const [i] = mener(c, [invite(NPC, 6, lat)], { vitesse, partir })
     expect(i.min, `le coureur au plus près de l'invité : ${i.min.toFixed(3)} m`).toBeGreaterThanOrEqual(ECART_MIN_M)
     expect([...i.etats].filter(e => ![STATES.IDLE, STATES.SCRATCH, STATES.TALK].includes(e)), 'ses états calmes').toEqual([])
     expect(i.tourne, 'il ne se tourne pas').toBe(0)
@@ -395,6 +396,12 @@ function casVoisinSerre({ NPC }, { ou = 'pas' } = {}) {
 }
 
 describe('les PNJ calmes font un pas de côté devant qui court vers un point, puis reviennent à leur place', () => {
+  // Le départ en marchant (tâche 3b.14 : le commanditaire de M6, son appel fini, marche vers la porte, partirVers) : il
+  // entre parmi les coureurs, et sa ligne de marche est une course tant qu'il marche. Témoin : le _course de 3b.13, nul
+  // hors de la fuite (rejoué plus bas)
+  it('la cible qui part en marchant à 1,3 m/s (partirVers) : l\'invité sur sa ligne s\'écarte, jamais à moins de 0,5 m', () => {
+    casSurLaLigne(reel, { vitesse: 1.3, partir: true })
+  })
   it('un invité immobile sur la ligne : jamais à moins de 0,5 m du coureur, sans se tourner ni changer d\'état, puis revenu', () => {
     casSurLaLigne(reel)
   })
@@ -544,12 +551,18 @@ const copie = nom => npcModifie(TEMOINS[nom])
 describe('témoins rejoués : des copies de src/npc.js', () => {
   it('la copie neutre passe tous les cas', () => {
     const n = npcModifie(NEUTRE)
-    casSurLaLigne(n); casCorpsDansLeCouloir(n); casAncreDansLeCouloir(n); casAccroupi(n); casMur(n); casCoteGarde(n)
+    casSurLaLigne(n); casSurLaLigne(n, { vitesse: 1.3, partir: true }); casCorpsDansLeCouloir(n); casAncreDansLeCouloir(n); casAccroupi(n); casMur(n); casCoteGarde(n)
     casBoucle(n, { avantM: 0.8 }); casBoucle(n, { avantM: 2.4 })
     casExclus(n); casAutreScene(n); casSansTirage(n); casVoisin(n, { voisinZ: 1.1 }); casVoisin(n, { voisinZ: 0.85 })
     casVoisin(n, { approche: true }); casVoisinSerre(n, { ou: 'pas' }); casVoisinSerre(n, { ou: 'derriere' })
     for (const f of Object.values(FINS)) casFinDeCourse(n, f)
     casFinDeCourse(n, null, { arrivee: true })
+  })
+
+  it('le _course de 3b.13, nul hors de la fuite : la cible qui part en marchant frôle l\'invité ; rouge', () => {
+    const n = npcModifie(["const but = this.state === STATES.FLEE ? this.cibleFuite : depart ? this.routine.point : null",
+      'const but = this.state === STATES.FLEE ? this.cibleFuite : null'])
+    expect(rouge(() => casSurLaLigne(n, { vitesse: 1.3, partir: true }), /au plus près/)).toBe(true)
   })
 
   it('aucun pas de côté (la première relecture) : chaque cas du couloir rouge', () => {

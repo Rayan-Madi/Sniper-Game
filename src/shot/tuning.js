@@ -232,3 +232,8 @@ export const SUIVEUR = {
   rattrapage: 1.5,      // sans dépasser ce multiple du pas du meneur (ni le sien propre, s'il est plus grand)
   ecartMinM: 0.9,       // jamais plus près de son meneur (m) : il s'écarte quand le meneur vient sur lui (tâche 3b.10)
 }
+
+// ─── La fête de M6 (src/campaign/party.js ; plan du sous-lot 3b, tâche 3b.14) ──
+export const FETE = {
+  departVitesse: 1.3,   // marche du commanditaire vers la porte, son appel de 90 s fini (m/s) : de 4,1 s (canapés) à 21,1 s (bar)
+}

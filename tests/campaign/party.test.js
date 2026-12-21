@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as PARTY from '../../src/campaign/party.js'
 import { moduleModifie } from './moduleModifie.js'
+import { FETE as FETE_REGLAGES } from '../../src/shot/tuning.js'
 
 // La fête à rôles fixes de M6 (plan du sous-lot 3b, tâche 3b.12 ; spec du lot 3, §2 « 3b » : « exactement un téléphone
 // à l'oreille parmi 24 invités, 10 danseurs fixes, place de la cible qui change selon la graine ») : src/campaign/
@@ -195,6 +196,41 @@ describe('src/campaign/party.js : la fête à rôles fixes', () => {
     const a = PARTY.invitesDeLaFete(PLACES, { random: hasard(7), fete: FETE, cible: CIBLE })
     const b = PARTY.invitesDeLaFete(PLACES, { random: hasard(7), fete: FETE, cible: CIBLE })
     expect(a).toEqual(b)
+  })
+})
+
+
+// L'appel de 90 s fini (tâche 3b.14 ; décision 8 de la spec : « l'écran s'éteint et il se lève ») : raccrocherEtPartir(
+// cibles, porte, vitesseMS), chaque cible vivante qui téléphone encore (auTelephone, hors fuite) raccroche (raccrocher :
+// écran éteint, debout devant son assise), puis part vers la porte (partirVers([x, z], vitesseMS)) ; une cible morte, ou
+// déjà en fuite (le téléphone lâché), ne fait rien. Faux PNJ espions. Témoin : la cible morte qui part aussi, rejoué
+// plus bas (vu rouge).
+function espion(o) {
+  const appels = []
+  return { alive: true, state: 'phone', auTelephone: true, appels,
+    raccrocher() { appels.push(['raccrocher']) }, partirVers(p, v) { appels.push(['partirVers', p, v]) }, ...o }
+}
+function casRaccrocherEtPartir({ raccrocherEtPartir }) {
+  const vivante = espion(), morte = espion({ alive: false }), enFuite = espion({ state: 'flee' })
+  const porte = { x: -15.6, z: -20.5 }
+  raccrocherEtPartir([vivante, morte, enFuite], porte, 1.3)
+  expect(vivante.appels, 'la vivante raccroche, puis part vers la porte').toEqual([['raccrocher'], ['partirVers', [-15.6, -20.5], 1.3]])
+  expect(morte.appels, 'la morte ne fait rien').toEqual([])
+  expect(enFuite.appels, 'celle qui fuit déjà ne fait rien').toEqual([])
+}
+
+describe('src/campaign/party.js : raccrocherEtPartir, l\'appel fini (tâche 3b.14)', () => {
+  it('seule la cible vivante au téléphone raccroche puis part vers la porte, à 1,3 m/s (FETE.departVitesse)', () => {
+    expect(FETE_REGLAGES).toEqual({ departVitesse: 1.3 })
+    casRaccrocherEtPartir(PARTY)
+  })
+  it('témoin : la cible morte qui part aussi : rouge ; la copie neutre passe', () => {
+    const garde = "if (!c.alive || c.state === 'flee' || !c.auTelephone) continue"
+    let rougi = false
+    try { casRaccrocherEtPartir(moduleModifie('src/campaign/party.js', [garde, "if (c.state === 'flee' || !c.auTelephone) continue"])) }
+    catch (e) { if (e?.name !== 'AssertionError') throw e; rougi = true }
+    expect(rougi).toBe(true)
+    casRaccrocherEtPartir(moduleModifie('src/campaign/party.js', [garde, garde]))
   })
 })
 

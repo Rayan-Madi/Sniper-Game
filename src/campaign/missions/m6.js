@@ -1,7 +1,7 @@
 // M6, la fête (spec du lot 3, §3 ; plan du lot 3a, tâche A2 ; plan du sous-lot 3b, tâche 3b.11) : la villa Moreau, de
 // nuit, vue de l'atelier sous verrière d'en face, à 38 m. Le sous-lot 3b la refait d'après son briefing : le poste et la
 // villa (3b.11), les rôles fixes de la foule (3b.12), la fuite vers la porte d'entrée (3b.13), la fenêtre liée à l'appel
-// (3b.14). Champs et ancres : voir index.js ; la carte est src/maps/m6-fete.js.
+// (3b.14 : au bout de 90 s, il raccroche et part vers la porte). Champs et ancres : voir index.js ; la carte est src/maps/m6-fete.js.
 export default {
   numero: 6,
   nom: 'Niveau 6 : La Fête',
@@ -76,7 +76,11 @@ export default {
   fuiteMessages: { porte: 'Le commanditaire a quitté la fête.' },
   reaction: { stupeurS: 0.5, rayonChuteM: 15 },
   perteDeVueS: null,
-  fenetres: [],
-  radio: [],
+  // L'appel de 90 s (décision 8 de la spec du lot 3 : « l'écran s'éteint et il se lève » ; tâche 3b.14) : ouvert au départ
+  // de la mission, son échéance est l'événement raccroche. Le commanditaire raccroche alors, se lève s'il est assis et
+  // marche vers la porte (raccrocherEtPartir, src/campaign/party.js, à FETE.departVitesse) ; l'atteindre fait échouer la
+  // mission, comme la fuite. Aucun minuteur à l'écran ; Anton le dit au raccroché (décision 14, question 3 du plan)
+  fenetres: [{ nom: 'appel', depart: 'depart', dureeS: 90, echeance: { evenement: 'raccroche' } }],
+  radio: [{ evenement: 'raccroche', texte: 'Il raccroche. Il s\'en va.', fois: 1 }],
   fin: { calmeS: 0 },
 }

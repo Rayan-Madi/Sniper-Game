@@ -128,6 +128,30 @@ export function creerAppel({ random, reglages = APPEL, zone, point: [px], vitess
   }
 }
 
+// Le départ vers un point (tâche 3b.14 : le commanditaire de M6, son appel de 90 s fini, marche vers la porte) : droit
+// vers point ([x, z]) à vitesseMS, le cap vers lui à chaque image, sans contourner (la carte garantit le chemin libre :
+// cheminsLibres) ; arrivé, il s'y arrête (état 'arret', au point exactement), sans jamais le dépasser. Ni téléphone ni
+// événement, aucun tirage. point0 null : le PNJ part d'où il est (NPC.partirVers ; s'il se lève d'un canapé, du point où
+// son lever le porte). phase : 'marche', puis 'arret'. point : où il va (la course que les autres laissent passer,
+// NPC._course).
+export function allerVers({ point: [px, pz], vitesseMS }) {
+  let phase = 'marche', cap = null
+  const sortie = (x, z, etat, vitesse) => ({ x, z, cap, etat, clip: etat === 'marche' ? 'Walk' : 'Idle', vitesse, telephone: false, evenement: null })
+  return {
+    type: 'depart', point: [px, pz], point0: null, cap0: (x, z) => Math.atan2(px - x, pz - z),
+    get phase() { return phase },
+    pas(dt, pos) {
+      const dx = px - pos.x, dz = pz - pos.z, d = Math.hypot(dx, dz)
+      if (cap === null) cap = d > 1e-9 ? Math.atan2(dx, dz) : 0
+      if (phase === 'arret' || d < 1e-9) { phase = 'arret'; return sortie(px, pz, 'arret', 0) }
+      cap = Math.atan2(dx, dz)
+      const pas = Math.min(d, vitesseMS * dt)
+      if (pas === d) { phase = 'arret'; return sortie(px, pz, 'arret', 0) }
+      return sortie(pos.x + dx / d * pas, pos.z + dz / d * pas, 'marche', dt > 0 ? pas / dt : vitesseMS)
+    },
+  }
+}
+
 // La fabrique : la routine d'une cible ou d'une entrée de garde, d'après sa définition dans la mission
 // (casting.cibles[i].routine, casting.gardes.entrees[i].routine ; en-tête de src/campaign/missions/index.js) et les
 // lieux de la mission. meneur : le PNJ que suit un suiveur (une cible déjà posée) ; vitesseMS : l'allure de son rôle ;

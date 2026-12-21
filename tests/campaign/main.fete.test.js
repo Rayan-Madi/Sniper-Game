@@ -116,3 +116,32 @@ describe('témoins rejoués', () => {
     expect(defauts(src)).toContain('__mission() ne dit pas la fête montée (fete: feteMontee)')
   })
 })
+
+// L'appel de 90 s (tâche 3b.14) : l'échéance raccroche de la fenêtre appel (echeanceDeFenetre, menée par la boucle :
+// avancerRegles) est signalée à la mission (signaler('raccroche') : la ligne d'Anton) et passée à raccrocherEtPartir(
+// targets, currentAnchors.sorties.porte, FETE.departVitesse) (src/campaign/party.js) : le commanditaire raccroche et part
+// vers la porte. Ce que cela fait est vérifié en l'exécutant (tests/m6.fete.test.js). Témoin : le main.js de 3b.13
+// (5ee0206), vu rouge.
+function defautsDeLAppel(source) {
+  const a = analyse(source)
+  const out = []
+  if (a.imports.get('raccrocherEtPartir')?.from !== './campaign/party.js') out.push('raccrocherEtPartir n\'est pas importé de ./campaign/party.js')
+  if (a.imports.get('FETE')?.from !== './shot/tuning.js') out.push('FETE n\'est pas importé de ./shot/tuning.js')
+  const fn = a.fns.get('echeanceDeFenetre')
+  if (!fn) return [...out, 'main.js : aucune fonction echeanceDeFenetre']
+  const texte = a.source.slice(fn.start, fn.end)
+  const branche = /if \(echeance\.evenement === 'raccroche'\) \{([\s\S]*?)\n {2}\}/.exec(texte)?.[1] ?? ''
+  if (!branche) out.push('echeanceDeFenetre n\'a pas de branche pour l\'échéance raccroche')
+  if (!/\bsignaler\('raccroche'\)/.test(branche)) out.push('l\'échéance raccroche n\'est pas signalée à la mission')
+  if (!/\braccrocherEtPartir\(targets, currentAnchors\.sorties\.porte, FETE\.departVitesse\)/.test(branche)) {
+    out.push('l\'échéance raccroche ne passe pas à raccrocherEtPartir(targets, currentAnchors.sorties.porte, FETE.departVitesse)')
+  }
+  if (!/\bechec\b[\s\S]*\bpenalite\b[\s\S]*\bevenement\b/.test(texte)) out.push('echeanceDeFenetre perd une sorte d\'échéance')
+  return out
+}
+
+describe('main.js : l\'appel de 90 s de M6 (tâche 3b.14)', () => {
+  it('l\'échéance raccroche signalée à la mission et passée à raccrocherEtPartir, vers la porte, à FETE.departVitesse', () => {
+    expect(defautsDeLAppel(MAIN_SRC)).toEqual([])
+  })
+})

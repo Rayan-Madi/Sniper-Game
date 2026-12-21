@@ -587,6 +587,66 @@ const SCENARIOS = {
     } finally { await c.close() }
   },
 
+  // M6, l'appel de 90 s (tâche 3b.14 du lot 3 ; décisions 8 et 14 de la spec) : la cible imposée en assis2
+  // (?placeCible=assis2, sur le canapé du fond), aucun tir. Elle téléphone jusqu'au bout de l'appel ; à 90 s d'horloge
+  // (__aim().horloge), elle raccroche (plus aucun téléphone à l'oreille), « Il raccroche. Il s'en va. » dans le fil, puis
+  // se lève et marche vers la porte (sa routine 'depart', à 1,3 m/s : de 1,0 à 1,6 m/s mesurés) ; l'atteindre : l'échec
+  // « Le commanditaire a quitté la fête. », avant 97 s d'horloge (calcul : 94,1 s). Dure une centaine de secondes de jeu.
+  // Captures (CAPTURES=1) : la lunette (×3, le zoom de départ) sur elle au téléphone (89 s), levée et en marche (91,5 et 93 s), puis l'échec.
+  async 'm6-appel'() {
+    const c = await play(6, 'placeCible=assis2')
+    try {
+      const fete = (await mission(c)).fete
+      check(fete?.placeCible === 'assis2' && fete.assise === true, 'la route ?placeCible= pose la cible assise en assis2', fete)
+      const ASSIS2 = [-9.5, -24.05], PORTE = [-15.6, -20.5]
+      const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - ASSIS2[0], p[2] - ASSIS2[1]) < 0.3)
+      check(k >= 0, 'la cible à sa place, sur le canapé', (await mission(c)).pnj)
+      check((await mission(c)).telephones === 1, 'un téléphone à l\'oreille au départ', (await mission(c)).telephones)
+      const horloge = async () => (await js(c, '__aim()')).horloge
+      const ou = async () => (await mission(c)).pnj[k]
+      // La lunette ouverte (clic droit tenu), sur la tête de la cible
+      await mouse(c, 'mousedown', 2)
+      await js(c, `__aimAt('cible', 0, 0, 'tete')`)
+      // Sous Chrome sans interface, le temps du jeu retarde sur le temps réel (pas plafonné) : 25 minutes réelles au plus
+      await until(c, `__aim().horloge >= 89`, 1500000)
+      const a89 = await mission(c)
+      check(a89.phase === 'playing' && a89.telephones === 1, 'à 89 s, elle téléphone encore', { phase: a89.phase, telephones: a89.telephones })
+      await js(c, `__aimAt('cible', 0, 0, 'tete')`)
+      await frames(c, 3)
+      await capture(c, 'm6-appel-89s')
+      await until(c, `__aim().horloge >= 90.6 || __mission().phase !== 'playing'`, 60000)
+      const a90 = await mission(c)
+      const fil = await js(c, `[...document.querySelectorAll('.kill-entry')].map(e => e.textContent)`)
+      check(a90.telephones === 0, 'à 90,6 s, plus aucun téléphone à l\'oreille', a90.telephones)
+      check(fil.some(t => t.includes('Il raccroche. Il s\'en va.')), '« Il raccroche. Il s\'en va. » dans le fil', fil)
+      const r = a90.routines.find(x => x.role === 'cible')
+      check(r?.routine === 'depart' && r.etat === 'marche', 'elle part vers la porte (routine depart, en marche)', a90.routines)
+      const vues = []
+      for (const [t, nom] of [[91.5, '91s'], [93, '93s']]) {
+        await until(c, `__aim().horloge >= ${t} || __mission().phase !== 'playing'`, 60000)
+        if ((await mission(c)).phase !== 'playing') break
+        vues.push({ t: await horloge(), p: await ou() })
+        await js(c, `__aimAt('cible', 0, 0, 'torse')`)
+        await frames(c, 3)
+        await capture(c, `m6-appel-${nom}`)
+      }
+      check(vues.length === 2, 'en jeu à 93 s, en marche vers la porte', vues)
+      check(vues[0].p[1] < 0.05, 'debout sur le parquet', vues[0].p)
+      const vers = p => Math.hypot(p[0] - PORTE[0], p[2] - PORTE[1])
+      const v = (vers(vues[0].p) - vers(vues[1].p)) / (vues[1].t - vues[0].t)
+      console.log(`    mesure : vers la porte à ${v.toFixed(2)} m/s, à ${vers(vues[1].p).toFixed(2)} m d'elle à ${vues[1].t.toFixed(2)} s`)
+      check(v >= 1.0 && v <= 1.6, 'elle marche vers la porte à 1,3 m/s', +v.toFixed(2))
+      await until(c, `__mission().phase !== 'playing'`, 60000)
+      const fin = { phase: (await mission(c)).phase, horloge: await horloge(),
+        raison: await js(c, `document.getElementById('game-over-reason').textContent`) }
+      console.log(`    mesure : ${fin.raison} à ${fin.horloge.toFixed(3)} s d'horloge`)
+      check(fin.phase === 'dead' && fin.raison === 'Le commanditaire a quitté la fête.', 'l\'échec à la porte', fin)
+      check(fin.horloge < 97, 'avant 97 s d\'horloge', +fin.horloge.toFixed(3))
+      await sleep(600)
+      await capture(c, 'm6-appel-echec')
+    } finally { await c.close() }
+  },
+
   // Port : le cadenas libère les victimes et compte comme une touche (le rang FANTÔME reste possible).
   async cadenas() {
     const c = await play(3)

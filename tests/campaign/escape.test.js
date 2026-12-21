@@ -33,7 +33,24 @@ function casQuiMarche({ creerFuite }) {
   expect(f.verifier([pnj(-10, -22, { state: 'walk' })], 1 / 60, { horsDuCone: jamais, enVue: toujours })).toBe(null)
 }
 
+// La cible qui part en marchant vers une issue (tâche 3b.14 : le commanditaire de M6, son appel fini, routine 'depart' de
+// NPC.partirVers) : l'atteindre fait échouer la mission, comme la fuite ; une cible qui marche sans partir, non (casQuiMarche).
+// Témoin : le module d'A8, qui ne compte que les cibles en fuite (rejoué plus bas).
+function casPartante({ creerFuite }) {
+  const f = creerFuite(mission({ sorties: ['porte'], fuiteMessages: { porte: 'Le commanditaire a quitté la fête.' } }), LIEUX)
+  const c = pnj(12.2, -30.1, { state: 'walk', routineType: 'depart' })
+  expect(f.verifier([c], 1 / 60, { horsDuCone: jamais, enVue: toujours }), 'partie à pied, à la porte')
+    .toEqual({ cible: c, cause: 'sortie', issue: { nom: 'porte', sorte: 'sortie', x: 12, z: -30 }, message: 'Le commanditaire a quitté la fête.' })
+  expect(f.verifier([pnj(12.2, -30.1, { state: 'walk', routineType: 'appel' })], 1 / 60, { horsDuCone: jamais, enVue: toujours }),
+    'une cible menée par une autre routine, non').toBe(null)
+}
+
 describe('fuiteParSorties : une mission à sorties ou abris', () => {
+  it('une cible qui part en marchant (routine depart) et atteint l\'issue : échec, comme la fuite (tâche 3b.14)', () => {
+    casPartante({ creerFuite })
+    casQuiMarche({ creerFuite })
+  })
+
   // Les sous-lots y basculent leurs missions une à une : M2 depuis la tâche 3b.10 (la ruelle), M6 depuis la tâche 3b.13
   // (la porte)
   it('M2 a la ruelle, M6 la porte ; les autres missions n\'en ont pas encore : le cône décide', () => {
@@ -135,7 +152,11 @@ describe('témoins rejoués', () => {
     expect(() => casSortieSansCone(copie([CONE, "if (horsDuCone(c)) return { cible: c, cause: 'cone' }\n        if (!parSorties) continue"]))).toThrow()
   })
   it('une cible qui marche comptée comme en fuite : elle échoue à la ruelle', () => {
-    expect(() => casQuiMarche(copie(["if (!c.alive || c.onVehicle || c.state !== 'flee') continue", "if (!c.alive || c.onVehicle) continue"]))).toThrow()
+    expect(() => casQuiMarche(copie(["if (!c.alive || c.onVehicle || (c.state !== 'flee' && c.routineType !== 'depart')) continue", "if (!c.alive || c.onVehicle) continue"]))).toThrow()
+  })
+  it('le module d\'A8, qui ne compte que les cibles en fuite : la cible qui part à pied passe la porte ; rouge', () => {
+    expect(() => casPartante(copie(["if (!c.alive || c.onVehicle || (c.state !== 'flee' && c.routineType !== 'depart')) continue",
+      "if (!c.alive || c.onVehicle || c.state !== 'flee') continue"]))).toThrow()
   })
   it('témoin des témoins : la copie neutre passe les deux cas', () => {
     const neutre = copie([CONE, CONE])

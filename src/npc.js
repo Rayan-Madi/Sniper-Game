@@ -7,6 +7,7 @@ import { npcCastsShadow } from './gfx/quality.js'
 import { zonesFromSkeleton, zonesFromProcedural, boneKey } from './shot/hitzones.js'
 import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran } from './gfx/phonePose.js'
 import { APPEL, PASSAGE } from './shot/tuning.js'
+import { allerVers } from './campaign/routines.js'
 
 // Ombre des personnages (préréglage graphique, spec du lot 1 §4.3) : 'tous', 'cibles-gardes' ou 'aucun'. main.js le pose
 // (applyQuality) avant de monter une mission ; il vaut pour les PNJ créés ensuite, applyShadows le reporte sur ceux
@@ -427,6 +428,9 @@ export class NPC {
     // place, son cap, son clip et son téléphone ; ni changement d'état au hasard, ni marche libre (_move). La seule
     // accroche des routines dans le PNJ.
     if (this.routine && ![STATES.FLEE, STATES.REACT, STATES.ALERT].includes(this.state)) {
+      // Un PNJ qui se lève (raccroché sur son canapé) avance d'abord de son lever, puis la routine part de sa position :
+      // le départ commence au lever (tâche 3b.14 ; avant, l'accroche rendait la main sans lever : relecture de 3b.6)
+      if (this._rising) this._rise(dt)
       const r = this.routine.pas(dt, this.mesh.position)
       if (r === null) this.suspendreRoutine()   // finie d'elle-même : le comportement d'avant reprend à cette image
       else {
@@ -738,6 +742,23 @@ export class NPC {
     COUREURS.add(this)
   }
 
+  // Part en marchant vers le point [x, z] (tâche 3b.14 : le commanditaire de M6, son appel de 90 s fini, vers la porte ;
+  // raccrocherEtPartir de src/campaign/party.js) : la routine allerVers (src/campaign/routines.js), droit vers le point à
+  // vitesseMS, puis l'arrêt ; le verrou d'état levé (lockState : le commanditaire au téléphone). Encore au téléphone, la
+  // routine le fait raccrocher (l'accroche) ; assis, il se lève d'abord devant son assise. Il entre parmi les coureurs
+  // (COUREURS) : les invités calmes font un pas de côté (_laisserPasser), les fuyards s'écartent (_cederLePassage) ; il
+  // en sort à l'arrivée (_course rend null). L'atteindre fait échouer la mission (src/campaign/escape.js).
+  partirVers([x, z], vitesseMS) {
+    if (this.onVehicle) return
+    this.lockState = null
+    this.routine = allerVers({ point: [x, z], vitesseMS })
+    this.routineType = 'depart'
+    COUREURS.add(this)
+  }
+
+  // Au téléphone (décroché, ou né le téléphone à l'oreille), tant qu'il n'a pas raccroché : raccrocherEtPartir le lit.
+  get auTelephone() { return this._auTelephone }
+
   // Ce que fait toute fuite : l'état, la routine suspendue (tâche 3b.6), le téléphone lâché, et le personnage assis qui
   // se lève : il quitte la pose assise (clip de course, update) et le canapé (_rise) (spec du lot 2, §3.7 ; avant, il
   // glissait assis, 20 cm au-dessus du parquet).
@@ -760,10 +781,16 @@ export class NPC {
   // cap) } ; null dès qu'elle est finie (abattu, repassé par une fuite loin d'un tir, flee, ou hors de la scène : une
   // scène vidée sans libérer ses PNJ).
   _course() {
-    const but = this.state === STATES.FLEE ? this.cibleFuite : null
+    const depart = this.state !== STATES.FLEE && this.routine?.type === 'depart' && this.routine.phase === 'marche'
+    const but = this.state === STATES.FLEE ? this.cibleFuite : depart ? this.routine.point : null
     if (!this.alive || !but || !this.mesh.parent) return null
     const p = this.mesh.position, r = this._rising, s = r && this.standUp
-    return { x: p.x + (s ? s[0] * (1 - r.k) : 0), z: p.z + (s ? s[1] * (1 - r.k) : 0), ux: this.fleeDir.x, uz: this.fleeDir.z }
+    const x = p.x + (s ? s[0] * (1 - r.k) : 0), z = p.z + (s ? s[1] * (1 - r.k) : 0)
+    if (!depart) return { x, z, ux: this.fleeDir.x, uz: this.fleeDir.z }
+    // Le départ en marchant (tâche 3b.14) : son cap, du point où il se tient (debout) vers le point où il va
+    const d = Math.hypot(but[0] - x, but[1] - z)
+    if (d < 1e-9) return null
+    return { x, z, ux: (but[0] - x) / d, uz: (but[1] - z) / d }
   }
 
   // Le corps du PNJ au sol, [x, z] dans le monde : ses hanches (l'os Hips du modèle), sinon son ancre (mesh.position).

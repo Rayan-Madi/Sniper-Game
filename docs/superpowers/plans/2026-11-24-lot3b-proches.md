@@ -225,8 +225,8 @@ new NPC({ …, routine, telephone: true | 'poche', assise, cap, immobile, access
 //   parquet) : un PNJ ou une place est assis pour assise != null, jamais pour une assise vraie (seconde relecture de 3b.12)
 npc.routine ; npc.vitesseRoutine ; npc.suspendreRoutine() ; npc.prendreEvenements()   // ['decroche', 'fuite', …]
 npc.decrocher() ; npc.raccrocher()        // 3c écrit telephoner(dureeS) avec ces deux-là, sur un PNJ créé telephone: 'poche'
-//   un PNJ assis mené par une routine ne se lève, après raccrocher, qu'à partir de 3b.14 (_rise avancé dans l'accroche ;
-//   en 3b.6, l'accroche rend la main avant _rise : relecture de 3b.6)
+//   un PNJ assis mené par une routine se lève après raccrocher depuis 3b.14 (_rise avancé dans l'accroche, avant pas :
+//   le piège de 3c, telephoner sur un PNJ assis, est levé)
 npc.fuirVers([x, z], vitesseMS) ; npc.vitesseFuite   // fuirVers d'A8, étendu en 3b.10
 //   fuirVers passe par _commencerFuite (la part commune avec flee() : état, routine suspendue, téléphone lâché, lever
 //   devant l'assise ; 'fuite' poussé là dès 3b.15), remet lockState à null, puis pose cibleFuite et vitesseFuite ; _move
@@ -260,7 +260,14 @@ npc.fuirVers([x, z], vitesseMS) ; npc.vitesseFuite   // fuirVers d'A8, étendu e
 //   scène, libéré, et à son arrivée au point (un abri de 3c : il s'y arrête, toujours en fuite ; les PNJ calmes reviennent
 //   alors). Pour 3c : ses gardes et ses civils calmes sans routine s'écartent désormais d'une cible qui fuit vers un abri
 //   (ceux menés par une routine non) ; __mission().corps (DEV) donne les hanches de chaque PNJ dans l'ordre de pnj
-npc.partirVers([x, z], vitesseMS)                    // (3b.14) marche droit vers un point, lockState levé
+npc.partirVers([x, z], vitesseMS)                    // (3b.14) marche droit vers un point, lockState levé : routine
+                                                     //   allerVers (routineType 'depart'), inscrit parmi COUREURS (les
+                                                     //   PNJ calmes s'écartent de sa marche) ; encore au téléphone,
+                                                     //   l'accroche raccroche ; assis, il se lève d'abord (_rise avancé
+                                                     //   dans l'accroche, avant pas). npc.auTelephone : décroché
+// src/campaign/escape.js (3b.14) : une cible partie à pied (routineType 'depart') qui atteint une issue fait échouer la
+//   mission, comme une cible en fuite ; une cible qui marche dans sa zone, ou menée par une autre routine, non
+// src/campaign/party.js (3b.14) : raccrocherEtPartir(cibles, porte { x, z }, vitesseMS) ; FETE.departVitesse (1,3 m/s)
 npc.react(pos, { dureeS = 3, puis = null })          // puis(npc) : appelée une fois à la fin de la réaction, au lieu du
                                                      //   retour au calme ; une réaction à suite remplace la réaction en
                                                      //   cours, une réaction sans suite ne remplace pas une réaction à
@@ -1549,7 +1556,7 @@ export function raccrocherEtPartir(cibles, porte, vitesseMS)   // l'appel fini :
 export const FETE = { departVitesse: 1.3 }   // marche du commanditaire vers la porte, son appel fini (m/s)
 ```
 
-- [ ] **Test d'abord** :
+- [x] **Test d'abord** :
   - `tests/campaign/routines.test.js` : `allerVers({ point: [4, 0], vitesseMS: 1.3 })` depuis (0 ; 0) : en 2 s, x = 2,6 ± 0,02, cap π/2, `marche` ; arrivé, `arret` au point. **Témoin** : une marche qui dépasse le point (x > 4 à 4 s, vu rouge).
   - `tests/campaign/party.test.js` : `raccrocherEtPartir` sur deux cibles (l'une au téléphone, l'autre morte) : seule la vivante appelle `raccrocher()` puis `partirVers(porte, 1.3)` (faux PNJ espions). **Témoin** : la cible morte qui part aussi (vu rouge).
   - `tests/m6.fete.test.js`, la fenêtre de 90 s liée à l'appel (décision 8), menée par la fenêtre d'A8 et `raccrocherEtPartir` comme dans la boucle : à 89,9 s, la cible téléphone ; à 90 s, l'événement `raccroche` : écran éteint, elle se lève devant son assise (si elle était assise) et marche vers la porte à 1,3 m/s ; atteinte de la porte : échec « Le commanditaire a quitté la fête. » ; abattue avant la porte : réussite. **Témoin** : sans fenêtre (la mission de 3b.13 : à 120 s, elle téléphone encore, vu rouge).
@@ -1557,12 +1564,20 @@ export const FETE = { departVitesse: 1.3 }   // marche du commanditaire vers la 
   - `tests/npc.routines.test.js` (relecture de 3b.6) : le raccroché venu de l'accroche elle-même. Un PNJ assis au téléphone (`telephone: true`, `assise`, `standUp`, `groundY`), mené par une routine dont `pas` rend `telephone: false` (`partirVers` sans `raccrocher()` d'abord) : l'accroche raccroche, puis il est debout sur le sol (y = `groundY`), devant son assise (`standUp`), `assis` faux, au bout du fondu. **Témoin** : l'accroche de 3b.6, qui rend la main avant `_rise` (il reste à la hauteur de l'assise, vu rouge). Aussi le piège de 3c (`telephoner` sur un PNJ assis).
   - `tests/campaign/main.fete.test.js` (lecture du source) : la boucle passe l'échéance `raccroche` à `signaler` et à `raccrocherEtPartir(targets, lieux.sorties.porte, FETE.departVitesse)`. **Témoin** : le `main.js` de 3b.13 (vu rouge).
   - Selon A8 : la sorte `evenement` de `window.js` (une échéance qui émet son événement ; témoin : l'échéance ignorée, vu rouge) ; l'atteinte d'une sortie par une cible qui marche (témoin : seules les cibles en fuite comptées, vu rouge).
-- [ ] Lancer : rouges.
-- [ ] **Implémentation** : `m6.js` : `fenetres: [{ nom: 'appel', depart: 'debut', dureeS: 90, echeance: { evenement: 'raccroche' } }]` ; `radio: [{ evenement: 'raccroche', texte: "Il raccroche. Il s'en va.", fois: 1 }]` (question 3). Sur `raccroche` : `raccrocherEtPartir(targets, lieux.sorties.porte, FETE.departVitesse)`. `partirVers` : `this.lockState = null ; this.routine = allerVers({ point, vitesseMS }) ; this.routineType = 'depart'`. **Le passage** (seconde relecture de 3b.13) : `partirVers` inscrit aussi le PNJ parmi `COUREURS` (`src/npc.js`), et `_course()` rend sa ligne de marche tant qu'il marche vers la porte (aujourd'hui, null hors de `FLEE`) ; il en sort à l'arrivée. Les invités calmes font alors leur pas de côté (`_laisserPasser`), les fuyards s'écartent (`_cederLePassage`) ; les réglages de `PASSAGE` sont déjà tenus à 1,3 m/s. Test : `tests/npc.passage.test.js`, la cible qui part en marchant à 1,3 m/s, l'invité sur sa ligne à 0,5 m au moins, vu rouge sur le `_course` de 3b.13 ; le départ en marchant ajouté à `casPassage` de `tests/m6.fete.test.js`. Dans l'accroche de routine de `NPC.update`, un PNJ qui se lève (`_rising`) avance d'abord par `_rise(dt)`, puis `pas` part de sa position : le départ commence au lever. L'atteinte de la porte compte pour toute cible vivante qui y entre, qu'elle fuie ou qu'elle parte. Calcul fait pour ce plan : départ en marchant de 4,1 s (canapés) à 21,1 s (bar), lever compris à 0,25 s près.
-- [ ] Lancer : verts.
-- [ ] **Vérification réelle** : scénario neuf `m6-appel` (route `?placeCible=assis2` ; attendre `__aim().horloge >= 90` : `__mission().telephones === 0`, la cible marche vers la porte, « Il raccroche. Il s'en va. » dans le fil, échec à la porte avant 97 s d'horloge ; dure environ 100 s) ; vu rouge sur la mission de 3b.13. `BASE_URL=http://localhost:5173/ bash …/verrou.sh chrome "reprise 3b.14 verif" -- node scripts/verif-mission.mjs m6-appel m6-porte tete` : verts deux fois de suite.
-- [ ] Suite complète et build par le verrou : verts.
-- [ ] **Commit** : `feat(campagne): l'appel de 90 s, le commanditaire raccroche et s'en va par la porte`
+- [x] Lancer : rouges.
+- [x] **Implémentation** : `m6.js` : `fenetres: [{ nom: 'appel', depart: 'debut', dureeS: 90, echeance: { evenement: 'raccroche' } }]` ; `radio: [{ evenement: 'raccroche', texte: "Il raccroche. Il s'en va.", fois: 1 }]` (question 3). Sur `raccroche` : `raccrocherEtPartir(targets, lieux.sorties.porte, FETE.departVitesse)`. `partirVers` : `this.lockState = null ; this.routine = allerVers({ point, vitesseMS }) ; this.routineType = 'depart'`. **Le passage** (seconde relecture de 3b.13) : `partirVers` inscrit aussi le PNJ parmi `COUREURS` (`src/npc.js`), et `_course()` rend sa ligne de marche tant qu'il marche vers la porte (aujourd'hui, null hors de `FLEE`) ; il en sort à l'arrivée. Les invités calmes font alors leur pas de côté (`_laisserPasser`), les fuyards s'écartent (`_cederLePassage`) ; les réglages de `PASSAGE` sont déjà tenus à 1,3 m/s. Test : `tests/npc.passage.test.js`, la cible qui part en marchant à 1,3 m/s, l'invité sur sa ligne à 0,5 m au moins, vu rouge sur le `_course` de 3b.13 ; le départ en marchant ajouté à `casPassage` de `tests/m6.fete.test.js`. Dans l'accroche de routine de `NPC.update`, un PNJ qui se lève (`_rising`) avance d'abord par `_rise(dt)`, puis `pas` part de sa position : le départ commence au lever. L'atteinte de la porte compte pour toute cible vivante qui y entre, qu'elle fuie ou qu'elle parte. Calcul fait pour ce plan : départ en marchant de 4,1 s (canapés) à 21,1 s (bar), lever compris à 0,25 s près.
+- [x] Lancer : verts.
+- [x] **Vérification réelle** : scénario neuf `m6-appel` (route `?placeCible=assis2` ; attendre `__aim().horloge >= 90` : `__mission().telephones === 0`, la cible marche vers la porte, « Il raccroche. Il s'en va. » dans le fil, échec à la porte avant 97 s d'horloge ; dure environ 100 s) ; vu rouge sur la mission de 3b.13. `BASE_URL=http://localhost:5173/ bash …/verrou.sh chrome "reprise 3b.14 verif" -- node scripts/verif-mission.mjs m6-appel m6-porte tete` : verts deux fois de suite.
+- [x] Suite complète et build par le verrou : verts.
+- [x] **Commit** : `feat(campagne): l'appel de 90 s, le commanditaire raccroche et s'en va par la porte`
+
+**Fait le 21 décembre 2026.** Écarts au texte de la tâche, le but gardé :
+- **Le témoin de `partirVers` qui laisse `lockState`** : sur le commanditaire après `raccrocher()`, il ne se voit pas (`raccrocher` remet déjà `lockState` à null), et l'accroche de routine fait marcher le PNJ quel que soit son verrou (« il ne bouge pas » ne tient pas). Le cas du plan est gardé (lever puis marche, `lockState` nul) ; le témoin est rejoué sur un PNJ verrouillé sur la danse qui reçoit `partirVers` (rouge sur « le verrou levé »). Le lever, lui, est rouge sur l'accroche de 3b.6 dans les deux cas (« debout, sur le sol : expected 0.2 to be +0 »).
+- **« Qui téléphone encore »** se lit par un accesseur neuf, `npc.auTelephone` (le décroché de 3b.6), hors fuite : une cible en fuite a lâché son téléphone et ne repart pas.
+- **L'atteinte de la porte** compte une cible en fuite ou partie à pied (`routineType === 'depart'`), et non « toute cible vivante » : la règle d'A8 « une cible qui marche dans sa zone ne fait pas échouer » reste (son cas et son témoin gardés, `tests/campaign/escape.test.js`).
+- **L'échéance `raccroche`** passe par `echeanceDeFenetre` (menée par `avancerRegles`, dans la boucle), qui la signale par `signaler('raccroche')` écrit en clair : la garde de `tests/campaign/main.radio.test.js` (chaque événement d'`EVENEMENTS` signalé par `main.js`) le demande. `raccroche` entre dans `EVENEMENTS`.
+- **Le temps mesuré** depuis `assis2` : l'échec à 94,65 s d'horloge (4,65 s de marche, lever compris), pour 4,1 s au calcul du plan ; sous les 97 s du critère.
+- **Reste, à dire à Rayan (3b.16)** : une fois raccroché, la fiche dit encore « TÉLÉPHONE À L'OREILLE » ; le commanditaire marche alors comme un invité, et seule la ligne d'Anton le désigne (planche `shots/3b/3b.14/planche-appel-avant-apres.png`).
 
 ### Tâche 3b.15 : M6, la fête qu'on entend [S]
 

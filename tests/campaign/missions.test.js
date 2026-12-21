@@ -868,9 +868,13 @@ describe('valeurs du sous-lot 3b', () => {
     expect([m.zero, m.marqueurs]).toEqual([38, false])
     expect(cartes[5].fond?.getHex(), 'le ciel de la carte de M6').toBe(0x0a0a14)
     expect(cartes[5].info.acoustics, 'le tireur est dans l\'atelier vitré').toBe('interieur')
-    // la porte, sortie de la mission (tâche 3b.13), son message, la stupeur de 0,5 s ; ni fenêtre ni radio (3b.14) : fin
-    // immédiate
-    expect([m.sorties, m.abris, m.fenetres, m.radio, m.perteDeVueS, m.fin]).toEqual([['porte'], [], [], [], null, { calmeS: 0 }])
+    // la porte, sortie de la mission (tâche 3b.13), son message, la stupeur de 0,5 s ; fin immédiate. L'appel de 90 s
+    // (tâche 3b.14, décisions 8 et 14) : une fenêtre ouverte au départ, dont l'échéance est l'événement raccroche, et la
+    // ligne d'Anton au raccroché ; aucun minuteur à l'écran
+    expect(EVENEMENTS).toContain('raccroche')
+    expect([m.sorties, m.abris, m.perteDeVueS, m.fin]).toEqual([['porte'], [], null, { calmeS: 0 }])
+    expect(m.fenetres).toEqual([{ nom: 'appel', depart: 'depart', dureeS: 90, echeance: { evenement: 'raccroche' } }])
+    expect(m.radio).toEqual([{ evenement: 'raccroche', texte: 'Il raccroche. Il s\'en va.', fois: 1 }])
     expect(m.reaction).toEqual({ stupeurS: 0.5, rayonChuteM: 15 })
     expect(m.fuiteMessages).toEqual({ porte: 'Le commanditaire a quitté la fête.' })
     expect(m.apresTirManque, 'aucune seconde chance : la cible fuit par la porte').toBeUndefined()

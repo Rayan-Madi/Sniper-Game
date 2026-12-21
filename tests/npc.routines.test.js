@@ -608,3 +608,107 @@ describe('react(pos, { dureeS, puis }) : la réaction à suite', () => {
     expect(npc.state).toBe(STATES.IDLE)
   })
 })
+
+// ─── Le départ vers la porte (tâche 3b.14) ──────────────────────────
+// npc.partirVers([x, z], vitesseMS) : la routine allerVers (src/campaign/routines.js, type 'depart', routineType
+// 'depart'), le verrou d'état levé (lockState null) : il marche droit vers le point et s'y arrête. Le commanditaire de M6
+// assis au téléphone : son appel fini, il raccroche (raccrocherEtPartir de src/campaign/party.js), se lève devant son
+// assise au fil du fondu (CLIP_FADE, 0,25 s : l'accroche de routine fait d'abord avancer le lever, _rise, puis la routine
+// part de sa position : le départ commence au lever), puis marche. Le raccroché peut aussi venir de l'accroche elle-même
+// (relecture de 3b.6 : la routine rend telephone: false, l'accroche raccroche) : il se lève de même, debout sur le sol,
+// devant son assise, assis faux. Témoins : un partirVers qui laisse lockState ; l'accroche de 3b.6, qui rend la main avant
+// le lever (il reste à la hauteur de l'assise) ; rejoués plus bas sur des copies de src/npc.js.
+const { npcModifie } = await import('./npcCopie.js')
+const FONDU = 0.25
+
+// Les pas de la marche vers point, depuis la position d'avant chaque image, pendant n images (la marche s'ajoute au lever)
+function mesurerLaMarche(npc, point, v, n) {
+  const marche = new THREE.Vector3()
+  for (let k = 0; k < n; k++) {
+    const p = npc.mesh.position
+    marche.add(new THREE.Vector3(point[0] - p.x, 0, point[1] - p.z).normalize().multiplyScalar(v * DT))
+    npc.update(DT)
+  }
+  return marche
+}
+
+function casPartirApresRaccrocher({ NPC: N, STATES: S }) {
+  const r = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  let npc
+  try {
+    npc = new N({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: BOUNDS, hideMarker: true, allure: { cibles: 0.4, gardes: 0.4 },
+      telephone: true, assise: 0.2, standUp: [0, 1.2], lockState: S.PHONE, cap: 0, groundY: 0 })
+  } finally { r.mockRestore() }
+  run(npc, 1)
+  const depart = npc.mesh.position.clone()
+  npc.raccrocher()
+  npc.partirVers([100, 0], 1.3)
+  expect([npc.lockState, npc.routineType], 'le verrou levé, la routine de départ').toEqual([null, 'depart'])
+  const marche = mesurerLaMarche(npc, [100, 0], 1.3, Math.round(FONDU / DT) + 1)
+  const leve = npc.mesh.position.clone().sub(depart).sub(marche)
+  expect(npc.mesh.position.y, 'debout, sur le sol').toBe(0)
+  expect(Math.hypot(leve.x, leve.z - 1.2), `levé devant son assise : (${leve.x.toFixed(3)} ; ${leve.z.toFixed(3)})`).toBeLessThanOrEqual(0.02)
+  const p0 = npc.mesh.position.clone()
+  run(npc, 1)
+  expect(npc.state, 'il marche').toBe(S.WALK)
+  expect(Math.abs(npc.mesh.position.distanceTo(p0) - 1.3), 'à 1,3 m/s').toBeLessThanOrEqual(0.02)
+  expect(npc.lockState).toBe(null)
+}
+
+// Le raccroché venu de l'accroche : partirVers sans raccrocher() d'abord ; la routine rend telephone: false
+function casRaccrocheParLAccroche({ NPC: N, STATES: S }) {
+  const r = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+  let npc
+  try {
+    npc = new N({ isTarget: true, color: 0xcc4422, x: 0, z: 0, bounds: BOUNDS, hideMarker: true, allure: { cibles: 0.4, gardes: 0.4 },
+      telephone: true, assise: 0.2, standUp: [0, 1.2], lockState: S.PHONE, cap: 0, groundY: 0 })
+  } finally { r.mockRestore() }
+  run(npc, 1)
+  const depart = npc.mesh.position.clone()
+  npc.partirVers([100, 0], 1.3)
+  const marche = mesurerLaMarche(npc, [100, 0], 1.3, Math.round(FONDU / DT) + 2)
+  const leve = npc.mesh.position.clone().sub(depart).sub(marche)
+  expect([npc.auTelephone, npc.lockState], 'l\'accroche a raccroché').toEqual([false, null])
+  expect(npc.mesh.position.y, 'debout, sur le sol (groundY)').toBe(0)
+  expect(Math.hypot(leve.x, leve.z - 1.2), `levé devant son assise : (${leve.x.toFixed(3)} ; ${leve.z.toFixed(3)})`).toBeLessThanOrEqual(0.02)
+  expect(npc.assis).toBe(false)
+}
+
+describe('partirVers([x, z], vitesseMS) : le départ en marchant, le lever d\'abord (tâche 3b.14)', () => {
+  it('le commanditaire assis à lockState \'phone\', après raccrocher() : levé devant son assise au bout du fondu, puis il marche à 1,3 m/s ; lockState nul', () => {
+    casPartirApresRaccrocher({ NPC, STATES })
+  })
+  it('le raccroché venu de l\'accroche (la routine rend telephone: false) : debout sur le sol, devant son assise, assis faux', () => {
+    casRaccrocheParLAccroche({ NPC, STATES })
+  })
+  it('auTelephone : vrai au téléphone, faux une fois raccroché', () => {
+    const npc = pnj({ telephone: true, lockState: STATES.PHONE })
+    expect(npc.auTelephone).toBe(true)
+    npc.raccrocher()
+    expect(npc.auTelephone).toBe(false)
+  })
+})
+
+describe('témoins du départ rejoués (copies de src/npc.js, tests/npcCopie.js)', () => {
+  const LEVER = '      if (this._rising) this._rise(dt)\n      const r = this.routine.pas(dt, this.mesh.position)'
+  const VERROU = "    this.lockState = null\n    this.routine = allerVers({ point: [x, z], vitesseMS })"
+  it('la copie neutre passe les deux cas', () => {
+    const neutre = npcModifie([LEVER, LEVER])
+    casPartirApresRaccrocher(neutre); casRaccrocheParLAccroche(neutre)
+  })
+  it('un partirVers qui laisse lockState : rouge', () => {
+    const copie = npcModifie([VERROU, '    this.routine = allerVers({ point: [x, z], vitesseMS })'])
+    const pose = { telephone: false, lockState: STATES.DANCE }
+    expect(rouge(() => {
+      const r = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      let npc
+      try { npc = new copie.NPC({ isCivilian: true, color: 0x888888, x: 0, z: 0, bounds: BOUNDS, allure: { cibles: 0.4, gardes: 0.4 }, ...pose }) } finally { r.mockRestore() }
+      npc.partirVers([10, 0], 1.3)
+      expect(npc.lockState, 'le verrou levé').toBe(null)
+    })).toBe(true)
+  })
+  it('l\'accroche de 3b.6, qui rend la main avant le lever : il reste à la hauteur de l\'assise ; rouge', () => {
+    const copie = npcModifie([LEVER, '      const r = this.routine.pas(dt, this.mesh.position)'])
+    expect(rouge(() => casRaccrocheParLAccroche(copie))).toBe(true)
+  })
+})

@@ -12,13 +12,14 @@ import { npcCastsShadow } from '../src/gfx/quality.js'
 import { zonesFromSkeleton, zonesFromProcedural, boneKey } from '../src/shot/hitzones.js'
 import { osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran } from '../src/gfx/phonePose.js'
 import { APPEL, PASSAGE } from '../src/shot/tuning.js'
+import { allerVers } from '../src/campaign/routines.js'
 import { moduleModifie } from './campaign/moduleModifie.js'
 
 export function npcModifie(remplacement, surcharges = {}) {
   const { NPC, STATES } = moduleModifie('src/npc.js', remplacement, {
     THREE, scene, spawnCharacter, animateRig, getObstacles, disposeObject, npcCastsShadow,
     zonesFromSkeleton, zonesFromProcedural, boneKey,
-    osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran, APPEL, PASSAGE, ...surcharges,
+    osDuTelephone, poserTelephone, creerTelephone, tenirTelephone, allumerEcran, APPEL, PASSAGE, allerVers, ...surcharges,
   })
   return { NPC, STATES }
 }

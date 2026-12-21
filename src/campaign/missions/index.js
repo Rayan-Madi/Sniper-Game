@@ -119,10 +119,12 @@
 //   fenetres     fenêtres de tir (spec §2 g ; src/campaign/window.js) : [{ nom, depart, dureeS, echeance }] ; ouverte au
 //                premier signal de son événement depart (EVENEMENTS), son échéance tombe dureeS s plus tard, une fois :
 //                { echec: texte } (la mission échoue), { penalite: points, fil } (le score perd ces points, le fil le
-//                dit) ou { evenement } (signalé à la mission) ; la mort de la dernière cible les arrête. Aucune aujourd'hui
+//                dit) ou { evenement } (signalé à la mission) ; la mort de la dernière cible les arrête. M6 en a une :
+//                l'appel de 90 s, ouvert au départ, dont l'échéance est raccroche (tâche 3b.14)
 //   radio        lignes d'Anton dans le fil, avec ses bips (spec §2 g ; src/campaign/radio.js) : [{ evenement, texte,
 //                apresS, fois }] ; dite apresS s (0 par défaut) après son événement (EVENEMENTS), au plus fois fois (1 par
-//                défaut), une ligne à la fois. M1 en a une (« Il décroche. », au premier appel de Markov ; tâche 3b.8)
+//                défaut), une ligne à la fois. M1 en a une (« Il décroche. », au premier appel de Markov ; tâche 3b.8),
+//                M6 aussi (« Il raccroche. Il s'en va. », au bout de l'appel de 90 s ; tâche 3b.14)
 //   fin          { calmeS, tantQue } (spec §2 g ; src/campaign/phase.js, creerFin ; lancerFin de main.js) : calmeS, les
 //                secondes de calme après la mort de la dernière cible, en jeu, avant le ralenti et la réussite ; 0 : la fin
 //                d'aujourd'hui, le ralenti tout de suite. Avec un calme, les corps restent dès la première mort.
@@ -160,7 +162,9 @@ export const MISSIONS = [m1, m2, m3, m4, m5, m6]
 //   cadenas       le cadenas du choix moral tiré
 //   decroche      une cible décroche son téléphone (sa routine d'appel, src/campaign/routines.js : Markov en M1 ; tâche
 //                 3b.8), signalé par la boucle (main.js, signalerEvenementsDesPnj)
-export const EVENEMENTS = ['depart', 'premier-tir', 'tir', 'cible', 'fuite', 'alerte', 'calme', 'cadenas', 'decroche']
+//   raccroche     l'appel de la cible fini (l'échéance de la fenêtre appel de M6, au bout de 90 s ; tâche 3b.14) : elle
+//                 raccroche et part vers la porte (echeanceDeFenetre de main.js, raccrocherEtPartir)
+export const EVENEMENTS = ['depart', 'premier-tir', 'tir', 'cible', 'fuite', 'alerte', 'calme', 'cadenas', 'decroche', 'raccroche']
 
 // Les accessoires qu'une cible peut porter (casting.cibles[i].accessoire) : les clés d'ACCESSOIRES de src/npc.js, que ce
 // module pur n'importe pas (tests/npc.accessoires.test.js les compare). 3c y ajoute casque, registre et planchette.

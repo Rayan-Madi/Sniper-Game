@@ -267,3 +267,36 @@ describe('routines.js : le suiveur ne frôle jamais son meneur', () => {
     expect(rougi).toBe(true)
   })
 })
+
+// Le départ vers un point (tâche 3b.14 : le commanditaire de M6, son appel fini, marche vers la porte) : allerVers({ point,
+// vitesseMS }) marche droit vers [x, z] à vitesseMS, le cap vers le point, l'état 'marche' et le clip Walk ; arrivé, il
+// s'y arrête (état 'arret', au point exactement), sans le dépasser. Aucun téléphone, aucun événement, aucun tirage ;
+// point0 null (le PNJ part d'où il est) ; sa phase : 'marche', puis 'arret'. Témoin : une marche qui dépasse le point (x
+// > 4 à 4 s), rejouée plus bas (vue rouge).
+function casAllerVers(R) {
+  const r = R.allerVers({ point: [4, 0], vitesseMS: 1.3 })
+  expect([r.type, r.point0, r.phase]).toEqual(['depart', null, 'marche'])
+  expect(r.cap0(0, 0), 'tourné vers le point dès le départ').toBeCloseTo(Math.PI / 2, 9)
+  const images = mener(r, [0, 0], 4)
+  const a2 = images.find(i => Math.abs(i.t - 2) < 1e-6)
+  expect(Math.abs(a2.x - 2.6), `x = ${a2.x.toFixed(3)} à 2 s`).toBeLessThanOrEqual(0.02)
+  expect([a2.z, a2.etat, a2.clip, a2.telephone, a2.evenement]).toEqual([0, 'marche', 'Walk', false, null])
+  expect(a2.cap).toBeCloseTo(Math.PI / 2, 9)
+  expect(a2.vitesse).toBeCloseTo(1.3, 9)
+  const fin = images.at(-1)
+  expect([fin.x, fin.z, fin.etat, fin.phase, fin.vitesse], 'arrivé : arrêté au point').toEqual([4, 0, 'arret', 'arret', 0])
+  expect(images.filter(i => i.x > 4).length, 'jamais au-delà du point').toBe(0)
+}
+
+describe('routines.js : allerVers, le départ droit vers un point (tâche 3b.14)', () => {
+  it('vers (4 ; 0) à 1,3 m/s depuis (0 ; 0) : x = 2,6 en 2 s, cap π/2, marche ; arrivé, arrêté au point', () => casAllerVers(ROUTINES))
+
+  it('témoin : une marche qui dépasse le point : rouge ; la copie neutre passe', () => {
+    const clamp = 'const pas = Math.min(d, vitesseMS * dt)'
+    const copie = r => moduleModifie('src/campaign/routines.js', r, { APPEL, SUIVEUR })
+    let rougi = false
+    try { casAllerVers(copie([clamp, 'const pas = vitesseMS * dt'])) } catch (e) { if (e?.name !== 'AssertionError') throw e; rougi = true }
+    expect(rougi).toBe(true)
+    casAllerVers(copie([clamp, clamp]))
+  })
+})
