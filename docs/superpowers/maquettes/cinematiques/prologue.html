@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Prologue — Le refus</title>
+<title>Prologue · Le refus</title>
 <link rel="stylesheet" href="kit.css">
 <style>
-  /* PROLOGUE — « Le refus ». Plans subjectifs (POV de Viktor) en 2,5D : nuit bleue, souvenir ambré, rouge du réseau. */
+  /* PROLOGUE : « Le refus ». Plans subjectifs (POV de Viktor) en 2,5D : nuit bleue, souvenir ambré, rouge du réseau. */
   .pro { --amb: #f2b36b; --amb2: #ffd9a0; --red: #e04848; --pol: #f2c21b; --wh: #f1f4ea; --dim: rgba(215,220,207,.55); }
   .pro .shot { position: absolute; inset: 0; opacity: 0; overflow: hidden; transition: opacity .3s; }
   .pro .shot.on { opacity: 1; }
@@ -522,8 +522,8 @@
             </div>
           </div>
           <div class="plights" id="plights"><i class="pr"></i><i class="pb"></i></div>
-          <div class="tape t2" id="tape2">POLICE — NE PAS FRANCHIR &nbsp;·&nbsp; POLICE — NE PAS FRANCHIR &nbsp;·&nbsp; POLICE — NE PAS FRANCHIR &nbsp;·&nbsp; POLICE — NE PAS FRANCHIR</div>
-          <div class="tape" id="tape">POLICE — NE PAS FRANCHIR &nbsp;·&nbsp; POLICE — NE PAS FRANCHIR &nbsp;·&nbsp; POLICE — NE PAS FRANCHIR &nbsp;·&nbsp; POLICE — NE PAS FRANCHIR</div>
+          <div class="tape t2" id="tape2">POLICE : NE PAS FRANCHIR &nbsp;·&nbsp; POLICE : NE PAS FRANCHIR &nbsp;·&nbsp; POLICE : NE PAS FRANCHIR &nbsp;·&nbsp; POLICE : NE PAS FRANCHIR</div>
+          <div class="tape" id="tape">POLICE : NE PAS FRANCHIR &nbsp;·&nbsp; POLICE : NE PAS FRANCHIR &nbsp;·&nbsp; POLICE : NE PAS FRANCHIR &nbsp;·&nbsp; POLICE : NE PAS FRANCHIR</div>
           <div class="ptc" id="ptc"><b>●</b> <span class="t1">14/03 · 21:52</span><span class="t2">14/03 · 23:58 · CONSTATATIONS</span></div>
           <div class="pflash" id="pflash"></div>
         </div>
@@ -786,19 +786,19 @@
       $('ph2').classList.add('dark'); aim(14.5, 30.6); $('lg3').querySelector('small').textContent = LG3 + '0:11'
     },
     beats: [
-      // 1 — carton daté
+      // 1 : carton daté
       { label: 'il y a six mois', min: 2600, cues: [
           [100, K => K.crt()], [350, K => K.on('sCard')],
           [650, K => K.type('cd', 'IL Y A SIX MOIS · 23:12', 1050, true)],
           [1800, K => K.on('cl')], [2000, K => K.type('cs', 'L\'OFFRE', 400, true)], [2450, G(160, .5)]] },
-      // 2 — POV : le téléphone en main, la fenêtre sous la pluie
+      // 2 : POV : le téléphone en main, la fenêtre sous la pluie
       { label: 'l\'offre', who: 'PHONE', name: 'NUMÉRO MASQUÉ', pre: 1300, post: 300,
         say: 'On sait ce que vous valez, Viktor. Un tir, cent mille. Personne ne saura.',
         cues: [
           [0, K => { K.glitch(260, .7); K.on('sCard', 'out'); K.on('sWin'); rain(K) }],
           [250, K => { K.on('rig'); K.snd.paper(); clock(K, 'ph1t', 4, 9, 'ph1') }],
           [2600, G(120, .45)], [4900, G(90, .4)]] },
-      // 3 — le refus : le pouce raccroche
+      // 3 : le refus : le pouce raccroche
       { label: 'le refus', who: 'VIKTOR', post: 600, say: 'J\'ai raccroché. Je ne tue plus pour de l\'argent.',
         cues: [
           [250, K => K.on('rig', 'press')],
@@ -806,20 +806,20 @@
             // le journal d'appels (beat 11) reprend la durée réellement affichée au moment du raccrochage
             K.$('lg3').querySelector('small').textContent = LG3 + K.$('ph1t').textContent.replace(/^00:/, '0:') }],
           [900, K => K.off('rig', 'press')], [3300, K => K.off('rig')]] },
-      // 4 — carton + couloir
+      // 4 : carton + couloir
       { label: '14 mars', who: 'VIKTOR', pre: 1900, post: 250, say: 'Trois semaines plus tard, je suis rentré plus tôt que prévu.',
         cues: [
           [0, K => { K.$('sub').textContent = ''; K.glitch(520, 1); K.shake(); K.on('sWin', 'out'); K.off('sCard', 'out'); K.off('cl'); K.$('cd').textContent = ''; K.$('cs').textContent = '' }],
           [200, K => K.type('cd', '14 MARS · 21:47', 650, true)], [950, K => K.on('cl')], [1050, K => K.type('cs', 'LE SILENCE', 400, true)],
           [1800, K => { K.on('sCard', 'out'); K.on('sCor'); K.on('world', 'go'); K.on('hbv') }],
           ...hearts(2000, 6400, 950)] },
-      // 5 — la porte s'ouvre, la lumière envahit
+      // 5 : la porte s'ouvre, la lumière envahit
       { label: 'la porte', who: 'VIKTOR', min: 4100, say: 'La porte était ouverte. Et ce silence…',
         cues: [
           ...hearts(0, 3800, 720),
           [400, K => { K.on('world', 'go2'); K.on('world', 'open'); K.on('door', 'open'); K.on('c3d', 'max'); K.snd.noise(1.6, .07, 520, 'bandpass', 0, 9, 240); K.snd.tone(95, 'sawtooth', 1.3, .03, 0, 70) }],
           [1500, K => K.on('flood')], [3250, K => { K.on('flood', 'max'); K.snd.sweep() }], [3750, G(300, .8)]] },
-      // 6 — le sol : le cadre, puis l'ellipse (marqueurs, ruban, gyrophares)
+      // 6 : le sol : le cadre, puis l'ellipse (marqueurs, ruban, gyrophares)
       { label: 'elles', who: 'VIKTOR', pre: 500, min: 5400, say: 'Elles étaient là. Ma femme. Ma fille.',
         cues: [
           [0, K => { K.glitch(380, 1); K.off('hbv'); K.on('sCor', 'out'); K.on('sFloor') }],
@@ -827,18 +827,18 @@
           [2500, K => { K.glitch(420, .95); K.snd.tone(6900, 'sine', 4.6, .035); K.snd.tone(7350, 'sine', 4, .018, .3); K.on('ptc', 'late'); K.on('plights') }],
           ...['mk1', 'mk2', 'mk3', 'mk4', 'mk5'].map((id, i) => [2800 + i * 300, K => { K.on(id); flash(); K.snd.shutter() }]),
           [3700, K => { K.on('tape'); K.snd.sweep() }], [4050, K => K.on('tape2')], [4700, H]] },
-      // 7 — gros plan lent sur la photo
+      // 7 : gros plan lent sur la photo
       { label: 'la photo', who: 'VIKTOR', min: 4500, say: 'Elles n\'avaient rien fait. C\'est moi qui avais dit non.',
         cues: [
           [0, K => { K.on('fplane', 'zoom'); K.on('tape', 'dof'); K.on('tape2', 'dof'); K.on('plights', 'dim') }],
           [600, H], [1800, H], [3000, H], [3300, G(200, .55)]] },
-      // 8 — le rapport, le tampon
+      // 8 : le rapport, le tampon
       { label: 'classée', who: 'VIKTOR', min: 4000, say: 'Un mois après, l\'enquête était close.',
         cues: [
           [0, K => { K.glitch(380, .9); K.on('sFloor', 'out'); K.on('sDesk') }],
           [250, K => { K.on('rep'); K.snd.paper(); K.snd.slap() }],
           [2500, K => { K.on('rstamp'); K.snd.stamp(); K.shake(); K.glitch(180, .6) }]] },
-      // 9 — le téléphone vibre sur la table : Anton
+      // 9 : le téléphone vibre sur la table : Anton
       { label: 'l\'appel', pre: 2200, post: 300, say: 'Tu ne me connais pas. Et tu ne verras jamais mon visage.',
         cues: [
           [0, K => { K.$('sub').textContent = ''; K.music('dread'); K.on('dplane', 'push') }],
@@ -846,7 +846,7 @@
           [1300, K => K.on('dhand')],
           [1850, K => { K.off('ph2', 'ring'); K.on('ph2', 'ans'); K.snd.beep(1320); clock(K, 'ph2t', 1, 6) }],
           [2100, K => K.off('dhand')], [4000, G(140, .5)]] },
-      // 10 — « Appelle-moi Anton »
+      // 10 : « Appelle-moi Anton »
       { label: 'Anton', pre: 500, post: 300, say: 'Appelle-moi Anton. Je vends des infos… et je sais qui t\'a fait ça.',
         cues: [
           [0, K => { K.glitch(320, .85); K.on('sDesk', 'out'); K.off('ph1', 'end'); K.on('ph1', 'ant'); K.on('sWin', 'later'); K.off('sWin', 'out'); K.on('rig');
@@ -854,40 +854,40 @@
           [1100, K => { K.type('ph1n', '« ANTON »', 520, true); K.on('radio', 'named'); K.glitch(160, .6) }],
           [2000, K => K.type('ph1i', 'IDENTITÉ INCONNUE', 650, true)],
           [3900, K => { H(K); K.glitch(200, .7) }]] },
-      // 11 — le journal d'appels : le refus
+      // 11 : le journal d'appels : le refus
       { label: 'on ne dit pas non', post: 350, say: 'On t\'a offert du travail. Tu as dit non. Chez eux, on ne dit pas non.',
         cues: [
           [150, K => { K.on('ph1', 'log'); K.snd.paper() }],
           [900, K => { K.on('lg3'); K.snd.beep(900) }],
           [2000, K => { K.on('lgt'); K.snd.stamp() }],
           [3300, K => { K.on('sWin', 'red'); K.glitch(320, .85); H(K) }]] },
-      // 12 — le tableau de chasse
+      // 12 : le tableau de chasse
       { label: 'le tableau', pre: 600, post: 300, say: 'Note bien. Markov. Les frères Sanctechair. Vosko, le passeur.',
         cues: [
           [0, K => { K.glitch(450, 1); K.off('rig'); K.on('sWin', 'out'); K.on('sBoard'); K.on('bdolly', 'go'); K.snd.sweep() }],
           ...pin(1100, 'fMk', 14.5, 30.6), ...pin(2000, 'fFr', 30.75, 30.6), ...pin(3350, 'fVo', 46.5, 30.6)] },
-      // 13 — les officiers, le colonel
+      // 13 : les officiers, le colonel
       { label: 'les officiers', post: 300, say: 'Trois officiers. Et un colonel qui n\'a pas de visage.',
         cues: [
           ...pin(0, 'fVe', 18.6, 16.7, { keep: true }), ...pin(430, 'fHa', 26.7, 16.7, { keep: true }), ...pin(860, 'fRo', 34.8, 16.7),
           ...pin(1750, 'fKe', 57, 16.1), [2400, G(160, .55)]] },
-      // 14 — celui qui paie : la fiche « ? » et les fils rouges
+      // 14 : celui qui paie : la fiche « ? » et les fils rouges
       { label: 'le commanditaire', post: 400, say: 'Et au-dessus, celui qui paie tout le monde. Personne ne l\'a jamais vu.',
         cues: [
           ...pin(250, 'fQ', 46, 1.1, { heavy: true }),
           ...['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8'].map((id, i) => [1400 + i * 230, K => { K.on(id); K.snd.marker() }]),
           [3900, K => { H(K); K.glitch(240, .75) }]] },
-      // 15 — les noms, le fusil
+      // 15 : les noms, le fusil
       { label: 'les noms', post: 400, say: 'Je te donne les noms. Toi, tu as le fusil.',
         cues: [
           ...[['mt1'], ['mt2'], ['mt3'], ['mt4a', 'mt4b', 'mt4c'], ['mt5'], ['mt6']].map((ids, i) => [150 + i * 260, K => { ids.forEach(id => K.on(id)); K.snd.stamp() }]),
           [1900, K => { K.on('ret'); K.snd.beep(1400); K.snd.beep(1800, .1) }]] },
-      // 16 — la vengeance : travelling sur « ? »
+      // 16 : la vengeance : travelling sur « ? »
       { label: 'la vengeance', who: 'VIKTOR', post: 800, say: 'Ils voulaient mon silence. Ils auront ma vengeance.',
         cues: [
           [150, K => { K.on('bdolly', 'q'); K.on('ret', 'q'); K.snd.sweep() }],
           [500, H], [1450, H], [2400, H], [2900, G(220, .75)], [3300, H]] },
-      // 17 — carton-titre
+      // 17 : carton-titre
       { label: 'carton-titre', min: 3300, cues: [
           [0, K => { K.$('sub').textContent = ''; K.off('radio'); K.music(null); K.lost(500) }],
           [500, K => K.on('sBoard', 'out')], [750, K => K.title()], [2100, K => K.black()]] },

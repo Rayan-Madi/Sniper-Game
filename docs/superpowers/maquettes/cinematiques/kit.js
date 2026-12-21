@@ -1,4 +1,4 @@
-/* Kit commun des briefings « dossier du fixeur » — maquettes.
+/* Kit commun des briefings « dossier du fixeur » : maquettes.
    Moteur : une suite de TEMPS (beats). Chaque temps peut faire parler quelqu'un (voix du
    navigateur, ou « bip » synthétique) et déclencher des effets visuels à des instants relatifs.
    Le temps dure aussi longtemps que la réplique : l'image avance au rythme de la voix.
@@ -303,7 +303,7 @@
       u.lang = 'fr-FR'
       if (kind === 'phone') {
         // Le méchant au téléphone : toujours une voix d'homme. Une autre voix masculine si elle existe,
-        // sinon la voix d'Anton tirée vers le grave — jamais une voix féminine choisie par défaut.
+        // sinon la voix d'Anton tirée vers le grave, jamais une voix féminine choisie par défaut.
         const MALE = /Henri|Paul|Claude|Thomas|Mathieu|R[ée]my|Antoine|G[ée]rard|Jean|Fabrice|Guillaume|Alain/i
         const other = frVoices.find(v => v !== chosen && MALE.test(v.name))
         u.voice = other || chosen

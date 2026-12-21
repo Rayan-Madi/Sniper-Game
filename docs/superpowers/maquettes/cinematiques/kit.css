@@ -1,4 +1,4 @@
-/* Kit commun des briefings « dossier du fixeur » — maquettes.
+/* Kit commun des briefings « dossier du fixeur » : maquettes.
    Tout est dimensionné en cqw (largeur de la scène 16:9) : la maquette tient à toute taille. Les blocs « commun : … »
    sont identiques dans src/briefing/kit.css et docs/superpowers/maquettes/cinematiques/kit.css (garde G7,
    tests/briefing/kit-commun.test.js) : les retoucher des deux côtés. */
