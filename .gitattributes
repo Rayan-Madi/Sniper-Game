@@ -1,0 +1,4 @@
+# Scènes des cinématiques générées par scripts/port-maquette.mjs, qui les écrit en LF : sorties en LF aussi, pour qu'une
+# scène régénérée identique au commit ne reste pas marquée « M » sous core.autocrlf=true (plan des cinématiques v2,
+# contraintes globales, « Faux M des scènes », décidé en C17).
+src/briefing/scenes/*.js text eol=lf
