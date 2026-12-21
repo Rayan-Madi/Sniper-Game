@@ -148,19 +148,27 @@ describe('creerFuite(...).verifier : la cible qui fait échouer la mission, ou n
 describe('témoins rejoués', () => {
   const copie = remplacement => moduleModifie('src/campaign/escape.js', remplacement, { FUITE })
   const CONE = "if (!parSorties) {\n          if (horsDuCone(c)) return { cible: c, cause: 'cone' }\n          continue\n        }"
+  const FUITE_OU_DEPART = "if (!c.alive || c.onVehicle || (c.state !== 'flee' && c.routineType !== 'depart')) continue"
+  // Vrai quand une assertion du cas échoue sur la copie fautive. Une copie qui plante, ou un texte à remplacer absent du
+  // module (« trouvé 0 fois : témoin impossible »), n'est pas un rouge : son erreur remonte telle quelle.
+  const rouge = f => {
+    try { f() } catch (e) { if (e?.name === 'AssertionError') return true; throw e }
+    return false
+  }
   it('le cône appliqué aussi à une mission à sorties : la cible hors du cône échoue', () => {
-    expect(() => casSortieSansCone(copie([CONE, "if (horsDuCone(c)) return { cible: c, cause: 'cone' }\n        if (!parSorties) continue"]))).toThrow()
+    expect(rouge(() => casSortieSansCone(copie([CONE, "if (horsDuCone(c)) return { cible: c, cause: 'cone' }\n        if (!parSorties) continue"])))).toBe(true)
   })
   it('une cible qui marche comptée comme en fuite : elle échoue à la ruelle', () => {
-    expect(() => casQuiMarche(copie(["if (!c.alive || c.onVehicle || (c.state !== 'flee' && c.routineType !== 'depart')) continue", "if (!c.alive || c.onVehicle) continue"]))).toThrow()
+    expect(rouge(() => casQuiMarche(copie([FUITE_OU_DEPART, 'if (!c.alive || c.onVehicle) continue'])))).toBe(true)
   })
   it('le module d\'A8, qui ne compte que les cibles en fuite : la cible qui part à pied passe la porte ; rouge', () => {
-    expect(() => casPartante(copie(["if (!c.alive || c.onVehicle || (c.state !== 'flee' && c.routineType !== 'depart')) continue",
-      "if (!c.alive || c.onVehicle || c.state !== 'flee') continue"]))).toThrow()
+    expect(rouge(() => casPartante(copie([FUITE_OU_DEPART, "if (!c.alive || c.onVehicle || c.state !== 'flee') continue"])))).toBe(true)
   })
-  it('témoin des témoins : la copie neutre passe les deux cas', () => {
+  it('témoin des témoins : les copies neutres passent les trois cas', () => {
     const neutre = copie([CONE, CONE])
-    casSortieSansCone(neutre); casQuiMarche(neutre)
+    casSortieSansCone(neutre); casQuiMarche(neutre); casPartante(neutre)
+    const neutreFuite = copie([FUITE_OU_DEPART, FUITE_OU_DEPART])
+    casSortieSansCone(neutreFuite); casQuiMarche(neutreFuite); casPartante(neutreFuite)
   })
 })
 
