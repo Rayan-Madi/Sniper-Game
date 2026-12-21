@@ -1147,28 +1147,51 @@ describe('annexes : mesures versionnées du sous-lot 3b', () => {
   // Tas JS (tasMo, relevé après un ramasse-miettes forcé ; indicatif, hors des critères du §6). Seconde relecture de
   // 3b.16 : plat au départ de 3b (M6-1 49, M6-10 50, menu-final 47), il monte à la fin de 3b de 2,9 Mo par relance de
   // M6 et de 6,5 Mo par arène PvP (menu-final 103 Mo). Origine : lot 5 N1 (cdb96bd, deux niveaux de détail par
-  // personnage), entrée avec main 2e1edcb, pas 3b. La correction revient au chantier du lot 5 : la garde est inscrite en
-  // échec connu (it.fails) sur l'annexe d'après ; elle passera au rouge le jour où le tas redevient plat, et il faudra
-  // alors la changer en it ordinaire. La mesure de départ, plate, la tient déjà (témoin qu'elle n'est pas vide).
-  const tas = (etapes, nom) => etapes.find(e => e.etape === nom).tasMo
+  // personnage), entrée avec main 2e1edcb, pas 3b. La correction revient au chantier du lot 5. La garde affirme la
+  // fuite connue sur chaque annexe d'après (Moyen et Bas) : elle lit des annexes datées et figées, pas le code ; elle
+  // sortira rouge quand une annexe d'après 3b remesurée après la correction du lot 5 sera plate (par exemple à la fusion
+  // de main, critères de fin), et il faudra alors la retourner en « tas plat ». Elle ne surveille pas le code lui-même :
+  // le memtest du lot 5 doit garder sa propre garde du tas. La mesure de départ, plate, est tenue à côté.
+  // Une étape absente ou un tasMo manquant donne NaN, que Number.isFinite rejette par une assertion (pas une TypeError).
+  const tas = (etapes, nom) => etapes.find(e => e.etape === nom)?.tasMo
   const penteTas = etapes => ({
     parRelanceM6: (tas(etapes, 'M6-10') - tas(etapes, 'M6-1')) / 9,
     parArene: (tas(etapes, 'pvp-5') - tas(etapes, 'pvp-1')) / 4,
     menuFinalContreM1: tas(etapes, 'menu-final') - tas(etapes, 'M1'),
   })
   const tasPlat = p => p.parRelanceM6 <= 0.5 && p.parArene <= 0.5 && p.menuFinalContreM1 <= 5
+  const pentesFinies = p => Object.values(p).every(Number.isFinite)
+  const attendFuite = (nom, etapes) => {
+    const p = penteTas(etapes)
+    expect([nom, p, pentesFinies(p)]).toEqual([nom, p, true])
+    expect([nom, p, tasPlat(p)]).toEqual([nom, p, false])
+  }
+  // Vrai quand une assertion échoue ; toute autre erreur remonte telle quelle (règle de la relecture de 3b.14).
+  const rouge = f => {
+    try { f() } catch (e) { if (e?.name === 'AssertionError') return true; throw e }
+    return false
+  }
 
   it('tas JS plat au départ de 3b (Moyen et Bas) : au plus 0,5 Mo par relance et par arène, 5 Mo au menu final', () => {
     for (const [, depart] of APRES) {
       const p = penteTas(annexe(depart).etapes)
-      expect([depart, p, tasPlat(p)]).toEqual([depart, p, true])
+      expect([depart, p, pentesFinies(p), tasPlat(p)]).toEqual([depart, p, true, true])
     }
   })
 
-  it.fails('tas JS plat à la fin de 3b (Moyen et Bas) : fuite connue du lot 5 N1, échec attendu', () => {
-    for (const [nom] of APRES) {
-      const p = penteTas(annexe(nom).etapes)
-      expect([nom, p, tasPlat(p)]).toEqual([nom, p, true])
-    }
+  it('tas JS à la fin de 3b (Moyen et Bas) : fuite connue du lot 5 N1, affirmée sur chaque annexe d\'après', () => {
+    for (const [nom] of APRES) attendFuite(nom, annexe(nom).etapes)
+  })
+
+  it('témoin : une copie de l\'annexe d\'après au tas aplati sort rouge sur la garde de la fuite', () => {
+    const plate = annexe(APRES[1][0]).etapes.map(e => ({ ...e, tasMo: 50 }))
+    expect(rouge(() => attendFuite(APRES[1][0], plate))).toBe(true)
+  })
+
+  it('témoin : une copie sans tasMo, ou sans une étape, sort rouge par une assertion, pas par une erreur', () => {
+    const sansTas = annexe(APRES[0][0]).etapes.map(({ tasMo, ...e }) => e)
+    expect(rouge(() => attendFuite(APRES[0][0], sansTas))).toBe(true)
+    const sansEtape = annexe(APRES[0][0]).etapes.filter(e => e.etape !== 'pvp-5')
+    expect(rouge(() => attendFuite(APRES[0][0], sansEtape))).toBe(true)
   })
 })
