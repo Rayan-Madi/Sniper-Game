@@ -956,3 +956,124 @@ SwiftShader, une mesure de chaque, finie du premier essai (258 s et 274 s), code
 - **Menu identique à l'octet près à celui du socle** (`8002ed31843e8eba`, « Lot 3 : socle vérifié », capturé le même jour). M3, M5, M6 et les retours après M1 et M6 aussi. M1, M2 et M4 diffèrent des captures du socle (`shots/a9-final/`) par les seuls portraits de leur fiche, passés en WebP à la fusion du socle des cinématiques : comparées pixel à pixel, les images ne diffèrent que dans le cadre des portraits (x de 39 à 78 px, de 1 013 à 2 905 pixels, 5 niveaux d'écart au plus) ; le décor et les personnages sont identiques au pixel.
 - **Retours au menu** (`retour1`, `retour2`, `retour6`) : aucun objet hors de la carte au menu, dans les deux préréglages (`{"fond":"87a0b0","horsCarte":[]}`).
 - **Ce que montrent ces images, et que le sous-lot refait** : M1 de jour, à 8 m au-dessus de la rue, la lunette ouverte sur une façade (aucun point regardé) ; M2 de nuit sur un parking quadrillé où les silhouettes se lisent à peine, la lunette ouverte sur le parasol ; M6 devant une façade très sombre, la lunette ouverte sur le globe d'un lampadaire. Planches locales pour Rayan : `shots/3b/3b.1/depart-moyen.png` et `depart-bas.png`.
+
+## Lot 3 : sous-lot 3b vérifié (tâche 3b.16)
+
+Vérifications du 21 décembre 2026 sur la branche `lot3-proches` à `5077ceb` (tâches 3b.1 à 3b.15 faites et relues ; `main` fusionnée dans la branche avant 3b.12, lot 5 phases 0 et 1 compris), plus les changements de la tâche, limités à `scripts/memtest.mjs` et à son test : les annexes disent « 5077ceb (modifié) », aucun fichier de `src/` n'est touché. Elles répondent à la tâche 3b.16 du plan du sous-lot (`docs/superpowers/plans/2026-11-24-lot3b-proches.md`) et aux critères de fin de 3b (spec du lot 3, §2 « 3b »).
+
+### Distances (critère de fin 1)
+
+Relevées sur les ancres des cartes par `tests/maps.postes.test.js` (œil et regard de chaque poste) :
+
+| Mission | Œil | Regard | Distance | À l'horizontale | Annonce | Écart | Plongée | Lacet |
+|---|---|---|---|---|---|---|---|---|
+| M1 | (10 ; 14,2 ; 26,1) | point d'appel (2 ; 1,2 ; −1) | 31,10 m | 28,26 m | 31 m (fourchette 27,9 à 34,1) | +0,3 % | 24,7° | −16,4° |
+| M2 | (0 ; 19,35 ; 22,15) | milieu de l'encaissement (−2 ; 1,2 ; −19,5) | 45,48 m | 41,70 m | 42 m | +8,3 % | 23,5° | −2,7° |
+| M6 | (0 ; 17,6 ; 14,2) | milieu de la piste (0 ; 1,65 ; −20) | 37,74 m | 34,20 m | 38 m (34,2 à 41,8) | −0,7 % | 25,0° | 0° |
+
+En M6, les têtes des 24 places de la fête sont de 35,6 à 43,0 m, en plongée de 22,5 à 27,0°, en lacet jusqu'à 20° (même test).
+
+### Lisibilité (critère de fin 2)
+
+Sonde libre en 1 920 × 1 080 sur les vraies cartes (`?sonde=1&carte=n`), personnage posé au regard du poste, `node scripts/capture-mission.mjs 3b-lisibilite/<cas> sonde-libre` (dossiers locaux `shots/3b-lisibilite/`, non versionnés) :
+
+```bash
+QUALITE=bas MISSION=1 PARAMS='sonde=1&carte=1&poste=10,14.2,26.1&regard=2,1.2,-1&zoom=6&modele=gangster_man_01' node scripts/capture-mission.mjs 3b-lisibilite/m1-x6-bas sonde-libre
+QUALITE=bas MISSION=2 PARAMS='sonde=1&carte=2&poste=0,19.35,22.15&regard=-2,1.2,-19.5&modele=gangster_man_02,gangster_man_02&ecart=1.2&zoom=6' node scripts/capture-mission.mjs 3b-lisibilite/m2-x6-bas sonde-libre
+QUALITE=bas MISSION=6 PARAMS='sonde=1&carte=6&poste=0,17.6,14.2&regard=0,1.65,-20&modele=gangster_man_02&zoom=4' node scripts/capture-mission.mjs 3b-lisibilite/m6-x4-bas sonde-libre
+```
+
+Silhouettes mesurées par la sonde (pixels rendus : l'écran en Moyen, le tampon de 1 440 × 810 en Bas, × 4/3 pour l'écran), de 1,04 à 1,07 fois le calcul plongée comprise. Signes (téléphone de 11 cm, polo de 55 cm) par `pixelsAttendus` (`src/gfx/sonde.js`), sans plongée, puis en plongée entre parenthèses :
+
+| Mission, zoom | Silhouette, Moyen (écran) | Silhouette, Bas (tampon ; écran) | Attendu sans plongée (spec) | Signe à l'écran | Signe dans le tampon de Bas | Plancher d'Auto (échelle 0,7) |
+|---|---|---|---|---|---|---|
+| M1 ×6 | 345 px | 258 px ; 344 px | 357 px | téléphone 21,7 px (19,8) | 16,3 px (14,8) | 15,2 px |
+| M1 ×4 | 230 px | 172 px ; 229 px | | téléphone 14,5 px (13,1) | 10,8 px (9,8) | 10,1 px |
+| M2 ×6 | 235 et 236 px | 176 px ; 235 px | 245 px | polo 74,4 px (68,3) | 55,8 px (51,2) | 52,1 px |
+| M6 ×4 | 186 px | 139 px ; 185 px | 196 px | téléphone 11,9 px (10,7) | 8,9 px (8,1) | 8,3 px |
+| M6 ×6 | 279 px | 209 px ; 279 px | 295 px | téléphone 17,8 px (16,2) | 13,4 px (12,1) | 12,5 px |
+
+Seuil commun tenu à l'écran (silhouette ≥ 80 px, signe ≥ 10 px), en Moyen comme en Bas. Dans le tampon, deux lectures passent sous 10 px : le téléphone de M6 à ×4 (8,9 px en Bas, 8,3 px au plancher d'Auto, le préréglage d'un premier lancement, qui descend à 0,7 sous la charge) ; il se lit à ×6 (13,4 et 12,5 px). Le téléphone de M1 à ×4 tient de justesse (9,8 px en plongée dans le tampon de Bas). **M1 à ×6, le téléphone à l'oreille** : 21,7 px attendus à l'écran ; sur `lunette1` pendant l'appel (`shots/3b-fin/m1-appel/lunette-m1.png`), Markov tourné vers −X, l'objet passe derrière sa tête : le signe tient à la posture (bras levé, main à l'oreille).
+
+### Mémoire, budgets et menu (`2026-12-21-memtest-apres-3b.json`, `2026-12-21-memtest-apres-3b-bas.json`)
+
+```bash
+node scripts/memtest.mjs --check --qualite=moyen --menu=2026-11-24-memtest-depart-3b.json --annexe=2026-12-21-memtest-apres-3b.json
+node scripts/memtest.mjs --check --qualite=bas --menu=2026-11-24-memtest-depart-3b-bas.json --annexe=2026-12-21-memtest-apres-3b-bas.json
+```
+
+SwiftShader, une mesure de chaque, finie du premier essai (49 s et 47 s), code de sortie 0 : les cinq seuils du lot 1, les trois budgets de 3b, les seuils des niveaux de détail du lot 5 (N2 : trois en Moyen, deux en Bas) et le menu figé aux quatre étapes.
+
+| | Départ de 3b, Moyen | Fin de 3b, Moyen | Départ de 3b, Bas | Fin de 3b, Bas |
+|---|---|---|---|---|
+| Budget de M1, 650 appels au plus | 607 | 316 | 596 | 306 |
+| Budget de M2, 450 appels au plus | 361 | 221 | 357 | 217 |
+| Budget de M6, 330 appels au plus | 289 | 273 | 285 | 273 |
+| Triangles de M1, M2 | | 80 089, 86 560 | | 64 417, 72 686 |
+| Triangles de M6 (lot 1 : 1,5 M en Moyen, 1,4 M en Bas ; lot 5 : 1,0 M et 0,8 M) | 1 390 854 | 186 947 | 1 298 260 | 186 947 |
+| Triangles de M6-x4 (lot 5 : 1,0 M en Moyen) | | 590 436 | | 184 515 |
+| Menu de départ : géométries, textures, programmes, appels, triangles | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 | 409, 3, 5, 540, 10 506 |
+| Retours au menu : géométries (hors modèles), textures, appels, triangles | 447 (409), 32, 540, 10 506 | 442 et 447 (409), 32, 540, 10 506 | 447 (409), 32, 540, 10 506 | 442 (409), 32, 540, 10 506 |
+| Menu contre la mesure de départ (`--menu`) | | quatre étapes identiques | | quatre étapes identiques |
+| Relances de M6, arènes PvP | Δ = 0 | Δ = 0 | Δ = 0 | Δ = 0 |
+
+- Les triangles de M6 et les appels de M1 et M2 ont fondu entre le départ et la fin : les modèles compressés et les niveaux de détail du lot 5, entrés dans la branche avant 3b.12, et les cartes refaites (fusion des fenêtres et des blocs, 3b.3). Le départ de 3b a été mesuré avant eux ; ses géométries de retour au menu (447) comptaient 38 géométries de modèles, celles de la fin en comptent 100 (modèles compressés), d'où la comparaison « hors modèles » de `compareMenu`.
+- **Règle du menu** : la mesure de départ du sous-lot en cours reste la référence (`--menu=2026-11-24-memtest-depart-3b.json` et `-bas`), y compris après la fusion de `main` dans la branche ; 3c prendra la sienne sur `main` à son départ.
+- **Un compteur de triangles absent ou non numérique échoue** (reste de la relecture de 3b.1, repris ici) : `checkMemtest` laissait passer un compteur `null` à « triangles de M6 » (`null <= 1.5e6` est vrai en JavaScript). Garde : `tests/gfx/memtest.test.js`, « checkMemtest : seuils du §6 de la spec » (null, absent, texte, NaN ; témoin vu rouge sur le script d'avant). L'autre reste, une option inconnue ignorée en silence (« `--menus=…` »), n'est pas repris : `scripts/memtest.mjs` est partagé avec B16, K13 et P7, qui y ajoutent leurs options ; une liste fermée des options refuserait les leurs à la fusion.
+- Garde : `tests/gfx/memtest.test.js`, « annexes : mesures versionnées du sous-lot 3b » (cinq seuils du lot 1 et seuils des niveaux tenus, trois budgets de 3b par la table réduite à M1, M2 et M6, menu identique à la mesure de départ, en Moyen et en Bas ; témoin : une copie de l'annexe d'après dont M1 vaut 651 appels sort rouge sur « budget de M1 », vu rouge aussi sur l'annexe elle-même modifiée le temps d'une passe).
+
+### Parcours réels (`scripts/verif-mission.mjs`)
+
+Les 27 scénarios, carte graphique, verts deux fois de suite par le verrou (`demarrage` sur le jeu construit, servi par `vite preview` sur le port 5198, arrêté ensuite). Mesures des scénarios neufs de 3b (seconde passe) :
+
+| Scénario | Mesure |
+|---|---|
+| `m2-ruelle` | « Marc a filé par la ruelle. », 2,99 s après l'arrivée de la balle (de 2,2 à 3,4 s depuis la place du suiveur) |
+| `m6-porte` | vers la porte à 2,50 m/s, à 4,98 m d'elle à 9,51 s ; « Le commanditaire a quitté la fête. » 11,30 s après la balle |
+| `m6-perdue` | au plus près 0,647 m (hanches) de l'invité 9 sur 1 929 images de course ; la paire d'invités la plus serrée 0,489 m (0,441 m au calme) ; échec à 10,77 s |
+| `m6-appel` | téléphone encore à 89 s, plus aucun à 90,6 s ; départ en marche vers la porte à 1,30 m/s ; échec à 94,64 s d'horloge |
+| `m1-appel`, `m2-enchaine`, `m6-fete` | verts |
+
+**Difficulté à 45 m** (`ESSAIS=64 node scripts/verif-mission.mjs difficulte`, M2 depuis le toit de 18 m, plongée de 23,5°, souffle relâché, une passe d'environ 25 minutes) :
+
+| Mesure (64 essais) | Tête | Torse | Membre | Manqué |
+|---|---|---|---|---|
+| au repos, à la tête | 63 | 0 | 0 | 1 |
+| stress plein, à la tête | 10 | 9 | 4 | 41 |
+| en fuite, au centre sans avance | 0 | 0 | 0 | 64 |
+| en fuite, menée | 0 | 44 | 19 | 1 |
+
+Contre le lot 2 (31 m) : au repos, inchangé (63 sur 64) ; au stress plein, 10 têtes sur 64 (16 %) contre 30 (47 %), la cible de 45 m rendant le tremblement d'angle plus coûteux ; la fuite à la ruelle (4,8 m/s, 0,06 s de vol) ne se touche plus sans la mener, et menée, 63 tirs sur 64 la touchent.
+
+### Captures (`shots/3b-fin/`, `shots/3b-fin-bas/`)
+
+`scripts/capture-mission.mjs`, SwiftShader, `QUALITE=moyen` puis `QUALITE=bas` ; `VISER=cible ZOOM=6` pour les lunettes, `VISER=cible` pour les tirs. Empreintes SHA-256 (16 premiers caractères) :
+
+| Vue | Moyen | Bas |
+|---|---|---|
+| menu | `8002ed31843e8eba` | `f9e95f437fb645cc` |
+| M1 | `56c0c0943d7ca48a` | `a6c4311c43e102cf` |
+| M2 | `04e5db8e2ecef503` | `2282c5fd9aa6f721` |
+| M6 | `8b331c473e69c3a9` | `29e2be185dae0ed6` |
+| lunette en M1, ×6 | `0b8e99987cfe0bd9` | `900c8442334de017` |
+| lunette en M2, ×6 | `a4b3d4973f946ddf` | `ac852efcd7b8f3e5` |
+| lunette en M6, ×6 | `ec3a7ad7e4c7dad7` | `00b4d9abaa89efac` |
+| tir sur la cible en M1 | `f3524925792070d7` | `7c36c571fcb0f5f4` |
+| tir sur une cible en M2 | `4d15c61b05c37715` | `1bd74bf5f8cee845` |
+| tir sur la cible en M6 | `0cce02396f66d0a9` | `a8da076ff6b81beb` |
+| retour au menu après M1 | `7d713078cd6d7762` | `6e007954a711472e` |
+| retour au menu après M2 | `b7f626c631ab75a2` | `6a0036105cb1086d` |
+| retour au menu après M6 | `916a990b40d33332` | `a2a50e0b17094151` |
+| M1 pendant l'appel, lunette ×6 (`m1-appel/`) | `ddbad09db9488838` | `ad4e5a1128c4a269` |
+| M6, cible assise (`placeCible=assis2`), ×4 | `3c2317272d75ce25` | `f60281429f68c946` |
+| M6, cible assise, ×6 | `85048da07e01a104` | `1ada838d7964d395` |
+| M6, cible au bar (`placeCible=bar2`), ×4 | `789b6cb0a8519ce3` | `89df1e2c5b7cdbc7` |
+| M6, cible au bar, ×6 | `ec3a7ad7e4c7dad7` | `00b4d9abaa89efac` |
+
+- **Menu identique à l'octet près** à la capture de départ (`shots/3b-depart/menu.png`, `8002ed31843e8eba` ; Bas `f9e95f437fb645cc`).
+- **Retours au menu** (`retour1`, `retour2`, `retour6`) : `{"fond":"87a0b0","horsCarte":[]}` au menu, dans les deux préréglages.
+- La graine des captures pose la cible de M6 au bar (`bar2`) : la lunette de départ et celle de `placeCible=bar2` à ×6 sont la même image.
+- Le tir de M6 traverse la baie (`vitres` : 1 dans la sortie du script).
+- Mort assise du commanditaire (`placeCible=assis2`, `VISER=cible:0:tete`, `APRES=8`, 60, 120, Moyen) : `ae42a67f45c79c5c`, `48257e93022c1a8e`, `d9f3208a820b5073` (`shots/3b-fin/mort-assise-<n>/`).
+- Planches pour Rayan (locales) : `shots/3b/3b.16/planche-avant-apres-moyen.png` et `-bas.png` (vue de départ et lunette, avant et après le sous-lot), `planche-m6-sosies-moyen.png` et `-bas.png` (les quatre vues à cible imposée), `planche-tirs-appel-moyen.png` et `-bas.png`, `planche-mort-assise.png`.
+- Les captures sont en 1 280 × 720 (fenêtre fixe du script) : le texte d'alerte barré par le réticule et la ligne d'aide passée à la ligne sous la lentille (seconde relecture de 3b.10) s'y voient sur `tir-m2.png` à ×4, défaut d'avant 3b, inscrit aux restes connus de `REPRISE.md`.

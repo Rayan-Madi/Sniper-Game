@@ -241,6 +241,15 @@ describe('checkMemtest : seuils du §6 de la spec', () => {
     expect(failed(checkMemtest(set(good(), 'M6', { triangles: 3e6 }), { qualite: 'haut' }))).toEqual([])   // pas de seuil en Haut
   })
 
+  // Reste de la relecture de 3b.1, repris en 3b.16 : un compteur null passait (null <= 1.5e6 est vrai en JavaScript).
+  it('triangles de M6 absents, null ou non numériques : échec, jamais un succès par défaut', () => {
+    for (const triangles of [null, undefined, '900000', NaN]) {
+      const r = checkMemtest(set(good(), 'M6', { triangles }))
+      expect([triangles, failed(r)]).toEqual([triangles, ['triangles de M6']])
+    }
+    expect(failed(checkMemtest(set(good(), 'M6', { triangles: null }), { qualite: 'haut' }))).toEqual(['triangles de M6'])
+  })
+
   it('étape absente ou en erreur : échec, jamais un succès par défaut', () => {
     const sansPvp = good().filter(e => !e.etape.startsWith('pvp'))
     expect(failed(checkMemtest(sansPvp))).toEqual(['PvP'])
@@ -1085,5 +1094,53 @@ describe('annexes : mesure de départ du sous-lot 3b', () => {
     const budgets = checkBudgets(avant, { qualite: 'moyen' }, TABLE_3B)
     expect(failed(budgets)).toEqual(['budget de M6'])
     expect(budgets[2].detail).toBe('448 appels (330 au plus)')
+  })
+})
+
+// Mesures versionnées du sous-lot 3b (plan du sous-lot 3b, tâche 3b.16 ; spec du lot 3, §2 « 3b », critères de fin ;
+// README des annexes, « Lot 3 : sous-lot 3b »). Prises sur la branche lot3-proches au bout du sous-lot, M1, M2 et M6
+// refaites : les cinq seuils de checkMemtest et les trois seuils des niveaux de détail du lot 5 (N2) tenus en Moyen et en
+// Bas, les trois budgets de 3b tenus (table réduite aux missions de 3b : celles que 3c et 3d ajouteront n'ont pas
+// d'étape dans cette annexe), et le menu identique à la mesure de départ du sous-lot (compareMenu).
+// Témoin : une copie de l'annexe d'après dont M1 vaut 651 appels sort rouge sur « budget de M1 ».
+describe('annexes : mesures versionnées du sous-lot 3b', () => {
+  const annexe = nom => JSON.parse(readFileSync(resolve(__dirname, '../../docs/superpowers/specs/annexes', nom), 'utf8'))
+  const failed = r => r.filter(c => !c.ok).map(c => c.critere)
+  const APRES = [['2026-12-21-memtest-apres-3b.json', '2026-11-24-memtest-depart-3b.json', 'moyen'],
+    ['2026-12-21-memtest-apres-3b-bas.json', '2026-11-24-memtest-depart-3b-bas.json', 'bas']]
+  const TABLE_3B = { M1: BUDGETS_MISSIONS.M1, M2: BUDGETS_MISSIONS.M2, M6: BUDGETS_MISSIONS.M6 }
+
+  it('mesure finie ; les cinq seuils du lot 1 et ceux des niveaux de détail tenus, en Moyen et en Bas', () => {
+    for (const [nom, , qualite] of APRES) {
+      const r = annexe(nom)
+      expect([nom, r.etat, r.qualite]).toEqual([nom, 'memtest:fini', qualite])
+      const crit = checkMemtest(r.etapes, { qualite })
+      expect(crit).toHaveLength(5)
+      expect([nom, failed(crit)]).toEqual([nom, []])
+      expect([nom, failed(checkNiveaux(r.etapes, { qualite }))]).toEqual([nom, []])
+    }
+  })
+
+  it('les trois budgets de 3b tenus, M1, M2 et M6 refaites', () => {
+    for (const [nom, , qualite] of APRES) {
+      const r = checkBudgets(annexe(nom).etapes, { qualite }, TABLE_3B)
+      expect(r.map(c => c.critere)).toEqual(['budget de M1', 'budget de M2', 'budget de M6'])
+      expect([nom, failed(r)]).toEqual([nom, []])
+    }
+  })
+
+  it('le menu de la mesure de départ du sous-lot à l\'unité près, dans le même préréglage', () => {
+    for (const [nom, depart] of APRES) {
+      const r = compareMenu(annexe(nom).etapes, annexe(depart).etapes)
+      expect(r).toHaveLength(4)
+      expect([nom, failed(r)]).toEqual([nom, []])
+    }
+  })
+
+  it('témoin : M1 à 651 appels dans une copie de l\'annexe d\'après sort rouge sur le budget de M1', () => {
+    const copie = annexe(APRES[0][0]).etapes.map(e => e.etape === 'M1' ? { ...e, appels: 651 } : e)
+    const r = checkBudgets(copie, { qualite: 'moyen' }, TABLE_3B)
+    expect(failed(r)).toEqual(['budget de M1'])
+    expect(r[0].detail).toBe('651 appels (650 au plus)')
   })
 })

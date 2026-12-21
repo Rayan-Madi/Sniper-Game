@@ -119,7 +119,8 @@ export function checkMemtest(entries, { qualite } = {}) {
   const tri = get('M6')
   out.push({
     critere: 'triangles de M6',
-    ok: !!tri && tri.triangles <= limit,
+    // Un compteur absent, null ou non numérique échoue (reste de la relecture de 3b.1 : null <= 1.5e6 est vrai).
+    ok: !!tri && Number.isFinite(tri.triangles) && tri.triangles <= limit,
     detail: `${tri ? tri.triangles : 'absente'} ≤ ${limit === Infinity ? 'sans seuil en Haut' : limit} (qualité ${q})`,
   })
   return out
