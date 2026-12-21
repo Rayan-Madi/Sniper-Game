@@ -7,7 +7,9 @@ import * as THREE from 'three'
 // reviennent à leur place une fois le coureur passé, abattu, arrivé ou libéré : le coup dont la balle se perd ne fait fuir
 // que la cible, qui court alors à travers une foule qui danse toujours. Le corps est celui des hanches (os Hips) : le
 // clip de danse des modèles du jeu les porte jusqu'à 1,1 m devant l'ancre du personnage (mesh.position), puis les y
-// ramène d'un coup à chaque boucle ; ce qui sort du couloir est toute l'empreinte, de l'ancre aux hanches.
+// ramène d'un coup à chaque boucle ; ce qui sort du couloir est toute l'empreinte, de l'ancre aux hanches. Troisième et
+// quatrième relectures : le pas ne mène pas un PNJ à moins de 0,45 m d'un autre (casVoisin), et il ne glisse jamais à
+// plus de 1,5 m/s (les pieds d'un danseur patinaient à 3 m/s).
 //
 // De vrais NPC sur de faux modèles au squelette Mixamo complet (tests/shot/fakeMixamo.js), un clip de course et un clip
 // de danse de 20 s qui avance les hanches de 0,9 m en 1 s, puis les y garde jusqu'à sa boucle (le clip du jeu : 1 m en
@@ -56,12 +58,16 @@ const DT = 1 / 60
 const ALLURE = { cibles: 0.7, gardes: 0.5, imprevisibles: false, fuite: 2.5 }
 const BORNES = { minX: -50, maxX: 50, minZ: -50, maxZ: 50 }
 let crees = []
-afterEach(() => {
+// Les PNJ créés libérés, la scène vidée, les obstacles retirés : après chaque test, et au début de chaque cas (un test en
+// joue plusieurs, sur le NPC du jeu ou sur une copie : les PNJ d'un cas, laissés dans la scène, seraient les voisins de
+// ceux du suivant, dont le pas de côté se tient à l'écart)
+function nettoyer() {
   for (const n of crees) n.dispose()
   crees = []
   scene.clear()
   etat.obstacles = []
-})
+}
+afterEach(nettoyer)
 const pnj = (N, o) => { const n = new N({ allure: ALLURE, bounds: BORNES, ...o }); crees.push(n); return n }
 // Le coureur : une cible qui attend à sa place (verrouillée au repos) ; fuirVers lève le verrou
 const coureur = (N, x, z) => pnj(N, { isTarget: true, x, z, lockState: 'idle' })
@@ -81,22 +87,28 @@ const ancre = n => ({ x: n.mesh.position.x, z: n.mesh.position.z })
 const loinDe = (n, p) => Math.hypot(n.mesh.position.x - p.x, n.mesh.position.z - p.z)
 const ecartDAngle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 const bloque = ({ x, z }, r = 0.35) => etat.obstacles.some(o => x > o.minX - r && x < o.maxX + r && z > o.minZ - r && z < o.maxZ + r)
-const rouge = f => {
-  try { f() } catch (e) { if (e?.name === 'AssertionError') return true; throw e }
+// Rouge sur l'assertion que vise le témoin (son message répond à attendu), et non sur une autre du cas : une autre
+// assertion qui casse est relancée telle quelle
+const rouge = (f, attendu) => {
+  try { f() } catch (e) { if (e?.name === 'AssertionError' && attendu.test(e.message)) return true; throw e }
   return false
 }
 // Au sol, jamais moins de cet écart entre le coureur et un invité, de corps à corps (m) : le critère de la relecture
 const ECART_MIN_M = 0.5
+// Le pas de côté, au plus vite (m/s) : un pas de danse qui glisse, sans que les pieds patinent (quatrième relecture de
+// 3b.13 : 1,2 m à 3 m/s, les pieds patinaient)
+const PAS_MAX_MS = 1.5
 
 // Le coureur part de (0 ; 0) vers (vers ; 0) à vitesse (m/s ; sans elle, celle de son allure, 2,5) ; les invités, déjà à
 // leur place depuis calmeS secondes ; la course et apresS secondes de plus. parImage(t, c) à chaque image.
 // → pour chaque invité : { min (l'écart des corps le plus petit), loin (l'écart le plus grand à sa place), retour (son
 // écart à sa place à la fin), etats (ceux qu'il a eus), tourne (images où son cap a changé), dedans (images dans un
-// obstacle), place }
+// obstacle), vitesse (la plus grande de son ancre d'une image à l'autre, m/s), place }
 function mener(c, invites, { vers = 14, vitesse, calmeS = 1.5, apresS = 3, avantLaCourse, parImage } = {}) {
   for (let k = 0; k < calmeS * 60; k++) for (const n of [c, ...invites]) n.update(DT)
   if (avantLaCourse) avantLaCourse()
-  const r = invites.map(g => ({ g, place: { ...ancre(g), cap: g.mesh.rotation.y }, min: Infinity, loin: 0, etats: new Set(), tourne: 0, dedans: 0 }))
+  const r = invites.map(g => ({ g, place: { ...ancre(g), cap: g.mesh.rotation.y }, min: Infinity, loin: 0, etats: new Set(),
+    tourne: 0, dedans: 0, vitesse: 0, avant: ancre(g) }))
   c.fuirVers([vers, 0], vitesse)
   const images = Math.round((vers / (vitesse ?? ALLURE.fuite) + apresS) * 60)
   for (let k = 1; k <= images; k++) {
@@ -109,6 +121,8 @@ function mener(c, invites, { vers = 14, vitesse, calmeS = 1.5, apresS = 3, avant
       i.etats.add(i.g.state)
       if (ecartDAngle(i.g.mesh.rotation.y, i.place.cap) > 1e-9) i.tourne++
       if (bloque(i.g.mesh.position)) i.dedans++
+      i.vitesse = Math.max(i.vitesse, loinDe(i.g, i.avant) / DT)
+      i.avant = ancre(i.g)
     }
   }
   for (const i of r) i.retour = loinDe(i.g, i.place)
@@ -119,6 +133,7 @@ function mener(c, invites, { vers = 14, vitesse, calmeS = 1.5, apresS = 3, avant
 // Un invité immobile presque sur la ligne du coureur (à 0,1 m) : le coureur ne passe jamais à moins de 0,5 m de lui ; il
 // reste dans ses états calmes, sans se tourner, à moins d'un mètre de sa place, et y revient exactement.
 function casSurLaLigne({ NPC, STATES }, { vitesse, lat = 0.1 } = {}) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0)
     const [i] = mener(c, [invite(NPC, 6, lat)], { vitesse })
@@ -127,6 +142,7 @@ function casSurLaLigne({ NPC, STATES }, { vitesse, lat = 0.1 } = {}) {
     expect(i.tourne, 'il ne se tourne pas').toBe(0)
     expect(i.loin, 'un pas de côté').toBeGreaterThan(0.3)
     expect(i.loin, 'à moins d\'un mètre de sa place').toBeLessThan(1)
+    expect(i.vitesse, `son pas au plus vite : ${i.vitesse.toFixed(2)} m/s`).toBeLessThanOrEqual(PAS_MAX_MS + 1e-6)
     expect(i.retour, 'revenu à sa place').toBeLessThan(1e-9)
   })
 }
@@ -134,6 +150,7 @@ function casSurLaLigne({ NPC, STATES }, { vitesse, lat = 0.1 } = {}) {
 // Un danseur dont l'ancre est hors du couloir (à 1,2 m de la ligne) et dont la danse porte le corps dedans (à 0,3 m
 // environ) : c'est le corps qui s'écarte ; il danse toujours, sans se tourner, et son ancre revient à sa place.
 function casCorpsDansLeCouloir({ NPC, STATES }) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0), d = danseur(NPC, 6, -1.2, 0)
     let avance = null
@@ -143,6 +160,7 @@ function casCorpsDansLeCouloir({ NPC, STATES }) {
     expect(i.min, `le coureur au plus près du corps du danseur : ${i.min.toFixed(3)} m`).toBeGreaterThanOrEqual(ECART_MIN_M)
     expect([...i.etats], 'il danse à chaque image').toEqual([STATES.DANCE])
     expect(i.tourne, 'il ne se tourne pas').toBe(0)
+    expect(i.vitesse, `son pas au plus vite : ${i.vitesse.toFixed(2)} m/s`).toBeLessThanOrEqual(PAS_MAX_MS + 1e-6)
     expect(i.retour, 'son ancre revenue à sa place').toBeLessThan(1e-9)
   })
 }
@@ -151,6 +169,7 @@ function casCorpsDansLeCouloir({ NPC, STATES }) {
 // s'écarte aussi, l'ancre jusqu'au bord du couloir (0,4 m), du côté du corps, sans aller plus loin (la boucle de la danse
 // ramènerait le corps à l'ancre, devant le coureur : casBoucle), puis revient.
 function casAncreDansLeCouloir({ NPC }) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0), d = danseur(NPC, 6, -0.3, Math.PI)
     let bas = Infinity
@@ -169,6 +188,7 @@ function casAncreDansLeCouloir({ NPC }) {
 // la ligne pendant que le coureur approche) ; son corps ne passe pas devant le coureur ; il danse toujours, sans se
 // tourner, et son ancre revient à sa place.
 function casBoucle({ NPC, STATES }, { avantM = 0.8 } = {}) {
+  nettoyer()
   withSeed(11, () => {
     const X = 4, calmeS = 0.5, boucleS = (X - avantM) / ALLURE.fuite
     const c = coureur(NPC, 0, 0)
@@ -187,6 +207,7 @@ function casBoucle({ NPC, STATES }, { avantM = 0.8 } = {}) {
 
 // Accroupi par un impact (REACT) sur la ligne : il s'écarte accroupi, sans se relever avant la fin de sa réaction.
 function casAccroupi({ NPC, STATES }) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0), g = invite(NPC, 6, 0.1)
     const [i] = mener(c, [g], { avantLaCourse: () => g.react(new THREE.Vector3(6, 0, 30)) })
@@ -201,6 +222,7 @@ function casAccroupi({ NPC, STATES }) {
 // Un mur de son côté (l'invité à 0,2 m de la ligne, le mur à 0,75 m : la place où il s'écarterait est dans le mur) : il
 // passe de l'autre côté, devant le coureur encore loin, sans jamais entrer dans le mur.
 function casMur({ NPC }) {
+  nettoyer()
   withSeed(11, () => {
     etat.obstacles = [{ minX: 4, maxX: 8, minZ: 0.75, maxZ: 3 }]
     const c = coureur(NPC, 0, 0)
@@ -216,13 +238,18 @@ function casMur({ NPC }) {
 // corps quand le couloir l'a pris, et n'en change pas tant qu'il y est (sinon il repasserait devant le coureur), même
 // quand le milieu de son empreinte, de l'ancre au corps, passe de l'autre côté.
 function casCoteGarde({ NPC }) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0), d = danseur(NPC, 2.4, -0.4, 0)
     const z0 = d.mesh.position.z
     let bas = Infinity, haut = -Infinity
-    mener(c, [d], { calmeS: 0, parImage: () => { const dz = d.mesh.position.z - z0; bas = Math.min(bas, dz); haut = Math.max(haut, dz) } })
+    const [i] = mener(c, [d], { calmeS: 0, parImage: () => {
+      const dz = d.mesh.position.z - z0
+      bas = Math.min(bas, dz); haut = Math.max(haut, dz)
+    } })
     expect(bas, 'un pas de côté, du côté de son corps (vers -z)').toBeLessThan(-0.3)
     expect(haut, 'jamais de l\'autre côté').toBeLessThanOrEqual(1e-9)
+    expect(i.vitesse, `son pas au plus vite : ${i.vitesse.toFixed(2)} m/s`).toBeLessThanOrEqual(PAS_MAX_MS + 1e-6)
   })
 }
 
@@ -230,6 +257,7 @@ function casCoteGarde({ NPC }) {
 // réaction), un PNJ mené par une routine (elle mène sa place), même accroupi par un impact (REACT, que l'accroche de
 // routine laisse au PNJ : la routine reprend à sa place à la fin de la réaction).
 function casExclus({ NPC }) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0)
     const poste = { type: 'poste', phase: 'poste', point0: null, cap0: () => 0,
@@ -247,6 +275,7 @@ function casExclus({ NPC }) {
 // Seul compte qui court dans la même scène : le coureur posé dans une autre scène (un autre monteur de mission), l'invité
 // sur sa ligne dans celle du jeu reste à sa place.
 function casAutreScene({ NPC }) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0)
     new THREE.Scene().add(c.mesh)
@@ -258,6 +287,7 @@ function casAutreScene({ NPC }) {
 // Aucun tirage : la même course, le danseur dans le couloir (il s'écarte) ou loin d'elle (il reste à sa place), tire le
 // même nombre de fois au hasard (les seuls tirages sont ceux de son minuteur d'état).
 function casSansTirage({ NPC }) {
+  nettoyer()
   const tirages = z => withSeed(11, () => {
     const c = coureur(NPC, 0, 0), d = danseur(NPC, 6, z, 0)
     for (let k = 0; k < 90; k++) for (const n of [c, d]) n.update(DT)
@@ -277,6 +307,7 @@ function casSansTirage({ NPC }) {
 // parti alors de (9,5 ; -1,5), à l'opposé d'un tir venu de (9,5 ; -10), traverse tout droit ce qui était le couloir.
 // finir(coureur) : ce qui finit la course (la mort, flee(), la libération) ; arrivee : la course finit à son point.
 function casFinDeCourse({ NPC, STATES }, finir, { arrivee = false } = {}) {
+  nettoyer()
   withSeed(11, () => {
     const c = coureur(NPC, 0, 0), g = invite(NPC, 9, 0.1)
     const f = pnj(NPC, { isCivilian: true, x: 9.5, z: -1.5, lockState: 'idle' })
@@ -294,6 +325,37 @@ function casFinDeCourse({ NPC, STATES }, finir, { arrivee = false } = {}) {
     expect(f.state).toBe(STATES.FLEE)
     expect(f.mesh.position.z, 'le fuyard a traversé').toBeGreaterThan(2)
     expect(Math.abs(f.mesh.position.x - 9.5), 'le fuyard tout droit').toBeLessThan(1e-9)
+  })
+}
+
+// Un voisin du côté où il s'écarterait (troisième relecture de 3b.13 : dans la fête de M6, le pas de côté poussait un
+// danseur dans son voisin, de 0,61 m au calme à 0,06 m). L'invité à 0,3 m de la ligne s'écarterait de 0,4 m, jusqu'au
+// bord du couloir (0,7 m) ; un autre invité, immobile, hors du couloir, de ce côté, à voisinZ. À 1,1 m (0,8 m de lui),
+// le pas s'arrête à 0,45 m de lui (PASSAGE.voisinM) : il laisse 0,05 m de l'invité dans le couloir, moins que
+// PASSAGE.retenueM, et le coureur passe encore à plus de 0,5 m ; il ne passe pas de l'autre côté. À 0,85 m (0,55 m de
+// lui), le pas qui le tient à l'écart en laisserait 0,3 m dans le couloir : il passe de l'autre côté, devant le coureur
+// encore loin. Jamais les deux invités à moins de 0,45 m l'un de l'autre, hanches contre hanches ; tous deux reviennent
+// à leur place. approche : le voisin, d'abord à 1,5 m, s'approche à 1,1 m (comme la danse porte un corps) de 1,6 à
+// 2,2 s de course, l'invité déjà écarté (de 1 à 1,5 s ; le coureur passe à 2,4 s) : son pas recule d'autant (ce que la
+// danse rapproche ne se cumule pas au pas : dans la fête de M6, mesuré dans Chrome, deux danseurs à 0,52 m au calme
+// étaient à 0,36 m, le pas resté où il était pendant que la danse les rapprochait).
+function casVoisin({ NPC }, { voisinZ = 1.1, approche = false } = {}) {
+  nettoyer()
+  withSeed(11, () => {
+    const c = coureur(NPC, 0, 0), g = invite(NPC, 6, 0.3), v = invite(NPC, 6, approche ? 1.5 : voisinZ)
+    let paire = Infinity, bas = Infinity
+    const [i, j] = mener(c, [g, v], { parImage: t => {
+      // L'écart de l'image, puis le voisin avancé pour la suivante (l'invité le voit à sa prochaine mise à jour)
+      paire = Math.min(paire, ecartDesCorps(g, v))
+      if (approche) v.mesh.position.z = 1.5 - 0.4 * Math.min(1, Math.max(0, (t - 1.6) / 0.6))
+      bas = Math.min(bas, g.mesh.position.z)
+    } })
+    expect(paire, `les deux invités au plus proche : ${paire.toFixed(3)} m`).toBeGreaterThanOrEqual(PASSAGE.voisinM - 1e-3)
+    expect(i.min, `le coureur au plus près de l'invité : ${i.min.toFixed(3)} m`).toBeGreaterThanOrEqual(ECART_MIN_M)
+    if (voisinZ > 1) expect(bas, 'jamais de l\'autre côté de la ligne').toBeGreaterThan(0.3 - 1e-9)
+    else expect(bas, 'passé de l\'autre côté, au bord du couloir').toBeLessThan(-PASSAGE.demiLargeurM + 0.05)
+    if (!approche) expect(j.loin, 'le voisin reste à sa place').toBe(0)
+    expect(i.retour, 'revenu à sa place').toBeLessThan(1e-9)
   })
 }
 
@@ -325,6 +387,14 @@ describe('les PNJ calmes font un pas de côté devant qui court vers un point, p
   it('un coureur dans une autre scène : personne ne s\'en écarte', () => casAutreScene(reel))
 
   it('aucun tirage', () => casSansTirage(reel))
+
+  it.each([1.1, 0.85])('un voisin de son côté, à z = %s m : jamais à moins de 0,45 m de lui, le coureur loin', voisinZ => {
+    casVoisin(reel, { voisinZ })
+  })
+
+  it('un voisin qui s\'approche pendant le pas : le pas recule, jamais à moins de 0,45 m de lui', () => {
+    casVoisin(reel, { approche: true })
+  })
 })
 
 // Les fins d'une course : la mort, flee() (une fuite loin d'un tir), la libération, l'arrivée au point, le coureur sorti
@@ -359,7 +429,7 @@ const REGLAGES_FAUX = [
   ['devantM à 1,5 m, à 4,8 m/s', { devantM: 1.5 }, 4.8],
   ['derriereM à 0, à 1 m/s', { derriereM: 0 }, 1],
   ['demiLargeurM à 0,45 m, à 2,5 m/s', { demiLargeurM: 0.45 }, 2.5],
-  ['pasS à 1 s, à 2,5 m/s', { pasS: 1 }, 2.5],
+  ['pasS à 1 s, à 4,8 m/s', { pasS: 1 }, 4.8],
 ]
 // Rouge sur l'écart au coureur (et non sur une autre assertion du cas)
 const rougeSurLEcart = f => {
@@ -383,6 +453,16 @@ describe('les réglages du couloir (PASSAGE), chacun tenu par une mesure', () =>
 const TEMOINS = {
   // Aucun pas de côté : le code de la première relecture de 3b.13 (seuls les fuyards laissaient passer la course)
   sansPasDeCote: ['    if (this._pasDeCote || COUREURS.size) this._laisserPasser(dt)\n', ''],
+  // Le pas de côté sans regarder les autres PNJ (le code de la seconde relecture de 3b.13)
+  sansVoisins: ['        const k = pasLibre(s, d)\n', '        const k = s * d\n'],
+  // L'écart au voisin pris depuis où il en est (le pas fait) et non depuis sa place : ce que la danse rapproche s'y cumule
+  cliquet: ['Math.min(PASSAGE.voisinM, ecart(0, 0))', 'Math.min(PASSAGE.voisinM, ecart(e.x, e.z))'],
+  // Serré contre un voisin qui s'approche, le pas recule à l'amorti, sans se presser
+  sansRecul: ['      serre = ecart(e.x, e.z) < seuil\n', '      serre = false\n'],
+  // Le voisin qui retient le pas, sans qu'il passe jamais de l'autre côté : le pas raccourci, si court soit-il, lui suffit
+  sansRetenue: ['        if (k < s * d - PASSAGE.retenueM) {', '        if (false) {'],
+  // Le voisin qui le fait toujours passer de l'autre côté, même pour quelques centimètres retenus
+  retenueNulle: ['        if (k < s * d - PASSAGE.retenueM) {', '        if (k < s * d - 1e-9) {'],
   // Le corps lu à l'ancre (mesh.position) au lieu des hanches
   ancre: ['    const [bx, bz] = this.corps()', '    const bx = pos.x, bz = pos.z'],
   // L'empreinte sans l'ancre, le corps seul (le code de la première version de cette relecture : vu rouge dans Chrome)
@@ -423,61 +503,89 @@ describe('témoins rejoués : des copies de src/npc.js', () => {
     const n = npcModifie(NEUTRE)
     casSurLaLigne(n); casCorpsDansLeCouloir(n); casAncreDansLeCouloir(n); casAccroupi(n); casMur(n); casCoteGarde(n)
     casBoucle(n, { avantM: 0.8 }); casBoucle(n, { avantM: 2.4 })
-    casExclus(n); casAutreScene(n); casSansTirage(n)
+    casExclus(n); casAutreScene(n); casSansTirage(n); casVoisin(n, { voisinZ: 1.1 }); casVoisin(n, { voisinZ: 0.85 })
+    casVoisin(n, { approche: true })
     for (const f of Object.values(FINS)) casFinDeCourse(n, f)
     casFinDeCourse(n, null, { arrivee: true })
   })
 
   it('aucun pas de côté (la première relecture) : chaque cas du couloir rouge', () => {
     const n = copie('sansPasDeCote')
-    for (const cas of [casSurLaLigne, casCorpsDansLeCouloir, casAncreDansLeCouloir, casAccroupi, casMur, casCoteGarde,
-      casBoucle, casSansTirage]) {
-      expect(rouge(() => cas(n)), cas.name).toBe(true)
+    for (const [cas, attendu] of [[casSurLaLigne, /au plus près/], [casCorpsDansLeCouloir, /au plus près/],
+      [casAncreDansLeCouloir, /l'ancre au bord du couloir/], [casAccroupi, /au plus près/], [casMur, /au plus près/],
+      [casCoteGarde, /un pas de côté/], [casBoucle, /au plus près/], [casSansTirage, /dans le couloir : un pas de côté/]]) {
+      expect(rouge(() => cas(n), attendu), cas.name).toBe(true)
     }
-    expect(rouge(() => casFinDeCourse(n, FINS.abattu)), 'casFinDeCourse').toBe(true)
+    expect(rouge(() => casFinDeCourse(n, FINS.abattu), /écarté avant la fin de la course/), 'casFinDeCourse').toBe(true)
+  })
+
+  it('le pas de côté sans regarder les autres PNJ (la seconde relecture) : il entre dans son voisin ; rouge', () => {
+    for (const voisinZ of [1.1, 0.85]) {
+      const r = rouge(() => casVoisin(copie('sansVoisins'), { voisinZ }), /les deux invités au plus proche/)
+      expect(r, `${voisinZ}`).toBe(true)
+    }
+  })
+
+  it('l\'écart au voisin pris depuis le pas fait : le voisin qui s\'approche le serre ; rouge', () => {
+    expect(rouge(() => casVoisin(copie('cliquet'), { approche: true }), /les deux invités au plus proche/)).toBe(true)
+  })
+
+  it('serré contre le voisin qui s\'approche, le pas qui recule à l\'amorti : il le laisse venir trop près ; rouge', () => {
+    expect(rouge(() => casVoisin(copie('sansRecul'), { approche: true }), /les deux invités au plus proche/)).toBe(true)
+  })
+
+  it('le voisin retient le pas sans limite : il reste dans le couloir, le coureur le frôle ; rouge', () => {
+    expect(rouge(() => casVoisin(copie('sansRetenue'), { voisinZ: 0.85 }), /au plus près|passé de l'autre côté/)).toBe(true)
+  })
+
+  it('le voisin qui retient quelques centimètres le fait passer de l\'autre côté ; rouge', () => {
+    expect(rouge(() => casVoisin(copie('retenueNulle'), { voisinZ: 1.1 }), /jamais de l'autre côté/)).toBe(true)
   })
 
   it('le corps lu à l\'ancre : le danseur au corps dans le couloir reste ; rouge', () => {
     const n = copie('ancre')
-    expect(rouge(() => casCorpsDansLeCouloir(n)), 'le corps dans le couloir').toBe(true)
-    expect(rouge(() => casBoucle(n)), 'la danse qui boucle').toBe(true)
+    expect(rouge(() => casCorpsDansLeCouloir(n), /au plus près/), 'le corps dans le couloir').toBe(true)
+    expect(rouge(() => casBoucle(n), /au plus près/), 'la danse qui boucle').toBe(true)
   })
 
   it('l\'empreinte sans l\'ancre : le corps ramené par la boucle passe devant le coureur ; l\'ancre dedans reste ; rouge', () => {
     const n = copie('sansAncre')
-    expect(rouge(() => casBoucle(n, { avantM: 0.8 })), 'la danse qui boucle').toBe(true)
-    expect(rouge(() => casAncreDansLeCouloir(n)), 'l\'ancre dans le couloir').toBe(true)
+    expect(rouge(() => casBoucle(n, { avantM: 0.8 }), /au plus près/), 'la danse qui boucle').toBe(true)
+    expect(rouge(() => casAncreDansLeCouloir(n), /l'ancre au bord du couloir/), 'l\'ancre dans le couloir').toBe(true)
   })
 
   it('le pas voulu qui raccourcit quand la boucle ramène le corps : rouge', () => {
-    expect(rouge(() => casBoucle(copie('sansGarde'), { avantM: 2.4 }))).toBe(true)
+    expect(rouge(() => casBoucle(copie('sansGarde'), { avantM: 2.4 }), /au plus près/)).toBe(true)
   })
 
-  it('le pas de côté sans regarder les murs : il entre dans le mur ; rouge', () => expect(rouge(() => casMur(copie('sansMurs')))).toBe(true))
+  it('le pas de côté sans regarder les murs : il entre dans le mur ; rouge', () => expect(rouge(() => casMur(copie('sansMurs')), /jamais dans le mur/)).toBe(true))
 
   it('le côté repris à chaque image : le danseur repasse de l\'autre côté ; rouge', () => {
-    expect(rouge(() => casCoteGarde(copie('coteRepris')))).toBe(true)
+    // Le pas sans plafond de vitesse (PASSAGE.pasMaxMS) : plafonné à 1,5 m/s, le danseur du cas, repris de l'autre côté,
+    // n'a pas le temps d'y passer ; la règle tient le côté quel que soit le réglage
+    const n = npcModifie(TEMOINS.coteRepris, { PASSAGE: { ...PASSAGE, pasMaxMS: Infinity } })
+    expect(rouge(() => casCoteGarde(n), /jamais de l'autre côté/)).toBe(true)
   })
 
-  it('jamais posé à sa place : rouge sur le retour', () => expect(rouge(() => casSurLaLigne(copie('jamaisPose')))).toBe(true))
+  it('jamais posé à sa place : rouge sur le retour', () => expect(rouge(() => casSurLaLigne(copie('jamaisPose')), /revenu à sa place/)).toBe(true))
 
-  it('le côté tiré au hasard : rouge sur les tirages', () => expect(rouge(() => casSansTirage(copie('coteAuHasard')))).toBe(true))
+  it('le côté tiré au hasard : rouge sur les tirages', () => expect(rouge(() => casSansTirage(copie('coteAuHasard')), /autant de tirages/)).toBe(true))
 
   it('la cible, l\'invité assis, le PNJ mené par une routine qui s\'écartent : rouge, chacun', () => {
-    for (const nom of ['cibleSEcarte', 'assisSEcarte', 'routineSEcarte']) expect(rouge(() => casExclus(copie(nom))), nom).toBe(true)
+    for (const nom of ['cibleSEcarte', 'assisSEcarte', 'routineSEcarte']) expect(rouge(() => casExclus(copie(nom)), /à leur place/), nom).toBe(true)
   })
 
   it('le coureur d\'une autre scène compté : l\'invité s\'en écarte ; rouge', () => {
-    expect(rouge(() => casAutreScene(copie('autreScene')))).toBe(true)
+    expect(rouge(() => casAutreScene(copie('autreScene')), /à sa place/)).toBe(true)
   })
 
   it.each([
-    ['la mort', 'mortOubliee', FINS.abattu, {}],
-    ['flee()', 'fleeGardeLePoint', FINS.flee, {}],
-    ['la libération', 'liberationOubliee', FINS.libere, {}],
-    ['l\'arrivée', 'arriveeOubliee', null, { arrivee: true }],
-    ['la sortie de la scène', 'sceneOubliee', FINS.horsScene, {}],
-  ])('la course qui ne finit pas à %s : rouge', (_, nom, finir, o) => {
-    expect(rouge(() => casFinDeCourse(copie(nom), finir, o))).toBe(true)
+    ['la mort', 'mortOubliee', FINS.abattu, {}, /la course finie, revenu à sa place/],
+    ['flee()', 'fleeGardeLePoint', FINS.flee, {}, /le fuyard a traversé/],
+    ['la libération', 'liberationOubliee', FINS.libere, {}, /la course finie, revenu à sa place/],
+    ['l\'arrivée', 'arriveeOubliee', null, { arrivee: true }, /la course finie, revenu à sa place/],
+    ['la sortie de la scène', 'sceneOubliee', FINS.horsScene, {}, /le fuyard a traversé/],
+  ])('la course qui ne finit pas à %s : rouge', (_, nom, finir, o, attendu) => {
+    expect(rouge(() => casFinDeCourse(copie(nom), finir, o), attendu)).toBe(true)
   })
 })

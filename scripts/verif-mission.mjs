@@ -507,7 +507,8 @@ const SCENARIOS = {
   // danse10, à 0,02 m, avant la relecture), part au son du coup vers la porte, à travers la piste où l'on danse toujours ;
   // les invités sur sa ligne font un pas de côté. À chaque image de sa course, mesuré dans la page : l'écart au sol de ses
   // hanches à celles de chaque autre invité (__mission().corps : le clip de danse porte le corps jusqu'à un mètre de
-  // l'ancre), 0,5 m au moins ; aucun invité en fuite, dix danseurs ; puis l'échec à la porte. PLACE : une autre des 14
+  // l'ancre), 0,5 m au moins ; aucun invité en fuite, dix danseurs ; aucune paire d'invités plus proche que son
+// écart au calme (mesuré sur 22 s avant le tir) ni que 0,45 m, hanches contre hanches ; puis l'échec à la porte. PLACE : une autre des 14
   // places de la cible hors de la piste (bar1 à bar4, dj1, dj2, baie1, baie2, assis1 à assis6 ; src/maps/m6-fete.js),
   // bar4 sans elle.
   async 'm6-perdue'() {
@@ -522,6 +523,22 @@ const SCENARIOS = {
       check(fete?.placeCible === place && fete.assise === assise, `la route ?placeCible= pose la cible en ${place}`, fete)
       const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - PLACE[0], p[2] - PLACE[1]) < 0.3)
       check(k >= 0, `la cible à sa place, en ${place}`, (await mission(c)).pnj)
+      // La fête au calme, une boucle entière du clip de danse (21,4 s ; 22 s d'horloge) : la plus petite distance de
+      // chaque paire d'invités, hanches contre hanches, la référence du pas de côté (il ne pousse pas un danseur dans
+      // son voisin : troisième relecture de 3b.13)
+      const paireJs = `(m, k, min) => m.corps.forEach((p, i) => { if (i === k) return; m.corps.forEach((q, j) => {
+        if (j <= i || j === k) return
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]), c = i + '-' + j
+        if (!(min[c] <= d)) min[c] = d }) })`
+      const calme = await js(c, `new Promise(r => {
+        const paire = ${paireJs}, min = {}, t0 = __aim().horloge
+        const f = () => {
+          paire(__mission(), ${k}, min)
+          if (__aim().horloge - t0 >= 22) return r(min)
+          requestAnimationFrame(f)
+        }
+        f()
+      })`)
       check(await aimAndShoot(c, [0, 60, -60]), 'le ciel visé au-dessus de la villa', null)
       const t0 = (await js(c, '__aim()')).horloge
       const m = await mission(c)
@@ -531,9 +548,11 @@ const SCENARIOS = {
       // course, le plus d'invités en fuite, le moins de danseurs
       const r = await js(c, `new Promise(r => {
         let pire = null, fuyards = 0, danseurs = 99, images = 0
+        const paire = ${paireJs}, paires = {}
         const f = () => {
           const m = __mission(), e = m.regles.etats
-          if (m.phase !== 'playing') return r({ pire, fuyards, danseurs, images })
+          if (m.phase !== 'playing') return r({ pire, fuyards, danseurs, images, paires })
+          paire(m, ${k}, paires)
           if (e[${k}] === 'flee') {
             images++
             const p = m.corps[${k}]
@@ -551,6 +570,15 @@ const SCENARIOS = {
       console.log(`    mesure : ${r.images} images de course ; au plus près, ${r.pire?.d} m (hanches) de l'invité ${r.pire?.i} (${r.pire?.etat}), à ${(r.pire?.t - t0).toFixed(2)} s de la balle perdue`)
       check(r.images > 60, 'la cible a couru', r.images)
       check(r.pire && r.pire.d >= 0.5, 'jamais à moins de 0,5 m d\'un invité, hanches contre hanches', r.pire)
+      // Chaque paire d'invités : jamais sous min(son écart au calme, 0,45 m), hanches contre hanches (1 cm près)
+      const serrees = Object.entries(r.paires).filter(([c, d]) => d < Math.min(calme[c] ?? Infinity, 0.45) - 0.01)
+        .map(([c, d]) => ({ paire: c, course: +d.toFixed(3), calme: +calme[c].toFixed(3) }))
+      const plusSerree = Object.entries(r.paires)
+        .map(([c, d]) => ({ paire: c, course: d, calme: calme[c], perte: Math.min(calme[c], 0.45) - d }))
+        .reduce((a, b) => (!a || b.perte > a.perte ? b : a), null)
+      console.log(`    mesure : la paire d'invités la plus rapprochée par la course, ${plusSerree.paire}, ` +
+        `${plusSerree.course.toFixed(3)} m (${plusSerree.calme.toFixed(3)} m au calme)`)
+      check(serrees.length === 0, 'aucun invité poussé dans un autre, hanches contre hanches', serrees)
       check(r.fuyards === 0 && r.danseurs === 10, 'personne d\'autre ne fuit, dix danseurs à chaque image', { fuyards: r.fuyards, danseurs: r.danseurs })
       const fin = { phase: (await mission(c)).phase, horloge: await js(c, '__aim().horloge'),
         raison: await js(c, `document.getElementById('game-over-reason').textContent`) }

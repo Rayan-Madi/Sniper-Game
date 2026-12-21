@@ -73,6 +73,24 @@ function couloirAutour(x, z, sauf, ignoree = null) {
   }
   return null
 }
+// Les PNJ construits et pas encore libérés (dispose les en retire) : ceux dont un pas de côté se tient à l'écart
+// (_laisserPasser, troisième relecture de la tâche 3b.13 du lot 3)
+const PNJS = new Set()
+// La distance au sol (m) du segment (ax ; az)-(bx ; bz) au segment (cx ; cz)-(dx ; dz) : deux empreintes, de l'ancre aux
+// hanches (NPC.corps)
+function ecartDesSegments(ax, az, bx, bz, cx, cz, dx, dz) {
+  const auPoint = (px, pz, x0, z0, x1, z1) => {
+    const ux = x1 - x0, uz = z1 - z0, l = ux * ux + uz * uz
+    const t = l > 0 ? Math.max(0, Math.min(1, ((px - x0) * ux + (pz - z0) * uz) / l)) : 0
+    return Math.hypot(px - x0 - t * ux, pz - z0 - t * uz)
+  }
+  const cote = (x0, z0, x1, z1, px, pz) => (x1 - x0) * (pz - z0) - (z1 - z0) * (px - x0)
+  const c1 = cote(ax, az, bx, bz, cx, cz), c2 = cote(ax, az, bx, bz, dx, dz)
+  const c3 = cote(cx, cz, dx, dz, ax, az), c4 = cote(cx, cz, dx, dz, bx, bz)
+  if (((c1 > 0 && c2 < 0) || (c1 < 0 && c2 > 0)) && ((c3 > 0 && c4 < 0) || (c3 < 0 && c4 > 0))) return 0
+  return Math.min(auPoint(ax, az, cx, cz, dx, dz), auPoint(bx, bz, cx, cz, dx, dz),
+    auPoint(cx, cz, ax, az, bx, bz), auPoint(dx, dz, ax, az, bx, bz))
+}
 // Les caps de qui s'écarte d'une course (_cederLePassage), dans l'ordre : [le long de la course, en s'éloignant du coureur ;
 // en travers, du côté où il est] : à angle droit, de biais en s'éloignant du coureur, de biais vers lui, le long
 const ECARTS = [[0, 1], [Math.SQRT1_2, Math.SQRT1_2], [-Math.SQRT1_2, Math.SQRT1_2], [1, 0]]
@@ -358,6 +376,7 @@ export class NPC {
     this.routineType    = routine?.type ?? null
     this.vitesseRoutine = 0
     this.evenements     = []
+    PNJS.add(this)
   }
 
   _pickInterval() {
@@ -774,7 +793,12 @@ export class NPC {
   // accroupi par un impact, accroupi ; un PNJ qui marche dévie, puis reprend sa ligne. Le pas est amorti (accéléré puis
   // freiné, PASSAGE.pasS) ; tant qu'il est dans le couloir, il garde son côté (sur la ligne même, il changerait d'une
   // image à l'autre) et son pas ne raccourcit pas (le corps ramené à l'ancre par la boucle, la danse l'en reportera
-  // aussi loin). Aucun tirage.
+  // aussi loin). Les autres PNJ vivants de la scène (troisième relecture : le pas poussait un danseur dans son voisin) :
+  // le pas ne mène pas son empreinte à moins de PASSAGE.voisinM de la leur (de leur ancre à leurs hanches), ni plus près
+  // que la danse seule ne les met, lui à sa place ; il s'arrête avant, et s'il laisse ainsi plus de PASSAGE.retenueM de
+  // l'empreinte dans le couloir, il passe de l'autre côté ; serré contre un autre que la danse rapproche, il recule sans
+  // amorti. Jamais plus vite que PASSAGE.pasMaxMS (quatrième relecture : à 3 m/s, les pieds d'un danseur patinaient).
+  // Aucun tirage.
   _laisserPasser(dt) {
     let e = this._pasDeCote
     if (this.state === STATES.FLEE || this.isTarget || this.assis || this.routine) { this._pasDeCote = null; return }
@@ -786,6 +810,7 @@ export class NPC {
     const hx = bx - ex, hz = bz - ez
     const m = couloirAutour(hx, hz, this) || couloirAutour(ax, az, this)
     let cx = 0, cz = 0   // le pas voulu, depuis sa place
+    let serre = false
     if (m) {
       if (!e) e = this._pasDeCote = { x: 0, z: 0, vx: 0, vz: 0, cote: 0, d: 0 }
       // Son empreinte en travers de la course, de l'ancre au corps (la danse porte l'un loin de l'autre, puis l'y ramène)
@@ -793,6 +818,29 @@ export class NPC {
       const bas = Math.min(la, lh), haut = Math.max(la, lh)
       const cote = e.cote || (bas + haut >= 0 ? 1 : -1)
       cx = e.x; cz = e.z
+      // Les empreintes des autres PNJ vivants de la scène, hors des coureurs, et l'écart de la sienne à la plus proche,
+      // décalée de (x ; z) depuis sa place
+      const autres = []
+      for (const n of PNJS) {
+        if (n === this || !n.alive || COUREURS.has(n) || n.mesh.parent !== this.mesh.parent) continue
+        const [qx, qz] = n.corps()
+        autres.push([n.mesh.position.x, n.mesh.position.z, qx, qz])
+      }
+      const ecart = (x, z) => autres.reduce((p, [px, pz, qx, qz]) =>
+        Math.min(p, ecartDesSegments(ax + x, az + z, hx + x, hz + z, px, pz, qx, qz)), Infinity)
+      // Le pas ne le mène pas à moins de PASSAGE.voisinM d'un autre, ni plus près de lui que la danse seule, à sa place
+      // (s'ils y sont plus près l'un de l'autre) : le pas suit ce que la danse fait des deux corps, image par image
+      const seuil = Math.min(PASSAGE.voisinM, ecart(0, 0)) - 1e-6
+      // Le pas le plus long de ce côté (s), de sa place à d (celui qui sortirait toute l'empreinte du couloir, m), qui le
+      // tient ainsi à l'écart des autres
+      const pasLibre = (s, d) => {
+        const en = k => ecart(-m.uz * s * k, m.ux * s * k) >= seuil
+        let k0 = 0, k1 = s * d
+        if (en(k1)) return k1
+        for (let i = 0; i < 12; i++) { const k = (k0 + k1) / 2; if (en(k)) k0 = k; else k1 = k }
+        return k0
+      }
+      let repli = null   // le pas que lui laissent les autres PNJ, faute de mieux
       for (const s of [cote, -cote]) {
         // Le long de la normale (-uz ; ux), jusqu'à ce que toute l'empreinte soit hors du couloir, de ce côté ; jamais
         // moins que le pas déjà voulu de ce côté (le corps ramené à l'ancre, la danse l'en reportera aussi loin)
@@ -801,17 +849,34 @@ export class NPC {
         const x = -m.uz * d, z = m.ux * d
         if (blocked(ax + x, az + z) || blocked(hx + x, hz + z) || couloirAutour(ax + x, az + z, this, m.c) ||
           couloirAutour(hx + x, hz + z, this, m.c)) continue
-        e.cote = s; e.d = d; cx = x; cz = z
+        // Un autre PNJ de ce côté : le pas s'arrête avant lui ; il lui suffit s'il laisse au plus PASSAGE.retenueM de
+        // l'empreinte dans le couloir (le coureur passe encore à l'écart), sinon il essaie l'autre côté ; les deux trop
+        // courts, il fait le plus long des deux
+        const k = pasLibre(s, d)
+        if (k < s * d - PASSAGE.retenueM) { if (!repli || k > repli.k) repli = { s, k }; continue }
+        repli = null
+        e.cote = s; e.d = s * k; cx = -m.uz * e.d; cz = m.ux * e.d
         break
       }
+      if (repli) { e.cote = repli.s; e.d = repli.s * repli.k; cx = -m.uz * e.d; cz = m.ux * e.d }
+      // Déjà trop près d'un autre (la danse les rapproche) : il recule vers ce pas sans attendre l'amorti
+      serre = ecart(e.x, e.z) < seuil
     } else if (!e) return
     else { e.cote = 0; e.d = 0 }
-    // Amorti critique vers le pas voulu (un ressort sans rebond, stable à toute cadence)
+    // Amorti critique vers le pas voulu (un ressort sans rebond, stable à toute cadence) ; serré contre un autre, droit
+    // vers lui
     const w = 2 / PASSAGE.pasS, k = w * dt, f = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k)
     const dx = e.x - cx, dz = e.z - cz
     const tx = (e.vx + w * dx) * dt, tz = (e.vz + w * dz) * dt
     e.vx = (e.vx - w * tx) * f; e.vz = (e.vz - w * tz) * f
-    let nx = cx + (dx + tx) * f, nz = cz + (dz + tz) * f
+    let nx = serre ? cx : cx + (dx + tx) * f, nz = serre ? cz : cz + (dz + tz) * f
+    if (serre) { e.vx = 0; e.vz = 0 }
+    // Jamais plus vite que PASSAGE.pasMaxMS : un pas de danse qui glisse plus vite, les pieds patinent
+    const pas = Math.hypot(nx - e.x, nz - e.z), max = PASSAGE.pasMaxMS * dt
+    if (pas > max) {
+      nx = e.x + (nx - e.x) * max / pas; nz = e.z + (nz - e.z) * max / pas
+      e.vx = (nx - e.x) / dt; e.vz = (nz - e.z) / dt
+    }
     // Revenu : à sa place au millimètre, presque arrêté, il y est posé
     if (!m && Math.hypot(nx, nz) < 1e-3 && Math.hypot(e.vx, e.vz) < 1e-2) { nx = 0; nz = 0; this._pasDeCote = null }
     pos.x += nx - e.x; pos.z += nz - e.z
@@ -1084,6 +1149,7 @@ export class NPC {
     if (this.disposed) return
     this.disposed = true
     COUREURS.delete(this)
+    PNJS.delete(this)
     if (this.mixer) {
       this.mixer.stopAllAction()
       this.mixer.uncacheRoot(this.character.model)

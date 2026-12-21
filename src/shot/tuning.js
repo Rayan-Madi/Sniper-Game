@@ -151,16 +151,25 @@ export const FUITE = {
 // relectures de la tâche 3b.13 du lot 3). Le couloir de sa course : les fuyards n'y entrent pas (NPC._cederLePassage),
 // les PNJ calmes en sortent d'un pas de côté, puis reviennent à leur place (NPC._laisserPasser, src/npc.js). Mesuré
 // (tests/npc.passage.test.js : un invité immobile à 0,1 m de la ligne, 0,5 m au moins exigés entre les deux corps), le
-// coureur de 1 à 5,6 m/s, l'invité au plus près à 0,58 m (5,6 m/s) à 0,70 m (1 m/s). Chaque valeur changée seule casse :
+// coureur de 1 à 5,6 m/s, l'invité au plus près à 0,65 m (5,6 m/s) à 0,70 m (1 m/s). Chaque valeur changée seule casse :
 // devantM à 1,5 m, 0,46 m à 4,8 m/s (les frères de M2 ; à 2 m, 0,52 m à 5,6 m/s, de justesse) ; derriereM à 0, 0,46 m à
 // 1 m/s (l'invité revient dans le dos du coureur ; 0,50 m à 1,3 m/s, le départ en marchant de 3b.14) ; demiLargeurM à
-// 0,45 m, 0,45 m ; pasS à 1 s, 0,45 m à 2,5 m/s (la fuite de M6). Chacun de ces quatre témoins y est rejoué.
+// 0,45 m, 0,45 m ; pasS à 1 s, 0,36 m à 4,8 m/s (0,56 m à 2,5 m/s, la fuite de M6). Chacun de ces quatre témoins y est
+// rejoué. pasMaxMS, voisinM et retenueM sont tenus par leurs propres mesures (la vitesse du pas, l'écart entre deux
+// invités, le côté du pas : tests/npc.passage.test.js et tests/m6.fete.test.js).
 export const PASSAGE = {
   demiLargeurM: 0.7,    // le couloir, de part et d'autre de la ligne du coureur (m) : deux corps se frôlent à 0,45 m
-  devantM: 2.5,         // il s'étend jusqu'à cette distance devant le coureur (m : 1 s de course à 2,5 m/s, la fuite de M6)
+  devantM: 3.5,         // il s'étend jusqu'à cette distance devant le coureur (m : 1,4 s de course à 2,5 m/s, la
+                        //   fuite de M6 : le pas de côté, plafonné à pasMaxMS, commence assez tôt ; 2,5 m avant la
+                        //   quatrième relecture de 3b.13)
   derriereM: 0.5,       // et depuis cette distance derrière lui (m) : à sa hauteur, on s'écarte encore
-  pasS: 0.3,            // le pas de côté d'un PNJ calme, son temps d'amorti (s) : 0,7 m faits à 97 % en 0,8 s, 1,7 m/s au plus ;
-                        //   1,2 m (un danseur dont l'empreinte, de l'ancre aux hanches, passe la ligne) à 3 m/s au plus
+  pasS: 0.3,            // le pas de côté d'un PNJ calme, son temps d'amorti (s) : 0,7 m faits à 97 % en 0,8 s
+  pasMaxMS: 1.5,        // et sa vitesse au plus (m/s) : 1,2 m (un danseur dont l'empreinte, de l'ancre aux hanches,
+                        //   passe la ligne) en 1 s environ ; à 3 m/s (sans elle), les pieds du danseur patinaient
+  voisinM: 0.45,        // le pas de côté ne mène pas son empreinte (de l'ancre aux hanches) plus près d'un autre PNJ
+                        //   (m : épaule contre épaule), ni plus près que la danse seule ne les met, lui à sa place
+  retenueM: 0.2,        // ce qu'un autre PNJ peut retenir du pas de côté, l'empreinte encore dans le couloir (m : le
+                        //   couloir, 0,7 m, moins l'écart voulu au coureur, 0,5 m) ; au-delà, il passe de l'autre côté
 }
 
 // ─── Pluie du port (M3) ────────────────────────────────────────────
