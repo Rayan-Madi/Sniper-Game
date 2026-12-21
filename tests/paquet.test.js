@@ -52,7 +52,7 @@ describe('paquet Electron (package.json)', () => {
     expect(positifs.map(tete)).toEqual(expect.arrayContaining(['dist', 'electron']))
   })
 
-  // extraResources (copiés dans resources/, à côté d'app.asar) et extraFiles (à côté de Sniper.exe) échappent à
+  // extraResources (copiés dans resources/, à côté d'app.asar) et extraFiles (à côté de Line.exe) échappent à
   // build.files, et build.win reprend files, extraResources et extraFiles pour Windows seul : même règle partout, sans
   // rien y exiger (aucun n'est utilisé aujourd'hui).
   it('extraResources, extraFiles et les réglages de build.win suivent la même règle que build.files', () => {

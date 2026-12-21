@@ -25,7 +25,7 @@ function createWindow() {
     width: 1280,
     height: 720,
     resizable: true,
-    title: 'Sniper',
+    title: 'Line',
     backgroundColor: '#000000',
     show: !fumee,   // fumée : jamais de fenêtre visible, le bureau reste intact
     webPreferences: {
@@ -49,7 +49,7 @@ app.whenReady().then(createWindow)
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 
 // ─── Fumée du livrable (spec du lot 5 §3.2, tâche E1) ──────────────────────────────────────────────────────────────
-// « electron . --fumee » (scripts/fumee.mjs), plus tard « Sniper.exe --fumee » (le jeu empaqueté) : le jeu construit
+// « electron . --fumee » (scripts/fumee.mjs), plus tard « Line.exe --fumee » (le jeu empaqueté) : le jeu construit
 // se lance hors ligne dans une fenêtre CACHÉE, sans son, sur le profil jetable que lui passe scripts/fumee.mjs
 // (--profil=<dossier vide>, obligatoire : jamais la sauvegarde du joueur), toute requête http, https, ws ou wss bloquée
 // et comptée. Il écrit « [fumee] debut » dès son départ (le script y reconnaît un exécutable qui connaît ce mode), joue
@@ -57,6 +57,17 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
 // sortie, puis quitte : code 0 si rien n'a échoué ni été bloqué, 1 sinon. Au délai de garde, la fumée se ferme seule,
 // rouge.
 const fs = require('fs')
+
+// Données du jeu installé (localStorage : sauvegarde sniper-save, réglages sniper-settings). Electron les range dans un
+// dossier nommé d'après productName : le jeu s'appelle LINE depuis le 26 nov. 2026 (conception LINE, D3), mais le
+// dossier garde l'ancien nom, sans quoi les joueurs repartiraient de zéro. Jamais en développement (electron . --dev),
+// ni pendant la fumée, qui pose son profil jetable (preparerFumee).
+const DOSSIER_DONNEES = 'Sniper'
+if (app.isPackaged && !fumee) {
+  const donnees = path.join(app.getPath('appData'), DOSSIER_DONNEES)
+  fs.mkdirSync(donnees, { recursive: true })   // setPath refuse un dossier qui n'existe pas (Electron 42)
+  app.setPath('userData', donnees)
+}
 const CLE_SAUVEGARDE = 'sniper-save'           // src/upgrades.js, saveProgress
 const REPRENDRE_M3 = 'REPRENDRE : MISSION 3'   // src/main.js, refreshMenuButtons
 // M3 en cours, son briefing pas encore vu : REPRENDRE joue la cinématique m3, puis la mission

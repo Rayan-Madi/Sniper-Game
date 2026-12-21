@@ -1,7 +1,7 @@
 // Fumée du livrable Electron, hors ligne et sans fenêtre visible (spec du lot 5 §3.2 et §8 critère 12 ; plan, tâche
 // E1) : lance le jeu construit en mode --fumee (electron/main.js joue le scénario dans la page), lit la ligne
 // « [fumee] {json} » de sa sortie et rend le verdict.
-// Usage : node scripts/fumee.mjs [--exe=release/win-unpacked/Sniper.exe], par le verrou Chrome sur la machine partagée
+// Usage : node scripts/fumee.mjs [--exe=release/win-unpacked/Line.exe], par le verrou Chrome sur la machine partagée
 //   sans --exe : « electron . --fumee » avec l'Electron de node_modules, sur dist/ (prérequis : npx vite build)
 //   --exe=…    : l'exécutable empaqueté (tâche E2, prérequis : npm run dist), lancé avec --fumee
 // Refus avant tout lancement (code 2, aucun profil créé), dans cet ordre : argument autre qu'un seul --exe=<chemin non
@@ -29,7 +29,7 @@ const DELAI_FLUX_MS = 2000                    // après la sortie d'Electron, at
 const DELAI_ARRET_MS = 10 * 1000              // après l'arrêt au délai de garde : Electron toujours là, plus attendu
 // Ctrl+C, Ctrl+Pause, console fermée ; SIGTERM n'arrive que sous POSIX (Windows ne le délivre jamais à node)
 const SIGNAUX = ['SIGINT', 'SIGBREAK', 'SIGHUP', 'SIGTERM']
-const USAGE = 'usage : node scripts/fumee.mjs [--exe=<exécutable empaqueté, par exemple release/win-unpacked/Sniper.exe>]'
+const USAGE = 'usage : node scripts/fumee.mjs [--exe=<exécutable empaqueté, par exemple release/win-unpacked/Line.exe>]'
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 // Arguments : rien, ou un seul --exe=<chemin non vide>. Tout autre argument est refusé : un « --exe chemin » (espace)

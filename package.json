@@ -13,7 +13,7 @@
   },
   "build": {
     "appId": "com.sniper.game",
-    "productName": "Sniper",
+    "productName": "Line",
     "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "release"
@@ -30,7 +30,7 @@
     },
     "nsis": {
       "oneClick": true,
-      "shortcutName": "Sniper"
+      "shortcutName": "Line"
     }
   },
   "devDependencies": {

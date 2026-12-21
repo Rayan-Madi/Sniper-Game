@@ -36,7 +36,7 @@ const nodeRequire = createRequire(import.meta.url)
 // require lève au chargement (« Cannot find module », comme un module absent du paquet) ; l'exception va alors, comme
 // dans Electron 42.5.0 (lib/browser/init.ts, lu dans node_modules/electron/dist/electron.exe), au gestionnaire
 // « uncaughtException » de l'application, et sans lui à celui d'Electron, qui ouvre sa boîte de dialogue (vu.boite).
-function lancerMain({ argv = ['electron', '.'], page = null, sortieDifferee = false, modules = {}, absent = null } = {}) {
+function lancerMain({ argv = ['electron', '.'], page = null, sortieDifferee = false, modules = {}, absent = null, empaquete = false, appData = null } = {}) {
   const vu = { fenetres: [], gardes: [], chemins: {}, codes: [], lignes: [], vidages: [], muet: null, ralenti: null, gestionnaires: {}, requis: [], boite: null }
   class WebContents extends EventEmitter {
     constructor() {
@@ -66,6 +66,8 @@ function lancerMain({ argv = ['electron', '.'], page = null, sortieDifferee = fa
       on() {},
       quit() {},
       exit: code => { vu.codes.push(code) },
+      isPackaged: empaquete,
+      getPath: n => { if (n === 'appData' && appData) return appData; throw new Error(`getPath(${n}) non simulé`) },
       setPath: (nom, chemin) => {
         if (!/^([A-Za-z]:[\\/]|[\\/]{2})/.test(chemin)) throw new Error('Path must be absolute')
         if (!existsSync(chemin)) throw new Error(`dossier inexistant : ${chemin}`)
@@ -220,6 +222,16 @@ const FUMEE = ['electron', '.', '--fumee', `--profil=${PROFIL}`]
 afterAll(() => { rmSync(PROFIL, { recursive: true, force: true }) })
 
 describe('electron/main.js --fumee : fenêtre cachée, profil jetable, réseau bloqué', () => {
+  it('--fumee du jeu empaqueté : le profil jetable, jamais le dossier des sauvegardes du joueur (ni créé, ni pris)', async () => {
+    const appData = mkdtempSync(join(tmpdir(), 'fumee-appdata-'))
+    try {
+      const vu = lancerMain({ argv: FUMEE, empaquete: true, appData })
+      await fenetre(vu)
+      expect(vu.chemins).toEqual({ userData: PROFIL, sessionData: PROFIL })
+      expect(existsSync(join(appData, 'Sniper'))).toBe(false)
+    } finally { rmSync(appData, { recursive: true, force: true }) }
+  })
+
   it('--fumee : la fenêtre est cachée (show: false), sans son, et la page tourne comme au premier plan', async () => {
     const vu = lancerMain({ argv: FUMEE })
     await fenetre(vu)
@@ -782,8 +794,8 @@ describe('scripts/fumee.mjs : lecture du résultat, verdict, commande, arguments
       .toEqual({ commande: 'E.exe', args: [racine, '--fumee', '--profil=P'] })
     // le jeu empaqueté se vérifie sans le binaire Electron de node_modules (copie installée avec --ignore-scripts)
     const absent = () => { throw new Error('Electron failed to install correctly') }
-    expect(S.commandeFumee({ racine, profil: 'P', electron: absent, exe: 'release/win-unpacked/Sniper.exe' }))
-      .toEqual({ commande: join(racine, 'release', 'win-unpacked', 'Sniper.exe'), args: ['--fumee', '--profil=P'] })
+    expect(S.commandeFumee({ racine, profil: 'P', electron: absent, exe: 'release/win-unpacked/Line.exe' }))
+      .toEqual({ commande: join(racine, 'release', 'win-unpacked', 'Line.exe'), args: ['--fumee', '--profil=P'] })
   })
 
   it('binaire Electron de node_modules : son chemin s\'il est installé, sinon une erreur qui dit quoi faire, sans require(\'electron\') (qui le téléchargerait)', () => {
@@ -820,8 +832,8 @@ describe('scripts/fumee.mjs : lecture du résultat, verdict, commande, arguments
 
   it('arguments : rien, ou un seul --exe=<chemin non vide> ; tout autre argument est refusé avec l\'usage', () => {
     expect(S.lireArguments([])).toEqual({ exe: null })
-    expect(S.lireArguments(['--exe=release/win-unpacked/Sniper.exe'])).toEqual({ exe: 'release/win-unpacked/Sniper.exe' })
-    const refus = [[['--exe', 'release/win-unpacked/Sniper.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule'],
+    expect(S.lireArguments(['--exe=release/win-unpacked/Line.exe'])).toEqual({ exe: 'release/win-unpacked/Line.exe' })
+    const refus = [[['--exe', 'release/win-unpacked/Line.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule'],
       [['--exe=a.exe', '--exe=b.exe'], '--exe=b.exe']]
     for (const [argv, fautif] of refus) {
       const { erreur, exe } = S.lireArguments(argv)
@@ -847,7 +859,7 @@ describe('scripts/fumee.mjs : lecture du résultat, verdict, commande, arguments
       const sources = ['src/', 'src/a.js', 'src/gfx/', 'src/gfx/b.js', 'public/', 'public/models/', 'public/models/c.glb', 'index.html',
         'vite.config.js', 'package.json', 'package-lock.json']
       expect(chemins()).toEqual([...sources].sort())
-      expect(chemins({ exe: 'release/win-unpacked/Sniper.exe' })).toEqual(['electron/', 'electron/main.js', ...sources].sort())
+      expect(chemins({ exe: 'release/win-unpacked/Line.exe' })).toEqual(['electron/', 'electron/main.js', ...sources].sort())
       expect(S.fichiersDuBuild(bac.racine).every(f => f.date === 1000 * 1000)).toBe(true)
     } finally {
       bac.fermer()
@@ -862,7 +874,7 @@ describe('scripts/fumee.mjs lancé dans un bac à sable : refus avant tout lance
     const bac = bacASable()
     try {
       bac.poser('dist/index.html', '<!doctype html>')
-      for (const [args, fautif] of [[['--exe', 'release/win-unpacked/Sniper.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule']]) {
+      for (const [args, fautif] of [[['--exe', 'release/win-unpacked/Line.exe'], '--exe'], [['--exe='], '--exe='], [['--bidule'], '--bidule']]) {
         const r = bac.executer(...args)
         expect(r.stderr, args.join(' ')).toContain(`argument refusé : « ${fautif} »`)
         expect(r.stderr, args.join(' ')).toContain('usage : node scripts/fumee.mjs [--exe=')
@@ -952,7 +964,7 @@ describe('scripts/fumee.mjs avec un lancement factice : --exe, puis pendant la f
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
   const SIGNAUX = ['SIGINT', 'SIGBREAK', 'SIGHUP', 'SIGTERM']
-  const EXE = 'release/win-unpacked/Sniper.exe'
+  const EXE = 'release/win-unpacked/Line.exe'
   const flux = () => Object.assign(new EventEmitter(), { setEncoding() {} })
   function bacPret() {
     const bac = bacASable()
@@ -1058,7 +1070,7 @@ describe('scripts/fumee.mjs avec un lancement factice : --exe, puis pendant la f
     const bac = bacPret()
     try {
       paquet(bac, AVEC_FUMEE)
-      for (const exe of ['release/win-unpaked/Sniper.exe', 'release/win-unpacked']) {
+      for (const exe of ['release/win-unpaked/Line.exe', 'release/win-unpacked']) {
         const s = lancerScript(bac, refus, [`--exe=${exe}`])
         expect(s.lances, exe).toEqual([])
         expect(s.texte('erreur'), exe).toBe(`exécutable introuvable : ${join(bac.racine, exe)}`)
@@ -1075,9 +1087,9 @@ describe('scripts/fumee.mjs avec un lancement factice : --exe, puis pendant la f
     const bac = bacPret()
     try {
       paquet(bac, "electron/main.js : const isDev = process.argv.includes('--dev')")
-      bac.poser('release/sans-asar/Sniper.exe', 'faux exécutable : un fichier texte, jamais lancé')
+      bac.poser('release/sans-asar/Line.exe', 'faux exécutable : un fichier texte, jamais lancé')
       bac.poser('release/sans-asar/resources/app/electron/main.js', "const isDev = process.argv.includes('--dev')")
-      for (const exe of [EXE, 'release/sans-asar/Sniper.exe']) {
+      for (const exe of [EXE, 'release/sans-asar/Line.exe']) {
         const s = lancerScript(bac, refus, [`--exe=${exe}`])
         expect(s.lances, exe).toEqual([])
         expect(s.texte('erreur'), exe).toContain('exécutable sans mode --fumee : relancer npm run dist')

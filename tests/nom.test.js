@@ -26,4 +26,11 @@ describe('le nom du jeu : LINE', () => {
   it('titre du README', () => {
     expect(lire('README.md').split(/\r?\n/)[0]).toMatch(/^# .*\bLINE$/)
   })
+
+  it('paquet : l\'exécutable et le raccourci s\'appellent Line ; l\'identité de l\'installeur reste (sinon un second jeu s\'installerait à côté)', () => {
+    const pkg = JSON.parse(lire('package.json'))
+    expect(pkg.build.productName).toBe('Line')
+    expect(pkg.build.nsis.shortcutName).toBe('Line')
+    expect(pkg.build.appId).toBe('com.sniper.game')
+  })
 })
