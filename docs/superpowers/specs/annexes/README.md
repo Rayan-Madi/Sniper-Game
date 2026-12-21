@@ -543,6 +543,57 @@ Captures gelées du jeu, v1 contre v2 (`scripts/shots.mjs`, `BASE_URL=http://loc
 
 **Relecture de C5 (24 novembre 2026)** : v1 et v2 recapturées par le relecteur (`shots/c5-revue/`, non versionné, même script), prologue A à 6 000 ms et épilogue (libres) à 40 000 ms. Entre elles, le même jour : 5 pixels d'écart 1 au prologue A, identiques à l'octet à l'épilogue. Contre les captures du 2 novembre, v1 comme v2 : 98 184 pixels, écart 34, au prologue A ; 78 126 à 78 338 pixels, écart 23, à l'épilogue ; sur toute l'image, des contours décalés d'une fraction de pixel. L'écart vient de l'environnement, pas de C5 : Chrome a été mis à jour entre les deux dates (dossier de la version 158.0.8127.38 installé le 23 novembre). Les captures de `shots/c5/` ne servent donc de référence à aucune comparaison ultérieure : C6 et les suivantes capturent la v1 et la v2 dans la même séance (spec §1, « Gel des captures »).
 
+### Vérification finale, tâche C17 (`2026-10-28-cine-c17-v1.json`, `2026-10-28-cine-v2.json`)
+
+Mesures du 21 décembre 2026, de 14 h 17 à 14 h 50, les 10 cas à processeur ralenti 4 fois, servis par le Vite de la copie `Sniper-Game-cine` (port 5186) sur la branche `cine-v2` après la fusion de `main` (5e9c053, puis 08536d3), en quatre passes alternées dans la même séance : v1, v2, v1, v2, chacune sous le verrou Chrome de la machine. La v1 est servie en posant le temps de la passe les huit scènes générées de `87266d8` (la fusion du socle C0 à C5 bis dans `main` : scènes de la v1 avec les jumelles de C4 et l'hygiène de C5, avant toute scène de la v2) ; m5 est la même scène des deux côtés (tâche C16, après le bar). Le champ `commit` vaut « 08536d3 (modifié) » dans les deux annexes, que l'annexe départage (`c17-v1` : v1 ; `v2` : v2). 40 mesures, toutes finies sans erreur, dans les mêmes conditions (page de 1280 × 720 visible, composition sur la carte graphique ; aucun modèle à bloquer depuis le chargement à la demande du lot 5). Machine de Rayan partagée avec d'autres chantiers (une suite de tests d'une autre copie pendant une partie de la séance) ; étalon de 39,8 à 47,4 ms.
+
+Durées en ms, « passe 1 / passe 2 », colonnes comme pour la référence de la v1 :
+
+| Cas | Version | p50 | p95 | max (à s) | images lentes | images par seconde | animations en cours au plus (à s) |
+|---|---|---|---|---|---|---|---|
+| m1 | v1 | 5,6 / 5,6 | 5,7 / 5,7 | 206 (14,3) / 189 (10,4) | 26 / 24 | 169 / 172 | 62 (1,1) / 63 (4,5) |
+| m1 | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 211 (15,1) / 239 (0,2) | 31 / 31 | 168 / 166 | 63 (1,6) / 63 (1,7) |
+| m2 | v1 | 5,6 / 5,6 | 5,7 / 5,6 | 361 (0,4) / 400 (1,5) | 24 / 23 | 164 / 168 | 28 (16,3) / 26 (16,4) |
+| m2 | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 245 (0,2) / 439 (15,8) | 25 / 26 | 167 / 164 | 28 (22,0) / 30 (16,3) |
+| m3 | v1 | 5,6 / 5,6 | 22,2 / 5,7 | 489 (1,2) / 406 (1,0) | 244 / 29 | 99 / 165 | 45 (32,3) / 45 (32,3) |
+| m3 | v2 | 5,6 / 5,6 | 5,7 / 11,1 | 622 (1,3) / 606 (1,6) | 39 / 48 | 159 / 157 | 45 (1,3) / 47 (1,0) |
+| m4 | v1 | 11,1 / 5,6 | 55,6 / 5,7 | 472 (0,5) / 261 (0,3) | 577 / 21 | 51 / 171 | 23 (1,2) / 23 (10,7) |
+| m4 | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 328 (0,3) / 339 (0,3) | 30 / 30 | 166 / 165 | 23 (10,7) / 23 (19,5) |
+| m5 (v1 des deux côtés) | v1 | 5,6 / 5,6 | 11,1 / 5,7 | 1 083 (1,1) / 911 (0,9) | 30 / 24 | 159 / 169 | 40 (18,5) / 40 (18,4) |
+| m5 (v1 des deux côtés) | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 900 (0,9) / 939 (0,9) | 25 / 21 | 169 / 167 | 40 (18,3) / 40 (18,4) |
+| m6 | v1 | 5,6 / 5,6 | 11,1 / 11,0 | 283 (20,6) / 278 (20,6) | 27 / 21 | 162 / 164 | 70 (1,0) / 71 (1,0) |
+| m6 | v2 | 5,6 / 5,6 | 11,1 / 11,1 | 244 (0,2) / 256 (0,3) | 34 / 40 | 158 / 151 | 71 (1,1) / 71 (1,1) |
+| épilogue, libres | v1 | 5,6 / 5,6 | 5,7 / 16,2 | 595 (1,5) / 450 (1,2) | 32 / 38 | 165 / 137 | 45 (26,0) / 45 (25,9) |
+| épilogue, libres | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 461 (1,3) / 478 (1,4) | 38 / 37 | 164 / 164 | 45 (37,6) / 45 (37,7) |
+| épilogue, enfermés | v1 | 5,6 / 12,3 | 5,7 / 20,6 | 439 (1,2) / 441 (1,3) | 35 / 51 | 166 / 71 | 46 (26,3) / 46 (26,3) |
+| épilogue, enfermés | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 456 (1,3) / 472 (1,4) | 46 / 47 | 164 / 163 | 45 (37,9) / 45 (37,9) |
+| prologue A | v1 | 5,6 / 12,4 | 5,7 / 20,6 | 267 (0,5) / 368 (0,5) | 14 / 15 | 171 / 71 | 13 (13,1) / 13 (13,2) |
+| prologue A | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 389 (0,6) / 428 (0,6) | 19 / 21 | 165 / 158 | 23 (13,2) / 23 (13,2) |
+| prologue B | v1 | 5,6 / 5,6 | 5,7 / 16,4 | 483 (0,8) / 472 (0,8) | 35 / 40 | 170 / 140 | 20 (14,6) / 20 (14,5) |
+| prologue B | v2 | 5,6 / 5,6 | 5,7 / 5,7 | 506 (38,8) / 483 (38,8) | 63 / 68 | 168 / 167 | 32 (45,6) / 36 (45,6) |
+
+Ce qu'on y lit (plafonds de la spec §3.6, lecture A de la décision D8, en vigueur tant que Rayan ne l'a pas tranchée) :
+
+- **p95 : sous 22 ms partout, et jamais au-delà de 1,15 fois la plus grande p95 de la v1.** La v2 est à 5,7 ms dans les deux passes de huit cas sur dix, à 5,7 et 11,1 ms en m3, à 11,1 ms en m6 (11,1 et 11,0 pour la v1). Les sauts de la v1 (m3 à 22,2, m4 à 55,6, épilogue et prologues de 16,2 à 20,6 ms, avec 71 images par seconde au lieu de 165) tombent sur des passes où la machine était chargée par d'autres chantiers : la v1 de la même scène, à l'autre passe, est à 5,7 ms. Aucun dépassement de la v2 ne se répète sur deux passes.
+- **Animations en cours : dans les plafonds.** Au plus 40 là où la v1 tient 40 : m2 (30), m4 (23), m5 (40, la même scène), prologue A (23 contre 13 : les rigoles, le feu d'avion et des transitions de C6), prologue B (36 contre 20, vers 45,6 s : les fils et les grains de poussière de C8). Au plus le maximum de la v1 là où elle dépasse déjà 40 : m1 63 (63), m6 71 (71 dans cette séance, 70 en C3 : lecture notée en C15), épilogue 45 (45 et 46), m3 47 (45 dans cette séance, 47 en C3 et dans le texte de D8). En m3, le sommet de la v2 n'est plus vers 32 s (le plan qui se dessine, 45 des deux côtés) mais au montage de la scène, vers 1 s.
+- **Images par seconde et images lentes** : la v2 tient 151 à 169 images par seconde dans les vingt mesures ; elle a un peu plus d'images lentes en m1 (31 contre 25), m6 (34 et 40 contre 27 et 21) et au prologue B (63 et 68 contre 35 et 40), en m3 moins (39 et 48 contre 244 et 29). L'image la plus longue reste presque toujours celle du montage (0,2 à 1,6 s après) ; au prologue B, celle de 38,8 s (483 et 506 ms), déjà relevée sur la v1 en C3 (38,6 s, 400 à 461 ms), passe devant celle du montage.
+
+Captures de déterminisme (`scripts/shots.mjs`, `BASE_URL=http://localhost:5186/`, deux captures gelées de chaque cas au même instant, dans la même séance du 21 décembre 2026, comparées pixel à pixel ; `shots/c17/det/` et `shots/c17/temoin/`, non versionnés) :
+
+| Capture | Kit d'avant C17 (témoin) | Kit de C17 (gel des pseudo-éléments) |
+|---|---|---|
+| m2, 5 200 ms | identiques à l'octet | identiques à l'octet |
+| m3, 2 000 ms | 139 994 pixels, écart 73 | identiques à l'octet |
+| prologue A, 6 000 ms ; épilogue, 40 000 ms (libres et enfermés) ; m1, 27 000 ms ; m5, 23 000 ms | | identiques à l'octet |
+| prologue B, 4 000 ms | | 3 pixels, écart 1 |
+| m6, 14 500 ms | | 6 pixels, écart 1 |
+| m4, 13 500 ms | | 4 370 pixels, écart 3 (haut du liège, bord déchiré de la coupure de presse) |
+| m3, 23 000 ms | | 671 pixels, écart 37 (la seule photo ronde de VOSKO, 34 × 39 pixels) |
+
+Le gel étendu aux pseudo-éléments (bloc commun `gel` des deux `kit.css`, `tests/briefing/gel.test.js`) éteint le bruit de la pluie de m3, le plus gros de ceux de C0 et C5. Sept cas sur onze sont identiques à l'octet ; les quatre autres diffèrent sur quelques pixels ou une petite zone (détail et piste : spec §1, « Gel des captures », « Fait en C17 »).
+
+Planche v1 contre v2 de toutes les scènes, mêmes instants, même séance (`shots/c17/planche-v1-v2-1.png` à `-4.png`, 57 instants, non versionnées) : regardée ; les images ne diffèrent que par les ajouts de la v2 et par ce que la spec a décidé de corriger (poste et tracé de M1, coupe et portiques de M3, LINE au lieu de SNIPER au carton du prologue B) ; m5 est la même des deux côtés (v1).
+
 ## Lot 3 : sonde de lisibilité (porte de décision 3.0, tâche S0)
 
 Mesure du 28 octobre 2026, avant tout changement des cartes (spec du lot 3, §1 « 3.0 » et §4 ; plan du lot 3a, tâche S0). Fichiers : `2026-10-28-sonde-lisibilite.json` (le relevé écrit par le script, critère appliqué) et les 26 captures du dossier `2026-10-28-sonde-lisibilite/` (JPEG de 10 à 35 ko).
