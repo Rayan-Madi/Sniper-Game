@@ -472,6 +472,10 @@ describe('M3, le duo et le conteneur (T6 et T7)', () => {
     const contour = m => { const c = m.$('#m3-thl'); expect(c, 'contour du conteneur').not.toBeNull(); return offsetDe(c) }
     expect(await lireGele(CONTENEUR + 1900, contour)).toBe(1)
     expect(await lireGele(CONTENEUR + 2300, contour)).toBe(0)
+    // ordre : le contour fini à 2 250 ms (1 950 + 300), aucune tache allumée avant, la première à 2 300 ms (lue à 2 310 : le gel tombe avant un repère de son instant exact)
+    const allumees = m => taches(m).filter(t => t.classList.contains('on')).length
+    expect(await lireGele(CONTENEUR + 2250, m => [offsetDe(m.$('#m3-thl')), allumees(m)])).toEqual([0, 0])
+    expect(await lireGele(CONTENEUR + 2310, allumees)).toBe(1)
   })
 
   it('★ T7 : la chaleur pulse tant que la caméra est là ; aucune pulsation en atténué ; la caméra sort avec le plan de la grue', async () => {
