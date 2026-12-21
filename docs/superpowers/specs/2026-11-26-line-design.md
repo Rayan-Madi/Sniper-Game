@@ -58,13 +58,9 @@ Graphie : **LINE** en capitales dans les titres (comme SNIPER aujourd'hui), « L
 - `README.md` : titre LINE, texte courant « Line » ; le mode « Sniper vs Contre-tueur » garde son nom (§3.3).
 - Tests à suivre : `tests/electron.fumee.test.js` (chemins `Sniper.exe`), et un garde-fou nouveau, `tests/nom.test.js`. Il vérifie qu'aucun texte visible du menu, de la fenêtre ni du README ne dit plus « SNIPER » comme nom du jeu. Les rôles et le mode PvP sont listés en exceptions. Il est vu rouge sur le code d'aujourd'hui.
 
-**Piège des sauvegardes du livrable Electron** : Electron range les données (et donc `localStorage`, la clé `sniper-save`) dans un dossier nommé d'après `productName`. Passer à « Line » ferait repartir les joueurs de zéro. `electron/main.js` fixe donc ce dossier sur l'ancien nom, avant `app.whenReady()` :
+**Sauvegardes du livrable Electron** (corrigé le 21 déc. 2026). Electron range les données (et donc `localStorage`, la clé `sniper-save`) dans un dossier nommé d'après `app.getName()` : `productName` en tête du `package.json` de l'application, sinon `name`. electron-builder copie dans `app.asar` un `package.json` dont il retire le bloc `build`, sans y remettre `build.productName` (celui-ci ne nomme que l'exécutable, le raccourci et les artefacts). Le `package.json` du jeu n'ayant pas de `productName` en tête et son `name` valant `sniper-game`, le jeu installé range ses données dans **`%APPDATA%\sniper-game`**, avant comme après le renommage. Il n'y a donc rien à faire dans `electron/main.js`. Une garde de `tests/nom.test.js` vérifie que `name` reste `sniper-game` et qu'aucun `productName` n'apparaît en tête du `package.json` : y toucher déplacerait les sauvegardes des joueurs.
 
-```js
-app.setPath('userData', join(app.getPath('appData'), 'Sniper'))
-```
-
-Un test le garde, sur le faux module d'Electron de `tests/electron.fumee.test.js`. Il est vu rouge sans la ligne.
+La première version de ce paragraphe disait que le dossier suivait `build.productName`, et faisait fixer par `electron/main.js` un `app.setPath('userData', %APPDATA%\Sniper)`. C'était faux (vérifié dans `node_modules/electron/electron.d.ts`, doc de `getName()`, et `node_modules/app-builder-lib/out/fileTransformer.js`, `cleanupPackageJson`) : cette ligne aurait envoyé le jeu dans un dossier vide, la perte qu'elle voulait éviter. Elle a été retirée, avec ses tests, qui contrôlaient l'hypothèse sur un faux module.
 
 ### 3.3 Ce qui ne change pas, et pourquoi
 
@@ -72,6 +68,7 @@ Un test le garde, sur le faux module d'Electron de `tests/electron.fumee.test.js
 |---|---|
 | `appId` `com.sniper.game` | Identité de l'installeur Windows : la changer installerait un second jeu à côté du premier. |
 | Clés `sniper-save`, `sniper-settings` | Sauvegardes et réglages des joueurs. |
+| `name` `sniper-game` du `package.json`, sans `productName` en tête | Ils nomment le dossier des données, `%APPDATA%\sniper-game` (§3.2) : y toucher déplacerait les sauvegardes. |
 | Dépôt GitHub `Sniper-Game`, dossiers `Sniper-Game-*` | Noms techniques ; les renommer casserait les liens et les chantiers en cours (D3). |
 | Rôle « sniper » et mode « SNIPER VS CONTRE-TUEUR » du PvP | C'est un rôle, pas le nom du jeu. |
 | « Alors trouvez-moi ce sniper. » (briefing de M6) | Idem : le métier de Viktor. |

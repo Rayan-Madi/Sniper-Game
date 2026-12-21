@@ -134,9 +134,16 @@ Le message du commit cite les témoins rouges du step 2.
 2. Suite verte.
 3. Relire ces fichiers tels que le lot 5 les a laissés. Les ancres ci-dessous sont des textes à chercher, pas des numéros de ligne.
 
+> **Correction du 21 déc. 2026** (relecture indépendante de `line-renommage`, vérifiée dans `node_modules`). La première version de cette tâche disait qu'Electron nomme le dossier des données d'après `build.productName`, et faisait poser par `electron/main.js` un `app.setPath('userData', %APPDATA%\Sniper)`. C'était faux :
+> - Electron nomme `userData` d'après `app.getName()`, soit `productName` en tête du `package.json` de l'application, sinon `name` (`node_modules/electron/electron.d.ts`, doc de `getName()`) ;
+> - electron-builder copie dans `app.asar` un `package.json` dont il retire le bloc `build` (`node_modules/app-builder-lib/out/fileTransformer.js`, `cleanupPackageJson` et `modifyMainPackageJson`), sans y remettre `build.productName`, qui ne sert qu'à ses propres noms (exécutable, raccourci, artefacts : `appInfo.js`, `this.productName = info.config.productName || ...`) ;
+> - le `package.json` du jeu n'a pas de `productName` en tête, et son `name` vaut `sniper-game`. Le jeu installé avant le renommage, comme `electron . --dev`, range donc ses données dans **`%APPDATA%\sniper-game`** (les annexes du lot 5 vérifiaient déjà « aucun dossier `sniper-game` dans `%APPDATA%` » après chaque fumée).
+>
+> Passer `build.productName` à « Line » ne déplace rien. Le bloc `DOSSIER_DONNEES` du commit e99aea0 envoyait au contraire le jeu dans un dossier vide, `%APPDATA%\Sniper` : la perte de sauvegardes qu'il voulait éviter. Ses tests contrôlaient l'hypothèse sur un faux module d'Electron et mentaient. Le bloc et ces tests sont retirés. Il n'y a rien à faire dans `electron/main.js` pour le dossier : une garde dans `tests/nom.test.js` vérifie que `name` reste `sniper-game` et qu'aucun `productName` n'apparaît en tête du `package.json`. Les étapes ci-dessous sont écrites telles qu'elles valent après la correction.
+
 **Files:**
-- Modify: `package.json` (`build.productName`, `build.nsis.shortcutName`)
-- Modify: `electron/main.js` (`title`, dossier des données)
+- Modify: `package.json` (`build.productName`, `build.nsis.shortcutName` ; ni `name`, ni `productName` en tête)
+- Modify: `electron/main.js` (`title` seulement)
 - Modify: `scripts/fumee.mjs` (exemples `Sniper.exe`)
 - Modify: `tests/electron.test.js`, `tests/electron.fumee.test.js`, `tests/nom.test.js`
 
@@ -151,86 +158,36 @@ Dans `tests/nom.test.js`, ajouter au `describe` :
     expect(pkg.build.nsis.shortcutName).toBe('Line')
     expect(pkg.build.appId).toBe('com.sniper.game')
   })
+
+  // Dossier des données du jeu : Electron le nomme d'après productName en tête du package.json, sinon name ;
+  // electron-builder n'y remet pas build.productName. Le jeu range donc ses données dans %APPDATA%\sniper-game.
+  it('dossier des sauvegardes : name reste sniper-game et aucun productName en tête du package.json (%APPDATA%\\sniper-game)', () => {
+    const pkg = JSON.parse(lire('package.json'))
+    expect(pkg.name).toBe('sniper-game')
+    expect(Object.hasOwn(pkg, 'productName')).toBe(false)
+  })
 ```
 
-Dans `tests/electron.test.js`, `runMain` reçoit des réglages du faux `app`. Sa signature devient `function runMain({ argv = ['electron', '.'], env = {}, app = {} } = {})`, et son faux module `app: { whenReady: () => ({ then: (f) => f() }), on() {}, quit() {}, ...app }`. Puis :
+Dans `tests/electron.test.js`, à la fin du `describe('Electron')` :
 
 ```js
   it('la fenêtre s\'intitule Line', () => {
     expect(runMain().windows[0].opts.title).toBe('Line')
   })
-})
-
-// Le nom LINE (conception LINE, D3) changerait le dossier des données du jeu installé (Electron le nomme d'après
-// productName) : sauvegarde et réglages repartiraient de zéro. Le dossier garde l'ancien nom.
-describe('dossier des données du jeu installé (sauvegardes)', () => {
-  it('jeu empaqueté : les données restent dans %APPDATA%\\Sniper, créé s\'il manque', () => {
-    const appData = mkdtempSync(join(tmpdir(), 'line-appdata-'))
-    try {
-      const chemins = {}
-      const getPath = n => { if (n !== 'appData') throw new Error(`getPath(${n}) non simulé`); return appData }
-      runMain({ app: { isPackaged: true, getPath, setPath: (n, c) => { chemins[n] = c } } })
-      expect(chemins).toEqual({ userData: join(appData, 'Sniper') })
-      expect(existsSync(join(appData, 'Sniper'))).toBe(true)
-    } finally { rmSync(appData, { recursive: true, force: true }) }
-  })
-
-  it('en développement (electron . --dev, non empaqueté) : aucun chemin changé', () => {
-    const chemins = {}
-    runMain({ argv: ['electron', '.', '--dev'], app: { isPackaged: false, setPath: (n, c) => { chemins[n] = c } } })
-    expect(chemins).toEqual({})
-  })
-})
-```
-Le premier `it` se pose dans le `describe('Electron')` existant, en remplacement de son `})` final. Imports à compléter : `mkdtempSync`, `rmSync` (node:fs) et `tmpdir` (node:os).
-
-Dans `tests/electron.fumee.test.js` :
-- `lancerMain` reçoit `empaquete = false` et `appData = null` ;
-- son faux `app` reçoit `isPackaged: empaquete` et `getPath: n => { if (n === 'appData' && appData) return appData; throw new Error(\`getPath(${n}) non simulé\`) }` ;
-- dans le `describe('electron/main.js --fumee : fenêtre cachée, profil jetable, réseau bloqué')`, ajouter :
-
-```js
-  it('--fumee du jeu empaqueté : le profil jetable, jamais le dossier des sauvegardes du joueur (ni créé, ni pris)', async () => {
-    const appData = mkdtempSync(join(tmpdir(), 'fumee-appdata-'))
-    try {
-      const vu = lancerMain({ argv: FUMEE, empaquete: true, appData })
-      await fenetre(vu)
-      expect(vu.chemins).toEqual({ userData: PROFIL, sessionData: PROFIL })
-      expect(existsSync(join(appData, 'Sniper'))).toBe(false)
-    } finally { rmSync(appData, { recursive: true, force: true }) }
-  })
 ```
 
 - [x] **Step 2 : les voir rouges**
 
-Run : `npx vitest run tests/nom.test.js tests/electron.test.js tests/electron.fumee.test.js --maxWorkers=2`
-Expected rouges :
-- le paquet (`expected 'Sniper' to be 'Line'`) ;
-- le titre de la fenêtre ;
-- le dossier du jeu empaqueté (`expected {} to deeply equal { userData: … }`).
-
-Restent verts : le développement et la fumée. Leurs témoins viennent au step 4.
+Run : `npx vitest run tests/nom.test.js tests/electron.test.js --maxWorkers=2`
+Expected rouges : le paquet (`expected 'Sniper' to be 'Line'`) et le titre de la fenêtre (`expected 'Sniper' to be 'Line'`). La garde du dossier est verte sur le code d'avant (elle garde l'existant) : ses témoins viennent au step 4.
 
 - [x] **Step 3 : le changement**
 
-`package.json` : `"productName": "Line"`, `"shortcutName": "Line"` ; `appId` inchangé.
+`package.json` : `build.productName` et `build.nsis.shortcutName` valent « Line » ; `appId`, `name` inchangés, aucun `productName` en tête.
 
-`electron/main.js` : `title: 'Sniper'` devient `title: 'Line'`. Après la ligne `const fs = require('fs')` (aucun nouveau `require` : la fumée exige que tout `require` vienne après sa ligne de départ), ajouter :
+`electron/main.js` : `title: 'Sniper'` devient `title: 'Line'`. Rien d'autre : le dossier des données reste celui qu'Electron choisit d'après `name`.
 
-```js
-// Données du jeu installé (localStorage : sauvegarde sniper-save, réglages sniper-settings). Electron les range dans un
-// dossier nommé d'après productName : le jeu s'appelle LINE depuis le 26 nov. 2026 (conception LINE, D3), mais le
-// dossier garde l'ancien nom, sans quoi les joueurs repartiraient de zéro. Jamais en développement (electron . --dev),
-// ni pendant la fumée, qui pose son profil jetable (preparerFumee).
-const DOSSIER_DONNEES = 'Sniper'
-if (app.isPackaged && !fumee) {
-  const donnees = path.join(app.getPath('appData'), DOSSIER_DONNEES)
-  fs.mkdirSync(donnees, { recursive: true })   // setPath refuse un dossier qui n'existe pas (Electron 42)
-  app.setPath('userData', donnees)
-}
-```
-
-`scripts/fumee.mjs` et `tests/electron.fumee.test.js` : chaque `Sniper.exe` devient `Line.exe`. Le commentaire `%APPDATA%\Sniper` des tests reste : c'est toujours le vrai dossier.
+`scripts/fumee.mjs` et `tests/electron.fumee.test.js` : chaque `Sniper.exe` devient `Line.exe`.
 
 ```bash
 sed -i 's/Sniper\.exe/Line.exe/g' scripts/fumee.mjs tests/electron.fumee.test.js
@@ -238,27 +195,27 @@ grep -c "Sniper\.exe" scripts/fumee.mjs tests/electron.fumee.test.js
 ```
 Expected : `0` pour les deux.
 
-- [x] **Step 4 : vert, et les deux témoins**
+- [x] **Step 4 : vert, et les deux témoins de la garde**
 
 Run : `npx vitest run tests/nom.test.js tests/electron.test.js tests/electron.fumee.test.js --maxWorkers=2` : tout vert.
 
-Témoins, chacun le temps d'une passe puis remis :
-1. Condition `if (app.isPackaged)` sans `&& !fumee` : la fumée empaquetée est rouge (`expected true to be false`, le dossier créé).
-2. Condition `if (true && !fumee)` : le cas du développement est rouge.
-
-Noter les messages.
+Témoins, chacun le temps d'une passe puis `package.json` remis :
+1. `"name": "line"` : `expected 'line' to be 'sniper-game'`.
+2. `"productName": "Line"` ajouté en tête : `expected true to be false`.
 
 - [x] **Step 5 : suite complète, build, commit**
 
 ```bash
 bash C:/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "line electron" -- npx vitest run --maxWorkers=2
 bash C:/Users/shark/Sniper-Game-reprise/.superpowers/sdd/verrou.sh tests "line build" -- npx vite build
-git add package.json electron/main.js scripts/fumee.mjs tests/nom.test.js tests/electron.test.js tests/electron.fumee.test.js
-git commit -m "feat(nom): Line.exe et sa fenêtre, les sauvegardes du jeu installé gardées dans %APPDATA%\\Sniper"
 ```
-**Fait le 21 déc. 2026** (branche `line-renommage`, partie de `main` 32ebb4f, le lot 5 déjà dedans : pas de `git merge main`). La tâche 2 y est arrivée par cherry-pick, verte sur `main`. Écarts au plan :
-- le test du développement reçoit aussi `getPath` (et vérifie qu'aucun dossier n'est créé) : sans lui, le témoin 2 rougissait sur `app.getPath is not a function`, pas sur l'assertion ;
-- `Sniper.exe` devient aussi `Line.exe` dans le commentaire de la fumée (`electron/main.js`) et dans celui de `tests/paquet.test.js` ; les documents du lot 5 (spec, plan, annexes) restent tels quels, ce sont des comptes rendus datés ;
+
+**Fait le 21 déc. 2026** (branche `line-renommage`, partie de `main` 32ebb4f, le lot 5 déjà dedans : pas de `git merge main`). La tâche 2 y est arrivée par cherry-pick, verte sur `main`. Deux temps :
+- e99aea0 a suivi la première version de cette tâche, bloc `DOSSIER_DONNEES` compris : faux (voir la correction en tête de tâche). La note d'écart de d12d678 sur le test du développement (« reçoit aussi `getPath` ») portait sur ce bloc : sans objet, le test est retiré ;
+- la correction retire le bloc et ses tests (deux dans `tests/electron.test.js`, un dans `tests/electron.fumee.test.js`, avec les réglages `isPackaged` et `getPath` ajoutés aux faux modules) et pose la garde de `tests/nom.test.js`.
+
+Autres écarts, toujours valables :
+- `Sniper.exe` devient aussi `Line.exe` dans le commentaire de la fumée (`electron/main.js`) et dans celui de `tests/paquet.test.js` ; les comptes rendus datés du lot 5 restent tels quels, une note datée signale `Line.exe` près des commandes à relancer des annexes ;
 - la fumée réelle (`scripts/fumee.mjs`) n'a pas été lancée : le plan ne la demande pas, et aucun paquet n'a été construit.
 
 ### Task 4 : le carton final LINE du trailer
