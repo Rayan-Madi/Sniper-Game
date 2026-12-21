@@ -456,12 +456,15 @@ const SCENARIOS = {
   // sa place 0,4 s après l'arrivée de la balle), puis court vers la porte à 2,5 m/s (de 2,2 à 2,8 m/s mesurés de 6 à 9,5 s
   // d'horloge), à travers la foule : l'échec « Le commanditaire a quitté la fête. », de 10,5 à 12 s d'horloge après
   // l'arrivée de la balle (calcul : 11,3 s). Captures (CAPTURES=1) : la lunette sur lui dans sa course, à 2, 6 et 9,5 s
-  // (verif-m6-porte-2s…), puis l'écran d'échec.
+  // (verif-m6-porte-2s…), puis l'écran d'échec. La fête qu'on entend (tâche 3b.15) : __son().fete vrai au départ, faux
+  // dès la panique (vu à 2 s).
   async 'm6-porte'() {
     const c = await play(6, 'placeCible=bar1')
     try {
       const fete = (await mission(c)).fete
       check(fete?.placeCible === 'bar1' && fete.assise === false, 'la route ?placeCible= pose la cible debout en bar1', fete)
+      const sonDepart = await js(c, '__son()')
+      check(sonDepart.fete === true && sonDepart.nappe, 'la fête qu\'on entend au départ (__son().fete)', sonDepart)
       const BAR1 = [11.7, -22.5], PORTE = [-15.6, -20.5]
       const k = (await mission(c)).pnj.findIndex(p => Math.hypot(p[0] - BAR1[0], p[2] - BAR1[1]) < 0.3)
       check(k >= 0, 'la cible à sa place, au bar', (await mission(c)).pnj)
@@ -481,6 +484,10 @@ const SCENARIOS = {
         await until(c, `__aim().horloge >= ${t0 + s} || __mission().phase !== 'playing'`, 15000)
         if ((await mission(c)).phase !== 'playing') break
         vues.push({ t: await horloge(), p: await ou() })
+        if (nom === '2s') {
+          const son = await js(c, '__son()')
+          check(son.fete === false && son.nappe, 'la fête coupée par la panique, la nappe continue', son)
+        }
         await js(c, `__aimAt('cible', 0, 0, 'torse')`)
         await frames(c, 3)
         await capture(c, `m6-porte-${nom}`)
@@ -499,6 +506,36 @@ const SCENARIOS = {
       check(ecart >= 10.5 && ecart <= 12, 'de 10,5 à 12 s après l\'arrivée de la balle', +ecart.toFixed(3))
       await sleep(600)
       await capture(c, 'm6-porte-echec')
+    } finally { await c.close() }
+  },
+
+  // M6, la fête qu'on entend (tâche 3b.15) : un passage neuf de m6-porte. La fête joue au départ ; le même tir au parquet
+  // à 2 m de la cible en bar1 : la panique la coupe ; puis pause, REVOIR LE BRIEFING passé (Échap), retour à la pause :
+  // la nappe est relancée, la fête reste coupée (feteCoupee de main.js). Avant la tâche : __son().fete absent.
+  async 'm6-fete'() {
+    const c = await play(6, 'placeCible=bar1')
+    try {
+      const son = () => js(c, '__son()')
+      const depart = await son()
+      check(depart.fete === true, 'la fête au départ', depart)
+      check(await aimAndShoot(c, [9.7, 0, -22.5]), 'le parquet visé à 2 m de la cible', null)
+      const t0 = (await js(c, '__aim()')).horloge
+      await until(c, `__aim().horloge >= ${t0 + 1} || __mission().phase !== 'playing'`, 10000)
+      const panique = await son()
+      check(panique.fete === false, 'coupée par la panique', panique)
+      await escape(c)
+      await until(c, `__mission().phase === 'paused'`)
+      await click(c, 'btn-rebrief-pause')
+      await until(c, `__mission().phase === 'briefing'`)
+      const briefing = await son()
+      check(!briefing.nappe && briefing.fete === false, 'sous le briefing, ni nappe ni fête', briefing)
+      await sleep(800)   // le délai avant qu'une touche passe la cinématique (SKIP_GRACE_MS, src/briefing/index.js)
+      for (const t1 = Date.now(); Date.now() - t1 < 60000 && (await mission(c)).phase === 'briefing'; await sleep(500)) await escape(c)
+      // une touche de trop, la cinématique déjà finie, reprend la partie : la pause ou le jeu, la fête lue de même
+      await until(c, `__mission().phase === 'paused' || __mission().phase === 'playing'`, 5000)
+      const retour = await son()
+      check(retour.nappe && retour.fete === false, 'au retour du briefing : la nappe relancée, la fête toujours coupée', retour)
+      await capture(c, 'm6-fete-retour')
     } finally { await c.close() }
   },
 

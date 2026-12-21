@@ -8,7 +8,7 @@ import { missionFor, resoudreAncres, nombreDeCivils, castingDesCivils } from './
 import { optionsDeCible, optionsDeGarde, optionsDeCivil, nombreDeGardes } from './campaign/apparitions.js'
 import { invitesDeLaFete, optionsDInvite, roleDePlace, raccrocherEtPartir } from './campaign/party.js'
 import { creerRoutine } from './campaign/routines.js'
-import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
+import { playShot, playSilencedShot, playShotSounds, playAlert, playGameOver, playLevelClear, playCivilKill, playBoltOpen, playBoltClose, updateStressAudio, setHoldingBreath, startMissionAmbience, stopMissionAmbience, couperFete, mountEcho, unmountEcho, audioState, audioContext, masterNode, playRadio, stopRadio } from './audio.js'
 import { spawnTrail, retargetTrail, spawnImpact, spawnSpray, updateEffects, clearEffects, spawnBulletHole, clearBulletHoles } from './effects.js'
 import { settings, loadSettings, saveSettings, applySettings, sensMultiplier, invertY, resetPvpKeys, effectsReduced } from './settings.js'
 import { chargerModeles, TOUS_LES_MODELES, charactersReady, charactersProgress, charactersSettled, modelResources, loadedModel } from './characters.js'
@@ -132,6 +132,11 @@ let moralLockMesh = null, moralLockBox = null, moralLockLight = null
 // d'enchaînement s'y lit, et les mentions du rapport en sortent (bilanDeMission, src/campaign/mentions.js).
 let mortsDeCibles = []
 let enchaineFait = false
+
+// La fête qu'on entend (M6, champ musique de la mission ; tâche 3b.15 du lot 3) : coupée dès la panique (un PNJ entre en
+// fuite) ou la mort de la cible (couperLaFete), elle ne revient pas avant le départ suivant, même au retour de REVOIR LE
+// BRIEFING ; remise à faux par startLevel.
+let feteCoupee = false
 
 // Règles de la mission (spec du lot 3, §2 f et g ; tâche A8), montées à chaque départ (monterRegles) d'après sa mission :
 // les réactions des cibles en attente (src/campaign/alarm.js), leur fuite vers les sorties et les abris, ou le cône
@@ -622,7 +627,7 @@ function startLevel(n, prep = null) {
   if (!prepared) clearEntities()
   breathMeter = 1; isHolding = false; holdBreathKey = false
   statShots = 0; statHits = 0; statStart = performance.now(); statAlerts = 0
-  mortsDeCibles = []; enchaineFait = false
+  mortsDeCibles = []; enchaineFait = false; feteCoupee = false
   timeScale = 1; killcamActive = false; failPending = false
   const token = missionToken   // minuteurs de cette mission : sans effet si elle est relancée ou abandonnée
   if (missionFor(n).choixMoral) upgradeState.freedVictims = false   // chaque essai du port repart d'un choix vierge
@@ -653,7 +658,8 @@ function startLevel(n, prep = null) {
   hudEl.style.display = 'block'
   hudLevel.textContent = `${currentMission.nom}  ·  ${Math.min(n, MAX_LEVEL)}/${MAX_LEVEL}`
   alertBanner.style.display = 'none'
-  startMissionAmbience({ rain: !!currentMapInfo.rain })   // nappe sonore de tension pendant la mission, et la pluie du port
+  // Nappe sonore de tension pendant la mission, la pluie du port, la fête d'en face en M6
+  startMissionAmbience({ rain: !!currentMapInfo.rain, fete: currentMission.musique === 'fete' && !feteCoupee })
 
   // Fiche des cibles dans le HUD (spec du lot 3, §2 e) : une entrée par cible, son portrait, son nom et le signe de son
   // briefing ; sans marqueur après le tutoriel, c'est elle qui les fait reconnaître. Vierge à chaque départ.
@@ -919,7 +925,7 @@ function rebriefFromPause() {
       statStart += performance.now() - t0   // le temps passé dans le briefing ne compte pas dans le rapport
       gamePhase = 'paused'
       pauseEl.style.display = 'flex'
-      startMissionAmbience({ rain: !!currentMapInfo.rain })
+      startMissionAmbience({ rain: !!currentMapInfo.rain, fete: currentMission.musique === 'fete' && !feteCoupee })   // la fête, si la panique ne l'a pas coupée
       clock.getDelta()
     },
   })
@@ -954,11 +960,23 @@ function signaler(evenement) {
   fenetres.signaler(evenement, missionClock)
 }
 
-// Les événements que les routines des PNJ ont poussés pendant leur mise à jour (NPC.prendreEvenements : 'decroche',
-// Markov qui décroche ; tâche 3b.8 du lot 3), pris à chaque image juste après elle (loop) : ceux des cibles sont signalés
-// à la mission (« Il décroche. » d'Anton), ceux des autres sont pris et tus.
+// Les événements que les PNJ ont poussés pendant leur mise à jour (NPC.prendreEvenements), pris à chaque image juste
+// après elle (loop). 'fuite' (un PNJ entre en fuite, quelle qu'en soit la cause : le cône, la réaction d'A8, un tir
+// manqué ; tâche 3b.15) coupe la fête, et n'est jamais signalé (fuirVersLaSortie signale déjà la fuite d'une cible) ; les
+// autres événements des cibles sont signalés à la mission ('decroche' : « Il décroche. » d'Anton, tâche 3b.8), ceux des
+// autres PNJ sont pris et tus.
 function signalerEvenementsDesPnj() {
-  for (const npc of npcs) for (const e of npc.prendreEvenements()) if (npc.isTarget) signaler(e)
+  for (const npc of npcs) for (const e of npc.prendreEvenements()) {
+    if (e === 'fuite') couperLaFete()
+    else if (npc.isTarget) signaler(e)
+  }
+}
+
+// La foule panique ou la cible tombe : la musique de la fête s'arrête (src/audio.js, couperFete ; sans fête, rien), et
+// ne revient pas avant le départ suivant (feteCoupee, lue aux départs de la nappe).
+function couperLaFete() {
+  feteCoupee = true
+  couperFete()
 }
 
 // Le coup de feu s'entend (shoot) : la radio et les fenêtres apprennent le tir (le premier de la mission, puis chacun),
@@ -1383,6 +1401,7 @@ function killTarget(npc, part = 'torse') {
     if (enchaine.mention) enchaineFait = true
   }
   signaler('cible')
+  couperLaFete()   // la cible abattue : la fête s'arrête
 
   // Si c'était la cible du convoi, la jeep part en roue libre et s'arrête
   if (npc === convoyTarget && convoyCar) {

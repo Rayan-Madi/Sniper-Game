@@ -57,6 +57,10 @@ export default {
   // 11,5 s du bar. À juger en jouant
   allure: { cibles: 0.7, gardes: 0.5, imprevisibles: true, fuite: 2.5 },
   marqueurs: false,
+  // La fête qu'on entend de la verrière (spec du lot 3, §3, M6 : « fête audible et étouffée » ; tâche 3b.15) : la basse
+  // de la musique d'en face, étouffée par la baie et la rue (src/audio.js ; réglages FETE.musique, src/shot/tuning.js),
+  // coupée dès que la foule panique ou que la cible tombe
+  musique: 'fete',
   // Ce que sait Anton (briefing : DANSE : NON, TÉLÉPHONE : OUI, VISAGE : ????) : ni nom ni photo. « Assis », que disait
   // la fiche d'avant la tâche A7, n'est pas au briefing (rapport M6 du lot 3) ; depuis la fête à rôles fixes (tâche
   // 3b.12), il peut être debout. « À » et « L'OREILLE » liés par une espace insécable (\u00a0) : la colonne de la

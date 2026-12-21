@@ -219,9 +219,16 @@ function casRaccrocherEtPartir({ raccrocherEtPartir }) {
   expect(enFuite.appels, 'celle qui fuit déjà ne fait rien').toEqual([])
 }
 
+// Les réglages de la musique de la fête (tâche 3b.15 ; src/audio.js), ceux du plan du sous-lot
+describe('FETE.musique : la fête qu\'on entend (tâche 3b.15)', () => {
+  it('niveau 0,05, 118 bpm, passe-bas à 220 Hz, coupure en 0,6 s', () => {
+    expect(FETE_REGLAGES.musique).toEqual({ niveau: 0.05, tempoBpm: 118, passeBasHz: 220, coupureS: 0.6 })
+  })
+})
+
 describe('src/campaign/party.js : raccrocherEtPartir, l\'appel fini (tâche 3b.14)', () => {
   it('seule la cible vivante au téléphone raccroche puis part vers la porte, à 1,3 m/s (FETE.departVitesse)', () => {
-    expect(FETE_REGLAGES).toEqual({ departVitesse: 1.3 })
+    expect(FETE_REGLAGES.departVitesse).toBe(1.3)
     casRaccrocherEtPartir(PARTY)
   })
   it('témoin : la cible morte qui part aussi : rouge ; la copie neutre passe', () => {

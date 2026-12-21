@@ -1,5 +1,5 @@
 // Sons synthétiques via Web Audio API — pas de fichiers externes
-import { SON, PLUIE } from './shot/tuning.js'
+import { SON, PLUIE, FETE } from './shot/tuning.js'
 import { impulseResponse } from './shot/acoustics.js'
 import { createRain } from './sons/pluie.js'
 
@@ -280,13 +280,15 @@ let ambTimer = null, ambGain = null
 // coupée avec la nappe, en fondu aux deux bouts ; niveau et montée réglés dans src/shot/tuning.js (PLUIE).
 let rain = null
 
-// rain : la carte a sa pluie (le port, src/maps/m3-port.js) ; REVOIR LE BRIEFING la coupe avec la nappe, le retour la
-// relance.
-export function startMissionAmbience({ rain: pluie = false } = {}) {
+// rain : la carte a sa pluie (le port, src/maps/m3-port.js) ; fete : la musique de la fête d'en face (M6, champ musique
+// de la mission ; startFete). REVOIR LE BRIEFING les coupe avec la nappe, le retour les relance (la fête, si la panique
+// ne l'a pas coupée : main.js).
+export function startMissionAmbience({ rain: pluie = false, fete = false } = {}) {
   if (pluie && !rain) {
     const r = createRain({ ctx: getCtx(), dest: out() })
     if (r.start({ niveau: PLUIE.niveau, monteeS: PLUIE.monteeS })) rain = r   // contexte suspendu : pas de pluie, le départ suivant la relancera
   }
+  if (fete) startFete()
   if (ambTimer) return
   const c = getCtx()
   ambGain = c.createGain()
@@ -316,6 +318,7 @@ export function startMissionAmbience({ rain: pluie = false } = {}) {
 const AMB_FADE = 1.2
 export function stopMissionAmbience() {
   stopRadio()   // la ligne d'Anton en cours se tait avec la mission
+  couperFete(AMB_FADE)
   if (rain) { rain.stop({ fonduS: AMB_FADE }); rain = null }
   if (ambTimer) { clearInterval(ambTimer); ambTimer = null }
   if (ambGain) {
@@ -326,6 +329,67 @@ export function stopMissionAmbience() {
     g.gain.linearRampToValueAtTime(0.0001, end)
     disconnectAt(c, g, end)
   }
+}
+
+// ─── La fête de M6 (spec du lot 3, §3, M6 : « fête audible et étouffée » ; tâche 3b.15) ───
+// La basse de la fête d'en face, entendue de la verrière à travers la baie et la rue : un motif à quatre temps (un sinus
+// à 55 Hz par temps, un sous-rythme à 110 Hz un temps sur deux), programmé mesure après mesure sur l'horloge audio, tout
+// entier à travers un passe-bas (FETE.musique.passeBasHz) : on n'en entend que le grave. Son gain, branché au maître,
+// monte en 1,5 s au niveau FETE.musique.niveau. Aucun hasard : la même mesure à chaque fois.
+let fete = null   // { gain, filtre, minuteur, prochaine (l'instant de la mesure suivante, horloge audio) }
+const FETE_MONTEE_S = 1.5
+const TEMPS_S = 0.18   // durée d'un temps de basse : l'attaque, puis la chute
+const FETE_AVANCE_S = 1.2   // les mesures programmées d'avance (s) : plus que le minuteur d'un onglet en arrière-plan
+
+function startFete() {
+  if (fete) return   // une seule fête à la fois
+  const c = getCtx(), { niveau, tempoBpm, passeBasHz } = FETE.musique
+  const gain = c.createGain(), filtre = c.createBiquadFilter()
+  filtre.type = 'lowpass'; filtre.frequency.value = passeBasHz; filtre.Q.value = 0.7
+  filtre.connect(gain); gain.connect(out())
+  gain.gain.setValueAtTime(0.0001, c.currentTime)
+  gain.gain.linearRampToValueAtTime(niveau, c.currentTime + FETE_MONTEE_S)
+  const temps = 60 / tempoBpm, mesure = 4 * temps
+  const coup = (freq, t, crete) => {
+    const o = c.createOscillator(), g = c.createGain()
+    o.type = 'sine'; o.frequency.value = freq
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.linearRampToValueAtTime(crete, t + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + TEMPS_S)
+    o.connect(g); g.connect(filtre)
+    o.start(t); o.stop(t + TEMPS_S + 0.02)
+  }
+  const f = { gain, filtre, minuteur: null, prochaine: c.currentTime + 0.05 }
+  // Les mesures programmées d'avance jusqu'à FETE_AVANCE_S devant l'horloge audio, à la suite l'une de l'autre : un
+  // minuteur en retard (onglet en arrière-plan, minuteurs ralentis à 1 s) ne décale pas le tempo. Une horloge passée
+  // devant la mesure suivante (contexte suspendu puis repris) repart de l'instant présent.
+  const programmer = () => {
+    if (f.prochaine < c.currentTime) f.prochaine = c.currentTime + 0.05
+    while (f.prochaine < c.currentTime + FETE_AVANCE_S) {
+      for (let k = 0; k < 4; k++) {
+        coup(55, f.prochaine + k * temps, 1)
+        if (k % 2 === 0) coup(110, f.prochaine + k * temps, 0.45)
+      }
+      f.prochaine += mesure
+    }
+  }
+  programmer()
+  f.minuteur = setInterval(programmer, 250)
+  fete = f
+}
+
+// La foule panique, ou la cible est abattue (main.js, couperLaFete) : la musique tombe en fonduS, puis son gain est
+// débranché du maître (fin du fondu à l'horloge audio) ; plus aucune mesure. Sans fête : rien.
+export function couperFete(fonduS = FETE.musique.coupureS) {
+  if (!fete) return
+  const c = getCtx(), f = fete
+  fete = null
+  clearInterval(f.minuteur)
+  const fin = c.currentTime + fonduS
+  f.gain.gain.cancelScheduledValues(c.currentTime)
+  f.gain.gain.setValueAtTime(f.gain.gain.value, c.currentTime)
+  f.gain.gain.linearRampToValueAtTime(0.0001, fin)
+  disconnectAt(c, f.gain, fin)
 }
 
 // ─── Voix radio d'Anton en mission (spec du lot 3, §2 g ; tâche A8) ───
@@ -413,7 +477,7 @@ export function audioContext() { return getCtx() }
 export function masterNode() { return out() }
 
 // État du son de la mission, pour les vérifications (__son() en développement, scripts/verif-mission.mjs) : l'écho
-// monté (son acoustique, ou null), la pluie, la nappe, l'état du contexte (sans le créer).
+// monté (son acoustique, ou null), la pluie, la nappe, la fête de M6, l'état du contexte (sans le créer).
 export function audioState() {
-  return { contexte: ctx ? ctx.state : null, echo: echo ? echo.acoustique : null, pluie: !!rain, nappe: !!ambTimer }
+  return { contexte: ctx ? ctx.state : null, echo: echo ? echo.acoustique : null, pluie: !!rain, nappe: !!ambTimer, fete: !!fete }
 }

@@ -138,6 +138,9 @@
 //                de la mission, rapportent points, que le fil dit (fil), et mention au rapport (un nom, ou null sans
 //                mention ; ENCHAÎNÉ en M2). Sans elle, la règle par défaut (ENCHAINEMENT, src/shot/tuning.js : 4 s,
 //                100 points, « ⚡ DOUBLE ÉLIMINATION », sans mention)
+//   musique      facultatif (tâche 3b.15), 'fete' (M6 seulement) : la musique qu'on entend pendant la mission, la basse
+//                étouffée de la fête d'en face (src/audio.js, startMissionAmbience({ fete })), coupée par la panique (un
+//                PNJ qui entre en fuite) ou la mort de la cible, et jamais relancée avant le départ suivant (main.js)
 //   choixMoral   (M3 seulement) { cadenas, indice { apresS, texte }, points, victimes } : l'ancre du cadenas, l'indice
 //                que le fil donne apresS secondes après le départ, les points et les victimes libérées par un tir sur
 //                le cadenas

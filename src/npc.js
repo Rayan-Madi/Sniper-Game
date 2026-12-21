@@ -372,7 +372,8 @@ export class NPC {
     this.stateInterval = this._pickInterval()
 
     // Routine (tâche 3b.6) : routineType reste après sa fin (__mission) ; vitesseRoutine, son pas du moment (m/s, la visée
-    // qui mène un PNJ le lit) ; evenements, ce qu'elle a signalé ('decroche'), que la boucle prend (prendreEvenements)
+    // qui mène un PNJ le lit) ; evenements, ce qu'elle a signalé ('decroche') et l'entrée en fuite ('fuite', tâche
+    // 3b.15), que la boucle prend (prendreEvenements)
     this.routine        = routine
     this.routineType    = routine?.type ?? null
     this.vitesseRoutine = 0
@@ -490,7 +491,8 @@ export class NPC {
     this.vitesseRoutine = 0
   }
 
-  // Les événements de la routine depuis la dernière prise ('decroche'), que la boucle passe à la mission ; vidés.
+  // Les événements depuis la dernière prise ('decroche' de la routine, 'fuite' à l'entrée en fuite), que la boucle prend
+  // (main.js, signalerEvenementsDesPnj) ; vidés.
   prendreEvenements() {
     const e = this.evenements
     this.evenements = []
@@ -761,8 +763,10 @@ export class NPC {
 
   // Ce que fait toute fuite : l'état, la routine suspendue (tâche 3b.6), le téléphone lâché, et le personnage assis qui
   // se lève : il quitte la pose assise (clip de course, update) et le canapé (_rise) (spec du lot 2, §3.7 ; avant, il
-  // glissait assis, 20 cm au-dessus du parquet).
+  // glissait assis, 20 cm au-dessus du parquet). À l'entrée en fuite seulement (pas s'il fuyait déjà), 'fuite' rejoint
+  // ses événements, que la boucle prend : la panique coupe la musique de la fête (main.js ; tâche 3b.15).
   _commencerFuite() {
+    if (this.state !== STATES.FLEE) this.evenements.push('fuite')
     this.state      = STATES.FLEE
     this.stateTimer = 0
     this._suiteReaction = null   // la réaction en cours ne finira pas : sa suite n'a plus lieu

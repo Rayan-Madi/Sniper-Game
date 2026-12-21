@@ -44,7 +44,8 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.replac
 function jeu(source = MAIN_SRC, { mission = missionFor(1) } = {}) {
   poserEcrans()
   const fil = []
-  const noms = ['startLevel', 'killTarget', 'triggerLevelClear', 'bilanDeMission', 'signalerEvenementsDesPnj', 'compilerLesCaches']
+  const noms = ['startLevel', 'killTarget', 'triggerLevelClear', 'bilanDeMission', 'signalerEvenementsDesPnj', 'compilerLesCaches',
+    'couperLaFete']
   const s = executer(noms.filter(n => analyse(source).fns.has(n)), {
     // départ de la mission
     clearEntities: () => {}, mountLevel: () => {}, missionFor: () => mission, missionToken: 1,
@@ -73,6 +74,8 @@ function jeu(source = MAIN_SRC, { mission = missionFor(1) } = {}) {
     levelClearEl: document.getElementById('level-clear'),
     // les événements des PNJ ; leurs objets cachés compilés au départ sans briefing
     npcs: [], scene: null, renderer: { compile() {} },
+    // la fête qu'on entend (tâche 3b.15) : coupée à toute 'fuite' d'un PNJ et à la mort de la cible
+    feteCoupee: false, couperFete: () => {},
   }, source)
   const tuer = (cibleId, missionClock) => {
     s.poser({ missionClock })

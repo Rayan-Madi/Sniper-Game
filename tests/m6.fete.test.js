@@ -811,3 +811,43 @@ describe('M6 : l\'appel de 90 s, le commanditaire raccroche et s\'en va par la p
     expect(rouge(() => casAppel(r))).toBe(true)
   }, 120000)
 })
+
+// ─── La fête qu'on entend, coupée par la panique (tâche 3b.15) ─────────
+// La musique de la fête se coupe à la panique, quelle qu'en soit la cause : la boucle de main.js le lit dans les
+// événements des PNJ ('fuite', poussé à l'entrée en fuite : NPC._commencerFuite). Ici, un tir manqué au parquet à 2 m de
+// la cible en bar1, la réaction d'A8 planifiée au son du départ (le harnais des règles, comme fuiteDansLaFete) : dans les
+// 2 s, au moins un PNJ rend 'fuite' par prendreEvenements(), et la cible en est (elle fuit vers la porte au bout de sa
+// stupeur, par fuirVersLaSortie). Témoin : le src/npc.js de 3b.14, dont la fuite ne pousse rien (vu rouge).
+function fuitesDansLaFete(mission, placeCible, impact) {
+  return monte(mission, 1006, ({ targets, guards, civilians, currentAnchors }, placeDe) => {
+    const [cible] = targets
+    const h = harnais({ mission, lieux: currentAnchors, cibles: targets, gardes: guards, autres: civilians,
+      camera: cameraM6(currentAnchors), objets: solidMeshes() })
+    h.s.poser({ statShots: 1 })
+    h.s.fns.coupEntendu({ silenced: false })
+    const point = new THREE.Vector3(...impact)
+    const fuites = []
+    let impacte = false
+    for (let k = 1; k <= 2 * 60 && h.s.etat().gamePhase === 'playing'; k++) {
+      if (!impacte && h.s.etat().missionClock + DT >= 0.06) {
+        impacte = true
+        reactionsAuTirManque(h.s.etat().npcs, point, mission)
+        h.s.fns.checkGuardAlert(point, { silenced: false })
+      }
+      h.image()
+      for (const n of h.s.etat().npcs) {
+        for (const e of n.prendreEvenements()) if (e === 'fuite') fuites.push({ qui: n === cible ? 'cible' : placeDe.get(n).nom, t: h.s.etat().missionClock })
+      }
+    }
+    return fuites
+  }, { placeCibleDev: placeCible })
+}
+
+describe('M6 : la panique se lit dans les événements des PNJ (tâche 3b.15)', () => {
+  it('un tir manqué à 2 m de la cible en bar1 : des \'fuite\' dans les 2 s, la cible parmi eux, une fois chacun', () => {
+    const fuites = fuitesDansLaFete(M6, 'bar1', BAR1)
+    expect(fuites.length, 'au moins un PNJ entre en fuite').toBeGreaterThan(0)
+    expect(fuites.filter(f => f.qui === 'cible').length, `la cible entre en fuite (${JSON.stringify(fuites)})`).toBe(1)
+    expect(new Set(fuites.map(f => f.qui)).size, 'une fois chacun').toBe(fuites.length)
+  }, 60000)
+})

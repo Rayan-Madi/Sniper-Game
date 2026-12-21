@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MAIN_SRC, analyse } from '../gfx/mainSource.js'
+import { MAIN_SRC, analyse, executer } from '../gfx/mainSource.js'
 
 // Câblage de la fête à rôles fixes dans main.js (plan du sous-lot 3b, tâche 3b.12 ; src/campaign/party.js). Quand la
 // mission a une fête (m.casting.fete : M6), mountLevel la tire par invitesDeLaFete (les places de la carte, le hasard du
@@ -143,5 +143,85 @@ function defautsDeLAppel(source) {
 describe('main.js : l\'appel de 90 s de M6 (tâche 3b.14)', () => {
   it('l\'échéance raccroche signalée à la mission et passée à raccrocherEtPartir, vers la porte, à FETE.departVitesse', () => {
     expect(defautsDeLAppel(MAIN_SRC)).toEqual([])
+  })
+})
+
+// La fête qu'on entend (tâche 3b.15) : la musique de la fête part avec la nappe (startMissionAmbience, option fete) à ses
+// deux départs, le lancement (startLevel) et le retour de REVOIR LE BRIEFING (rebriefFromPause), tant que la fête n'a pas
+// été coupée : fete: currentMission.musique === 'fete' && !feteCoupee. feteCoupee (variable du module, faux au
+// lancement : startLevel la remet à faux) passe à vrai par couperLaFete(), qui appelle couperFete() (src/audio.js) :
+// pour tout événement 'fuite' d'un PNJ (signalerEvenementsDesPnj, juste après la mise à jour des PNJ dans la boucle :
+// quelle qu'en soit la cause, le cône, la réaction d'A8, un tir manqué) et à la mort de la cible (killTarget). Les autres
+// événements des cibles vont à la mission (signaler), 'fuite' jamais (fuirVersLaSortie le signale déjà).
+// Témoins : le main.js de 3b.14 (de2ff37), vu rouge ; puis, rejouée plus bas, la version qui ne coupe la fête que dans
+// fleeNearby et la relance sans feteCoupee (une panique par la réaction d'A8 laisse la musique, et elle revient après
+// REVOIR LE BRIEFING).
+const FETE_ARG = "startMissionAmbience({ rain: !!currentMapInfo.rain, fete: currentMission.musique === 'fete' && !feteCoupee })"
+function defautsDuSon(source) {
+  const a = analyse(source)
+  const texte = n => a.source.slice(n.start, n.end)
+  const out = []
+  if (a.imports.get('couperFete')?.from !== './audio.js') out.push('couperFete n\'est pas importé de ./audio.js')
+  const decl = a.program.body.find(n => n.type === 'VariableDeclaration' && n.declarations.some(d => d.id.name === 'feteCoupee'))
+  if (!decl || decl.kind !== 'let' || texte(decl.declarations.find(d => d.id.name === 'feteCoupee').init ?? decl) !== 'false') {
+    out.push('feteCoupee n\'est pas une variable du module, fausse au départ (let feteCoupee = false)')
+  }
+  const corps = nom => (a.fns.get(nom) ? texte(a.fns.get(nom)) : '')
+  const couper = corps('couperLaFete')
+  if (!couper) out.push('main.js : aucune fonction couperLaFete')
+  else if (!/\bfeteCoupee = true\b/.test(couper) || !/\bcouperFete\(\)/.test(couper)) out.push('couperLaFete ne pose pas feteCoupee et n\'appelle pas couperFete()')
+  // Les départs de la nappe : tous avec la fête tant qu'elle n'est pas coupée, au lancement et au retour du briefing
+  const appels = [...a.source.matchAll(/\bstartMissionAmbience\(/g)].length
+  const bons = a.source.split(FETE_ARG).length - 1
+  if (bons !== appels) out.push(`startMissionAmbience appelée ${appels} fois, ${bons} avec la fête non coupée`)
+  for (const f of ['startLevel', 'rebriefFromPause']) if (!corps(f).includes(FETE_ARG)) out.push(`${f} ne lance pas la fête non coupée`)
+  if (!/\bfeteCoupee = false\b/.test(corps('startLevel'))) out.push('startLevel ne remet pas feteCoupee à faux')
+  // La panique, quelle qu'en soit la cause : les 'fuite' des PNJ ; la mort de la cible
+  const ev = corps('signalerEvenementsDesPnj')
+  if (!/if \(e === 'fuite'\) couperLaFete\(\)\s*else if \(npc\.isTarget\) signaler\(e\)/.test(ev)) {
+    out.push('signalerEvenementsDesPnj ne coupe pas la fête à chaque \'fuite\' d\'un PNJ')
+  }
+  if (!/\bcouperLaFete\(\)/.test(corps('killTarget'))) out.push('killTarget ne coupe pas la fête')
+  if (!/\bsignalerEvenementsDesPnj\(\)/.test(corps('loop'))) out.push('la boucle ne prend plus les événements des PNJ')
+  return out
+}
+
+describe('main.js : la fête qu\'on entend, coupée par la panique (tâche 3b.15)', () => {
+  it('la fête lancée tant qu\'elle n\'est pas coupée ; coupée à toute \'fuite\' d\'un PNJ et à la mort de la cible', () => {
+    expect(defautsDuSon(MAIN_SRC)).toEqual([])
+  })
+
+  // signalerEvenementsDesPnj et couperLaFete exécutées telles quelles : une 'fuite' d'un invité ou de la cible coupe la
+  // fête (une fois par appel de couperLaFete, feteCoupee vraie) et n'est jamais signalée ; 'decroche' d'une cible l'est.
+  it('exécutée : chaque \'fuite\' coupe la fête, sans être signalée ; les autres événements des cibles vont à la mission', () => {
+    const journal = []
+    const pnj = (isTarget, evts) => ({ isTarget, prendreEvenements: () => evts.splice(0) })
+    const npcs = [pnj(false, ['fuite']), pnj(true, ['decroche', 'fuite']), pnj(false, ['decroche'])]
+    const s = executer(['signalerEvenementsDesPnj', 'couperLaFete'], {
+      npcs, feteCoupee: false, signaler: e => journal.push(`signaler ${e}`), couperFete: () => journal.push('couperFete'),
+    })
+    s.fns.signalerEvenementsDesPnj()
+    expect(journal).toEqual(['couperFete', 'signaler decroche', 'couperFete'])
+    expect(s.etat().feteCoupee).toBe(true)
+  })
+})
+
+describe('témoins rejoués de la fête qu\'on entend', () => {
+  const muter = (src, avant, apres) => {
+    const n = src.split(avant).length - 1
+    if (n < 1) throw new Error(`main.js : « ${avant} » absent : témoin impossible`)
+    return src.split(avant).join(apres)
+  }
+  it('la fête coupée dans fleeNearby seulement, relancée sans feteCoupee : rouge', () => {
+    let src = muter(MAIN_SRC, "if (e === 'fuite') couperLaFete()\n    else if (npc.isTarget) signaler(e)", 'if (npc.isTarget) signaler(e)')
+    src = muter(src, '  couperLaFete()   // la cible abattue : la fête s\'arrête\n', '')
+    src = muter(src, 'function fleeNearby(pos, radius, { exclure = ciblesExclues(currentMission) } = {}) {\n',
+      'function fleeNearby(pos, radius, { exclure = ciblesExclues(currentMission) } = {}) {\n  couperFete()\n')
+    src = muter(src, " && !feteCoupee })", ' })')
+    const d = defautsDuSon(src)
+    expect(d).toContain('signalerEvenementsDesPnj ne coupe pas la fête à chaque \'fuite\' d\'un PNJ')
+    expect(d).toContain('killTarget ne coupe pas la fête')
+    expect(d).toContain('startLevel ne lance pas la fête non coupée')
+    expect(d).toContain('rebriefFromPause ne lance pas la fête non coupée')
   })
 })

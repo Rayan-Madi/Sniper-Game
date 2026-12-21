@@ -712,3 +712,44 @@ describe('témoins du départ rejoués (copies de src/npc.js, tests/npcCopie.js)
     expect(rouge(() => casRaccrocheParLAccroche(copie))).toBe(true)
   })
 })
+
+// ─── 'fuite' parmi les événements (tâche 3b.15) ─────────────────────
+// À la seule image où le PNJ entre en fuite, 'fuite' est poussé dans ses événements (_commencerFuite, la part commune de
+// flee() et de fuirVers) : la boucle de main.js le prend (prendreEvenements) et coupe la musique de la fête (M6), quelle
+// que soit la cause de la fuite (le cône, la réaction d'A8, un tir manqué). Témoin : le src/npc.js de 3b.14, qui ne
+// pousse rien à la fuite (vu rouge).
+describe('\'fuite\' parmi les événements, une fois par entrée en fuite (tâche 3b.15)', () => {
+  const tir = new THREE.Vector3(5, 1, 5)
+  it('flee() appelé à chaque image pendant 1 s : \'fuite\' une seule fois', () => {
+    const npc = pnj({ isTarget: false, isCivilian: true })
+    const vus = []
+    for (let k = 0; k < 60; k++) { npc.flee(tir); npc.update(DT); vus.push(...npc.prendreEvenements()) }
+    expect(vus).toEqual(['fuite'])
+  })
+  it('fuirVers(point) d\'un PNJ calme : \'fuite\' une fois ; rien de plus s\'il fuyait déjà (fuirVers ou flee)', () => {
+    const npc = pnj()
+    npc.fuirVers([10, 0], 2.5)
+    expect(npc.prendreEvenements()).toEqual(['fuite'])
+    run(npc, 0.5)
+    npc.fuirVers([10, 0], 2.5)
+    npc.flee(tir)
+    run(npc, 0.5)
+    expect(npc.prendreEvenements()).toEqual([])
+  })
+  it('un PNJ en fuite loin d\'un tir puis mené vers une issue : la seule entrée en fuite compte', () => {
+    const npc = pnj()
+    npc.flee(tir)
+    npc.fuirVers([10, 0], 2.5)
+    expect(npc.prendreEvenements()).toEqual(['fuite'])
+  })
+  it('un PNJ qui ne fuit pas (routine d\'appel, réaction, alerte) : aucun \'fuite\' en 20 s', () => {
+    const npc = pnj({ x: -1, z: -1, telephone: 'poche', routine: appel() })
+    const vus = []
+    for (let k = 0; k < 20 * 60; k++) {
+      if (k === 300) npc.react(tir)
+      if (k === 600) npc.alertReact(tir)
+      npc.update(DT); vus.push(...npc.prendreEvenements())
+    }
+    expect(vus.filter(e => e === 'fuite')).toEqual([])
+  })
+})

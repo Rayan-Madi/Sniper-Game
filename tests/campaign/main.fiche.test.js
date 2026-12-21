@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import * as THREE from 'three'
-import { MAIN_SRC, executer } from '../gfx/mainSource.js'
+import { MAIN_SRC, analyse, executer } from '../gfx/mainSource.js'
 import { MISSIONS, missionFor } from '../../src/campaign/missions/index.js'
 import { afficherFiche, barrerCible } from '../../src/campaign/fiche.js'
 import { bonusEnchainement } from '../../src/campaign/mentions.js'
@@ -36,7 +36,7 @@ afterEach(() => { vi.useRealTimers(); document.body.replaceChildren() })
 // startLevel et killTarget dans une portée faite de doublures ; reduit : le réglage des effets atténués.
 function jeu(source = MAIN_SRC, { reduit = false } = {}) {
   const dossierEl = poserHud()
-  const s = executer(['startLevel', 'killTarget', 'compilerLesCaches'], {
+  const s = executer(['startLevel', 'killTarget', 'compilerLesCaches', 'couperLaFete'].filter(n => analyse(source).fns.has(n)), {
     // départ de la mission
     clearEntities: () => {}, mountLevel: () => {}, missionFor, missionToken: 1, upgradeState: { totalScore: 0 },
     npcs: [], scene: null, renderer: { compile() {} },   // le téléphone caché compilé au départ sans briefing (tâche 3b.8)
@@ -55,6 +55,8 @@ function jeu(source = MAIN_SRC, { reduit = false } = {}) {
     getStats: () => ({ silenced: true }), checkGuardAlert: () => {}, checkWin: () => {},
     // les règles de la mission (tâche A8), hors de ce que vérifie ce test
     monterRegles: () => {}, signaler: () => {}, surUneMort: () => {},
+    // la fête qu'on entend (tâche 3b.15) : coupée à la mort de la cible, remise à faux au départ
+    feteCoupee: false, couperFete: () => {},
     // la fiche
     dossierEl, afficherFiche, barrerCible, effectsReduced: () => reduit,
   }, source)

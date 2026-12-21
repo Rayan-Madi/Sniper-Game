@@ -261,6 +261,9 @@ function defautsDeForme(m) {
   const en = m.enchainement
   exige(en === undefined || (objet(en) && Object.keys(en).sort().join() === 'fenetreS,fil,mention,points' && fini(en.fenetreS) &&
     en.fenetreS > 0 && Number.isInteger(en.points) && en.points >= 0 && nom(en.fil) && (en.mention === null || nom(en.mention))), 'enchainement')
+  // Tâche 3b.15 : la musique qu'on entend pendant la mission, facultative ; 'fete' (M6 : la basse étouffée de la fête
+  // d'en face, src/audio.js, startMissionAmbience), rien d'autre
+  exige(m.musique === undefined || ['fete'].includes(m.musique), 'musique')
   // tantQue : une condition de CONDITIONS_DE_FIN que la mission peut tenir (le cadenas : son choix moral)
   exige(!!m.fin && fini(m.fin.calmeS) && m.fin.calmeS >= 0 && (m.fin.tantQue === undefined ||
     (CONDITIONS_DE_FIN.includes(m.fin.tantQue) && (m.fin.tantQue !== 'cadenas' || m.choixMoral !== undefined))), 'fin')
@@ -305,6 +308,17 @@ describe('chaque mission a tous ses champs, de la forme attendue', () => {
   it('allure.fuite facultative : sans elle (M1) ou à 2,5 m/s, la mission est acceptée', () => {
     expect(MISSIONS[0].allure.fuite).toBeUndefined()
     expect(defautsDeForme({ ...MISSIONS[0], allure: { ...MISSIONS[0].allure, fuite: 2.5 } })).toEqual([])
+  })
+
+  // musique (tâche 3b.15) : facultative, 'fete' seulement ; M6 seule l'a (la fête qu'on entend de la verrière). Chaque
+  // valeur hors de sa forme est relevée, seule.
+  it.each([['inconnue', 'jazz'], ['en booléen', true], ['nulle', null], ['en liste', ['fete']]])(
+    'témoin de la musique : une musique %s : relevée', (_, musique) => {
+      expect(defautsDeForme({ ...MISSIONS[0], musique })).toEqual(['musique'])
+    })
+  it('la musique : la fête en M6, aucune ailleurs', () => {
+    expect(MISSIONS.map(m => m.musique)).toEqual([undefined, undefined, undefined, undefined, undefined, 'fete'])
+    expect(defautsDeForme({ ...MISSIONS[0], musique: 'fete' })).toEqual([])
   })
 
   // Témoins des routines (tâche 3b.6) : chaque routine hors de sa forme est relevée, seule, sous son champ. Markov (M1)

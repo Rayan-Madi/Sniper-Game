@@ -116,6 +116,111 @@ describe('nappe de mission', () => {
   })
 })
 
+// La fête de M6 (tâche 3b.15 du lot 3) : startMissionAmbience({ fete: true }) fait entendre la basse de la fête d'en face,
+// étouffée par la baie et la rue : un motif à quatre temps (sinus à 55 Hz, un sous-rythme à 110 Hz un temps sur deux) à
+// FETE.musique.tempoBpm, relancé à chaque mesure, tout entier à travers un passe-bas à FETE.musique.passeBasHz, dans un
+// gain au niveau FETE.musique.niveau branché au maître. couperFete() (la panique, la cible abattue) la baisse en
+// FETE.musique.coupureS puis débranche son gain, fondu fini à l'horloge audio ; stopMissionAmbience() la coupe aussi.
+// Témoin : le src/audio.js de 3b.14, dont startMissionAmbience ignore fete (vu rouge : aucune basse, audioState().fete
+// absent).
+describe('la fête de M6', () => {
+  const lpDe = g => [...g.inputs].find(n => n.kind === 'filter' && n.type === 'lowpass')
+  // Les gains de la fête : branchés au maître, nourris par un passe-bas
+  const fetesSur = master => gainsOn(master).filter(lpDe)
+  // Les oscillateurs dont le son atteint le nœud `vers`, en descendant leurs sorties
+  const atteint = (n, vers, vus = new Set()) => n === vers || (!vus.has(n) && (vus.add(n), [...n.outputs].some(o => atteint(o, vers, vus))))
+  const basses = (filtre, hz) => created.filter(n => n.kind === 'oscillator' && n.frequency.value === hz && atteint(n, filtre))
+  const niveau = g => g.gain.events.filter(e => e[0] === 'linear').at(-1)?.[1]
+  // L'horloge audio et les minuteurs avancent ensemble, par pas de 100 ms
+  const avancer = (ctx, s) => { for (let k = 0; k < Math.round(s * 10); k++) { ctx.currentTime += 0.1; vi.advanceTimersByTime(100) } }
+
+  it('startMissionAmbience({ fete: true }) : une basse à 55 Hz derrière un passe-bas sous 250 Hz, au niveau de FETE.musique', async () => {
+    const audio = await import('../src/audio.js')
+    const { FETE } = await import('../src/shot/tuning.js')
+    const master = audio.masterNode()
+    expect(audio.audioState().fete).toBe(false)
+    audio.startMissionAmbience({ fete: true })
+    const fetes = fetesSur(master)
+    expect(fetes.length, 'une fête au maître').toBe(1)
+    const lp = lpDe(fetes[0])
+    expect(lp.frequency.value).toBe(FETE.musique.passeBasHz)
+    expect(lp.frequency.value).toBeLessThan(250)
+    expect(niveau(fetes[0]), 'au niveau FETE.musique.niveau').toBe(FETE.musique.niveau)
+    expect(basses(lp, 55).length, 'la basse à 55 Hz passe par le passe-bas').toBeGreaterThan(0)
+    expect(basses(lp, 55).every(o => o.type === 'sine')).toBe(true)
+    expect(basses(lp, 110).length, 'le sous-rythme à 110 Hz aussi').toBeGreaterThan(0)
+    expect(audio.audioState().fete).toBe(true)
+  })
+
+  it('sans fete (les autres missions) : aucune basse, audioState().fete faux', async () => {
+    const audio = await import('../src/audio.js')
+    audio.startMissionAmbience()
+    audio.startMissionAmbience({ rain: false })
+    expect(fetesSur(audio.masterNode())).toEqual([])
+    expect(audio.audioState().fete).toBe(false)
+  })
+
+  it('relancée à chaque mesure : 10 s d\'horloge, un temps à 55 Hz tous les 60 / tempoBpm s ; aucun Math.random', async () => {
+    const audio = await import('../src/audio.js')
+    const { FETE } = await import('../src/shot/tuning.js')
+    const ctx = audio.audioContext()
+    const hasard = vi.spyOn(Math, 'random')
+    audio.startMissionAmbience({ fete: true })
+    avancer(ctx, 10)
+    expect(hasard).not.toHaveBeenCalled()
+    expect(fetesSur(audio.masterNode()).length, 'une fête au maître').toBe(1)
+    const lp = lpDe(fetesSur(audio.masterNode())[0])
+    const temps = basses(lp, 55).map(o => o.startAt).filter(t => t < 10).sort((a, b) => a - b)
+    const pas = 60 / FETE.musique.tempoBpm
+    expect(temps.length, `${temps.length} temps en 10 s`).toBeGreaterThanOrEqual(Math.floor(10 / pas) - 1)
+    for (let k = 1; k < temps.length; k++) expect(temps[k] - temps[k - 1]).toBeCloseTo(pas, 6)
+    expect(basses(lp, 110).length, 'un temps sur deux').toBe(Math.ceil(basses(lp, 55).length / 2))
+  })
+
+  it('une seule fête à la fois : un second départ (retour de REVOIR LE BRIEFING) n\'en ajoute pas', async () => {
+    const audio = await import('../src/audio.js')
+    audio.startMissionAmbience({ fete: true })
+    audio.startMissionAmbience({ fete: true })
+    expect(fetesSur(audio.masterNode()).length).toBe(1)
+  })
+
+  it('couperFete() : baissée en coupureS, débranchée au bout du fondu à l\'horloge audio, plus aucun temps ; la nappe reste', async () => {
+    const audio = await import('../src/audio.js')
+    const { FETE } = await import('../src/shot/tuning.js')
+    const ctx = audio.audioContext(), master = audio.masterNode()
+    audio.startMissionAmbience({ fete: true })
+    expect(fetesSur(master).length, 'une fête au maître').toBe(1)
+    const [fete] = fetesSur(master)
+    const nappe = gainsOn(master).find(g => g !== fete)
+    ctx.currentTime = 10
+    audio.couperFete()
+    expect(audio.audioState().fete, 'coupée tout de suite pour l\'état').toBe(false)
+    expect(fete.gain.events.at(-1)).toEqual(['linear', 0.0001, 10 + FETE.musique.coupureS])
+    vi.advanceTimersByTime(FETE.musique.coupureS * 1000 + 100)
+    expect(master.inputs.has(fete), 'l\'horloge audio en retard : toujours branchée').toBe(true)
+    const lp = lpDe(fete), avant = basses(lp, 55).length
+    avancer(ctx, 5)
+    expect(master.inputs.has(fete), 'fondu fini : débranchée').toBe(false)
+    expect(basses(lp, 55).length - avant, 'plus aucun temps de la fête').toBe(0)
+    expect(master.inputs.has(nappe), 'la nappe de tension continue').toBe(true)
+    audio.couperFete()   // une seconde panique : sans effet
+    expect(audio.audioState().fete).toBe(false)
+  })
+
+  it('stopMissionAmbience() la coupe aussi : débranchée au bout du fondu', async () => {
+    const audio = await import('../src/audio.js')
+    const ctx = audio.audioContext(), master = audio.masterNode()
+    audio.startMissionAmbience({ fete: true })
+    expect(fetesSur(master).length, 'une fête au maître').toBe(1)
+    const [fete] = fetesSur(master)
+    audio.stopMissionAmbience()
+    expect(audio.audioState().fete).toBe(false)
+    avancer(ctx, 3)
+    expect(master.inputs.has(fete)).toBe(false)
+    expect(vi.getTimerCount(), 'aucun minuteur laissé').toBe(0)
+  })
+})
+
 describe('sons du PvP', () => {
   const $ = id => document.getElementById(id)
   class FakeWebSocket {

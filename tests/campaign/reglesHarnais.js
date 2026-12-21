@@ -24,6 +24,7 @@ export const NOMS_REGLES = [
   'enVueDuTireur', 'ligneDeVue', 'fuirVersLaSortie', 'avancerRegles', 'echeanceDeFenetre', 'direALaRadio',
   'killTarget', 'killCivilian', 'hitGuard', 'checkWin', 'lancerFin', 'startKillcam',
   'checkFledTargets', 'isInCameraFOV', 'fleeNearby', 'reactNearby', 'checkGuardAlert', 'pauseGame', 'resumeGame',
+  'couperLaFete',
 ]
 
 // mission, lieux : la mission en cours et ses lieux (resoudreAncres) ; cibles, gardes, autres : ses PNJ ; camera : à
@@ -31,7 +32,8 @@ export const NOMS_REGLES = [
 // journal, image(dt) (une image de la boucle, dans son ordre), killFeed }.
 export function harnais({ mission, lieux, cibles = [], gardes = [], autres = [], camera, objets = [], silencieux = false, source = MAIN_SRC }) {
   const a = analyse(source)
-  const journal = { echecs: [], fuitesCone: 0, fil: [], radio: [], radioCoupee: 0, killcam: 0, reussites: 0, alertes: [], barrees: [] }
+  const journal = { echecs: [], fuitesCone: 0, fil: [], radio: [], radioCoupee: 0, killcam: 0, reussites: 0, alertes: [], barrees: [],
+    feteCoupee: 0 }
   const killFeed = document.createElement('div')
   let s = null
   const etat = () => s.etat()
@@ -56,6 +58,8 @@ export function harnais({ mission, lieux, cibles = [], gardes = [], autres = [],
     fuirAutour, reagirAutour, reactionsAuTirManque, ciblesExclues,
     // l'appel de 90 s de M6 fini (tâche 3b.14 : echeanceDeFenetre)
     raccrocherEtPartir, FETE,
+    // la fête qu'on entend (tâche 3b.15 : killTarget la coupe, couperLaFete) ; journal.feteCoupee compte les coupures
+    feteCoupee: false, couperFete: () => journal.feteCoupee++,
     solidHit, missionSolids: () => objets,
     missionPhase: () => { const e = etat(); return { phase: e.gamePhase, killcam: e.killcamActive, failPending: e.failPending } },
     // le reste du jeu

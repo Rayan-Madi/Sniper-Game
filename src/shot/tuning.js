@@ -233,7 +233,14 @@ export const SUIVEUR = {
   ecartMinM: 0.9,       // jamais plus près de son meneur (m) : il s'écarte quand le meneur vient sur lui (tâche 3b.10)
 }
 
-// ─── La fête de M6 (src/campaign/party.js ; plan du sous-lot 3b, tâche 3b.14) ──
+// ─── La fête de M6 (src/campaign/party.js ; plan du sous-lot 3b, tâches 3b.14 et 3b.15) ──
 export const FETE = {
   departVitesse: 1.3,   // marche du commanditaire vers la porte, son appel de 90 s fini (m/s) : de 4,1 s (canapés) à 21,1 s (bar)
+  // La musique qu'on entend de la verrière (src/audio.js, startMissionAmbience({ fete })), coupée par la panique
+  musique: {
+    niveau: 0.05,       // gain de la fête au maître : sous la nappe de tension (0,16), on la devine plus qu'on ne l'écoute
+    tempoBpm: 118,      // le tempo de la basse, quatre temps par mesure
+    passeBasHz: 220,    // la baie et la rue n'en laissent passer que le grave : étouffée, de l'autre côté de la rue
+    coupureS: 0.6,      // la panique : la musique tombe en ce temps (quelqu'un coupe le son, s)
+  },
 }
